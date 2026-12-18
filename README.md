@@ -7,6 +7,8 @@
     <a href="https://github.com/diegomarzaa/expanda/releases/latest"><img src="https://raw.githubusercontent.com/andOTP/andOTP/master/assets/badges/get-it-on-github.png" height="80"></a>
   </p>
 
+  <p>🧪 <strong>Expanda 0.4.0 beta is out:</strong> <a href="https://github.com/diegomarzaa/expanda/releases/tag/v0.4.0-beta">download it</a> and <a href="https://github.com/diegomarzaa/expanda/discussions/20">tell us how it works</a>.</p>
+
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2ea44f.svg" alt="GPLv3 License"></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 8.0 or newer">
