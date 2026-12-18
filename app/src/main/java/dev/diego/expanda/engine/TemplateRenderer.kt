@@ -1,17 +1,19 @@
 package dev.diego.expanda.engine
 
 import dev.diego.expanda.data.FORM_FIELD_PLACEHOLDER
+import dev.diego.expanda.data.TEMPLATE_VARIABLE_REFERENCE_PATTERN
 import dev.diego.expanda.data.TemplateVariable
 import dev.diego.expanda.data.TextMatch
-import dev.diego.expanda.data.TEMPLATE_VARIABLE_REFERENCE_PATTERN
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
+import java.text.Normalizer
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import kotlin.random.Random
 
 /** A field that must be completed before a rendered replacement is inserted. */
@@ -51,6 +53,7 @@ data class RenderedTemplate(
     val fields: List<TemplateFieldRequest> = emptyList(),
     val actions: List<TemplateActionRequest> = emptyList(),
     val unresolvedTokens: List<String> = emptyList(),
+    internal val hasExplicitCursor: Boolean = false,
 ) {
     val formFields: List<TemplateFieldRequest> get() = fields
     val requiresInput: Boolean get() = fields.isNotEmpty()
@@ -115,17 +118,22 @@ private fun RenderedTemplate.unescapeVariableInjections(): RenderedTemplate {
 /**
  * Renders the portable part of Espanso's template language.
  *
- * Variable references follow Espanso syntax exactly: `{{name}}` or
- * `{{name.subname}}`. Single braces are always literal text. Supported portable
- * variable types are echo, date, random, clipboard, match, choice and form;
- * unsupported types remain unresolved so Android never silently changes meaning.
+ * Variable references follow Espanso syntax: `{{name}}`, `{{name.subname}}`,
+ * or piped transforms `{{name | upper | trim}}`. Single braces are literal text.
+ * Supported portable variable types: echo, date, random, clipboard, match,
+ * choice, form, counter, uuid, contact, and plugin.
  */
 class TemplateRenderer(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val clipboard: () -> String = { "" },
     private val matchResolver: (String) -> TextMatch? = { null },
     private val random: Random = Random.Default,
+    private val counterProvider: ((key: String, start: Long, step: Long) -> Long)? = null,
+    private val contactResolver: (key: String) -> String? = { null },
+    private val pluginVariableResolver: (pluginId: String, key: String, paramsJson: String) -> String? = { _, _, _ -> null },
 ) {
+    private val fallbackCounters = mutableMapOf<String, Long>()
+
     fun render(template: String, fieldValues: Map<String, String> = emptyMap()): RenderedTemplate =
         render(template, variables = emptyList(), expansionMatch = null, fieldValues = fieldValues)
 
@@ -141,25 +149,6 @@ class TemplateRenderer(
         expansionMatch = expansionMatch,
         fieldValues = fieldValues,
     )
-
-    private fun renderWithScope(
-        template: String,
-        localVariables: List<TemplateVariable>,
-        globalVariables: List<TemplateVariable>,
-        expansionMatch: ExpansionMatch?,
-        fieldValues: Map<String, String>,
-    ): RenderedTemplate {
-        val variables = (localVariables + globalVariables).distinctBy(TemplateVariable::name)
-        val context = RenderContext(
-            variables = variables,
-            globalVariables = globalVariables,
-            expansionMatch = expansionMatch,
-            now = Instant.now(clock).atZone(clock.zone),
-        )
-        val rendered = renderInternal(template, context, depth = 0)
-            .unescapeVariableInjections()
-        return if (fieldValues.isEmpty()) rendered else rendered.fillFields(fieldValues)
-    }
 
     /** Convenience overload for a regex expansion's captures. */
     fun render(
@@ -187,6 +176,25 @@ class TemplateRenderer(
         )
     }
 
+    private fun renderWithScope(
+        template: String,
+        localVariables: List<TemplateVariable>,
+        globalVariables: List<TemplateVariable>,
+        expansionMatch: ExpansionMatch?,
+        fieldValues: Map<String, String>,
+    ): RenderedTemplate {
+        val variables = (localVariables + globalVariables).distinctBy(TemplateVariable::name)
+        val context = RenderContext(
+            variables = variables,
+            globalVariables = globalVariables,
+            expansionMatch = expansionMatch,
+            now = Instant.now(clock).atZone(clock.zone),
+        )
+        val rendered = renderInternal(template, context, depth = 0)
+            .unescapeVariableInjections()
+        return if (fieldValues.isEmpty()) rendered else rendered.fillFields(fieldValues)
+    }
+
     private fun renderInternal(
         template: String,
         context: RenderContext,
@@ -194,8 +202,8 @@ class TemplateRenderer(
     ): RenderedTemplate {
         if (depth > MAX_REFERENCE_DEPTH) {
             return RenderedTemplate(
-                text = template,
-                cursorOffset = template.length,
+                text = template.take(MAX_RENDERED_CHARS),
+                cursorOffset = template.length.coerceAtMost(MAX_RENDERED_CHARS),
                 unresolvedTokens = VARIABLE_REFERENCE.findAll(template).map { it.value }.toList(),
             )
         }
@@ -207,53 +215,76 @@ class TemplateRenderer(
         val unresolved = mutableListOf<String>()
         var sourceIndex = 0
 
-        TEMPLATE_TOKEN.findAll(template).forEach { tokenMatch ->
-            result.append(template, sourceIndex, tokenMatch.range.first)
+        for (tokenMatch in TEMPLATE_TOKEN.findAll(template)) {
+            if (result.length >= MAX_RENDERED_CHARS) break
+            appendCapped(result, template, sourceIndex, tokenMatch.range.first)
             val baseOffset = result.length
 
             if (tokenMatch.value == CURSOR_MARKER) {
                 cursorOffset = baseOffset
             } else {
                 val expression = tokenMatch.groups[1]?.value.orEmpty()
-                val output = resolveReference(expression, tokenMatch.value, context, depth)
+                val pipeChain = tokenMatch.groups[4]?.value
+                val rawOutput = resolveReference(expression, tokenMatch.value, context, depth)
+                val output = if (rawOutput != null && !pipeChain.isNullOrBlank() && rawOutput.fields.isEmpty()) {
+                    val transformed = applyPipes(rawOutput.text, pipeChain)
+                    rawOutput.copy(
+                        text = transformed,
+                        cursorOffset = rawOutput.cursorOffset?.coerceIn(0, transformed.length),
+                    )
+                } else {
+                    rawOutput
+                }
                 if (output == null) {
-                    result.append(tokenMatch.value)
+                    appendCapped(result, tokenMatch.value, 0, tokenMatch.value.length)
                     unresolved += tokenMatch.value
                 } else {
-                    result.append(output.text)
-                    output.cursorOffset?.let { cursorOffset = baseOffset + it }
-                    fields += output.fields.map { field ->
-                        val occurrence = fields.count { existing -> existing.name == field.name }
-                        field.copy(
-                            start = baseOffset + field.start,
-                            end = baseOffset + field.end,
-                            occurrence = occurrence,
-                        )
+                    val appendedStart = result.length
+                    appendCapped(result, output.text, 0, output.text.length)
+                    val appendedLength = result.length - appendedStart
+                    if (output.hasExplicitCursor && output.cursorOffset != null) {
+                        cursorOffset = baseOffset + output.cursorOffset.coerceIn(0, appendedLength)
+                    }
+                    fields += output.fields.mapNotNull { field ->
+                        val start = baseOffset + field.start
+                        val end = baseOffset + field.end
+                        if (start > result.length) null else {
+                            val occurrence = fields.count { existing -> existing.name == field.name }
+                            field.copy(
+                                start = start,
+                                end = end.coerceIn(start, result.length),
+                                occurrence = occurrence,
+                            )
+                        }
                     }
                     actions += output.actions.map { action ->
-                        action.copy(position = baseOffset + action.position)
+                        action.copy(position = (baseOffset + action.position).coerceAtMost(result.length))
                     }
                     unresolved += output.unresolvedTokens
                 }
             }
             sourceIndex = tokenMatch.range.last + 1
         }
-        result.append(template, sourceIndex, template.length)
+        if (result.length < MAX_RENDERED_CHARS && sourceIndex < template.length) {
+            appendCapped(result, template, sourceIndex, template.length)
+        }
         return RenderedTemplate(
             text = result.toString(),
             cursorOffset = (cursorOffset ?: result.length).coerceIn(0, result.length),
             fields = fields,
             actions = actions,
             unresolvedTokens = unresolved,
+            hasExplicitCursor = cursorOffset != null,
         )
     }
 
-    /**
-     * Resolves only syntax Espanso itself recognizes: a declared variable, a
-     * dotted output from a multi-value form variable, or a named regex capture.
-     * The variable's `type` owns its behavior; names such as `clipboard` or
-     * `date` have no special meaning by themselves.
-     */
+    private fun appendCapped(sb: StringBuilder, text: CharSequence, start: Int, end: Int) {
+        val remaining = MAX_RENDERED_CHARS - sb.length
+        if (remaining <= 0 || end <= start) return
+        val sliceEnd = minOf(end, start + remaining)
+        sb.append(text, start, sliceEnd)
+    }
+
     private fun resolveReference(
         expression: String,
         originalToken: String,
@@ -315,25 +346,84 @@ class TemplateRenderer(
             val output = when (type) {
                 "echo" -> TokenOutput(params.string("echo", "value"))
                 "date" -> dateOutput(
-                    params.string("format").ifBlank { "yyyy-MM-dd" },
-                    context,
-                    offsetSeconds = params.optLong("offset", 0),
+                    pattern = params.string("format").ifBlank { "yyyy-MM-dd" },
+                    context = context,
+                    offsetSeconds = DateFormatMapper.parseOffsetSeconds(params.string("offset")),
                     locale = params.locale(),
-                    timezone = params.timezone(),
+                    timezone = params.timezone(context.now.zone),
                 )
                 "random" -> randomOutput(params)
                 "clipboard" -> TokenOutput(clipboard())
                 "choice" -> choiceOutput(variable, params)
                 "match" -> nestedMatchOutput(params.string("trigger", "match", "name"), context, depth)
-                // In particular, shell and script are intentionally not handled.
+                "counter" -> counterOutput(variable, params)
+                "uuid" -> uuidOutput(params)
+                "contact" -> contactOutput(variable, params)
+                "plugin" -> pluginOutput(variable, params)
+                // Shell and script are intentionally unsupported on Android.
                 else -> null
             }
 
-            if (output != null) context.cachedVariables[variable.name] = output
+            if (output != null && type != "counter" && type != "uuid" && type != "random") {
+                context.cachedVariables[variable.name] = output
+            }
             output
         } finally {
             context.resolvingVariables.remove(variable.name)
         }
+    }
+
+    private fun counterOutput(variable: TemplateVariable, params: JSONObject): TokenOutput {
+        val key = params.string("key", "name").ifBlank { variable.name }
+        val start = params.optString("start").toLongOrNull() ?: params.optLong("start", 1L)
+        val step = params.optString("step").toLongOrNull() ?: params.optLong("step", 1L).let {
+            if (it == 0L) 1L else it
+        }
+        val value = counterProvider?.invoke(key, start, step) ?: synchronized(fallbackCounters) {
+            val current = fallbackCounters[key] ?: start
+            fallbackCounters[key] = current + step
+            current
+        }
+        val pad = params.optInt("pad", 0).coerceIn(0, 16)
+        val prefix = params.string("prefix")
+        val formatted = if (pad > 0) value.toString().padStart(pad, '0') else value.toString()
+        return TokenOutput(prefix + formatted)
+    }
+
+    private fun uuidOutput(params: JSONObject): TokenOutput {
+        val uuid = if (random === Random.Default) {
+            UUID.randomUUID()
+        } else {
+            val msb = (random.nextLong() and -0x0000f001L) or 0x4000L
+            val lsb = (random.nextLong() and 0x3fffffffffffffffL) or Long.MIN_VALUE
+            UUID(msb, lsb)
+        }
+        val raw = uuid.toString()
+        val formatted = when (params.string("format").lowercase(Locale.ROOT)) {
+            "short" -> raw.replace("-", "").take(8)
+            "compact", "nodash" -> raw.replace("-", "")
+            "upper" -> raw.uppercase(Locale.ROOT)
+            else -> raw
+        }
+        return TokenOutput(formatted)
+    }
+
+    private fun contactOutput(variable: TemplateVariable, params: JSONObject): TokenOutput? {
+        val field = params.string("field", "key", "name").ifBlank { variable.name }
+        val direct = params.string(field, "value")
+        val resolved = contactResolver(field) ?: direct.takeIf(String::isNotBlank) ?: params.string("default", "fallback")
+        return resolved.takeIf(String::isNotBlank)?.let(::TokenOutput)
+    }
+
+    private fun pluginOutput(variable: TemplateVariable, params: JSONObject): TokenOutput? {
+        val pluginId = params.string("plugin", "provider")
+        val key = params.string("key", "var", "action").ifBlank { variable.name }
+        val resolved = if (pluginId.isNotBlank()) {
+            pluginVariableResolver(pluginId, key, params.toString())
+        } else {
+            null
+        } ?: params.string("fallback", "default").takeIf(String::isNotBlank)
+        return resolved?.let(::TokenOutput)
     }
 
     private fun formFieldOutput(
@@ -361,7 +451,8 @@ class TemplateRenderer(
                 rawParams
             }
             val definition = params.optJSONObject("fields")?.optJSONObject(fieldName)
-            val defaultValue = fieldDefault(definition)
+            val choiceVals = definition?.choiceValues().orEmpty()
+            val defaultValue = fieldDefault(definition, choiceVals = choiceVals)
             val inputType = fieldInputType(definition)
             val label = "${variable.name}.$fieldName"
             TokenOutput(
@@ -374,7 +465,8 @@ class TemplateRenderer(
                         defaultValue = defaultValue,
                         end = defaultValue.length,
                         inputType = inputType,
-                        options = definition?.strings("values").orEmpty(),
+                        options = choiceVals.map(ChoiceValue::label),
+                        optionValues = choiceVals.map(ChoiceValue::value),
                         multiline = definition?.optBoolean("multiline") == true,
                     ),
                 ),
@@ -425,7 +517,8 @@ class TemplateRenderer(
                 }
                 val inlineDefault = expression.substringAfter('=', "").trim()
                 val definition = fieldsJson?.optJSONObject(fieldName)
-                val defaultValue = inlineDefault.ifBlank { fieldDefault(definition) }
+                val choiceVals = definition?.choiceValues().orEmpty()
+                val defaultValue = inlineDefault.ifBlank { fieldDefault(definition, choiceVals = choiceVals) }
                 val label = "${variable.name}.$fieldName"
                 val start = result.length
                 result.append(defaultValue)
@@ -438,7 +531,8 @@ class TemplateRenderer(
                     end = result.length,
                     occurrence = fields.count { it.label == label },
                     inputType = fieldInputType(definition),
-                    options = definition?.strings("values").orEmpty(),
+                    options = choiceVals.map(ChoiceValue::label),
+                    optionValues = choiceVals.map(ChoiceValue::value),
                     multiline = definition?.optBoolean("multiline") == true,
                 )
                 layoutIndex = match.range.last + 1
@@ -450,16 +544,19 @@ class TemplateRenderer(
         }
     }
 
-    private fun fieldDefault(definition: JSONObject?, fallback: String = ""): String {
+    private fun fieldDefault(
+        definition: JSONObject?,
+        fallback: String = "",
+        choiceVals: List<ChoiceValue> = emptyList(),
+    ): String {
         if (definition == null) return fallback
         val explicit = definition.string("default")
         if (explicit.isNotBlank()) return explicit
-        val values = definition.strings("values")
         return if (
             definition.string("type").lowercase(Locale.ROOT) in setOf("choice", "list") &&
-            values.isNotEmpty()
+            choiceVals.isNotEmpty()
         ) {
-            values.first()
+            choiceVals.first().value
         } else {
             fallback
         }
@@ -530,33 +627,99 @@ class TemplateRenderer(
     ): TokenOutput? {
         val key = trigger.trim()
         if (key.isBlank() || depth >= MAX_REFERENCE_DEPTH) return null
-        val nested = matchResolver(key) ?: return null
-        val selected = TemplateSelector(random).select(nested).text
-        val nestedContext = RenderContext(
-            variables = (nested.vars + context.globalVariables).distinctBy(TemplateVariable::name),
-            globalVariables = context.globalVariables,
-            expansionMatch = context.expansionMatch,
-            now = context.now,
-        )
-        val rendered = renderInternal(selected, nestedContext, depth + 1)
-        return TokenOutput(
-            text = rendered.text,
-            cursorOffset = rendered.cursorOffset,
-            fields = rendered.fields,
-            actions = rendered.actions,
-            unresolvedTokens = rendered.unresolvedTokens,
-        )
+        val cycleKey = key.lowercase(Locale.ROOT)
+        if (!context.resolvingMatches.add(cycleKey)) return null
+        return try {
+            val nested = matchResolver(key) ?: return null
+            val selected = TemplateSelector(random).select(nested).text
+            val nestedContext = RenderContext(
+                variables = (nested.vars + context.globalVariables).distinctBy(TemplateVariable::name),
+                globalVariables = context.globalVariables,
+                expansionMatch = context.expansionMatch,
+                now = context.now,
+                resolvingMatches = context.resolvingMatches,
+            )
+            val rendered = renderInternal(selected, nestedContext, depth + 1)
+            TokenOutput(
+                text = rendered.text,
+                cursorOffset = if (rendered.hasExplicitCursor) rendered.cursorOffset else null,
+                hasExplicitCursor = rendered.hasExplicitCursor,
+                fields = rendered.fields,
+                actions = rendered.actions,
+                unresolvedTokens = rendered.unresolvedTokens,
+            )
+        } finally {
+            context.resolvingMatches.remove(cycleKey)
+        }
+    }
+
+    private fun applyPipes(value: String, pipeChain: String): String {
+        var current = value
+        pipeChain.split('|').map(String::trim).filter(String::isNotEmpty).forEach { stage ->
+            val name = stage.substringBefore(':').lowercase(Locale.ROOT)
+            val arg = stage.substringAfter(':', "").trim()
+            current = when (name) {
+                "upper" -> current.uppercase(Locale.getDefault())
+                "lower" -> current.lowercase(Locale.getDefault())
+                "trim" -> current.trim()
+                "capitalize" -> current.replaceFirstChar {
+                    if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+                }
+                "title" -> buildString(current.length) {
+                    var boundary = true
+                    current.forEach { c ->
+                        if (c.isLetter()) {
+                            append(if (boundary) c.titlecaseChar() else c.lowercaseChar())
+                            boundary = false
+                        } else {
+                            append(c)
+                            boundary = !(c == '\'' || c == '\u2019' || c.isDigit())
+                        }
+                    }
+                }
+                "first_line" -> current.lineSequence().firstOrNull().orEmpty()
+                "lines_count" -> current.lines().size.toString()
+                "url_encode" -> runCatching {
+                    URLEncoder.encode(current, Charsets.UTF_8.name()).replace("+", "%20")
+                }.getOrDefault(current)
+                "json_escape" -> buildString(current.length + 8) {
+                    current.forEach { ch ->
+                        when (ch) {
+                            '\\' -> append("\\\\")
+                            '"' -> append("\\\"")
+                            '\n' -> append("\\n")
+                            '\r' -> append("\\r")
+                            '\t' -> append("\\t")
+                            else -> append(ch)
+                        }
+                    }
+                }
+                "slug" -> Normalizer.normalize(current, Normalizer.Form.NFD)
+                    .replace(Regex("\\p{M}+"), "")
+                    .lowercase(Locale.ROOT)
+                    .replace(Regex("[^a-z0-9]+"), "-")
+                    .trim('-')
+                "truncate", "take" -> {
+                    val maxLen = arg.toIntOrNull()?.coerceAtLeast(0)
+                    if (maxLen != null && current.length > maxLen) current.take(maxLen) else current
+                }
+                else -> current
+            }
+        }
+        return current
     }
 
     private fun expandScalar(value: String, context: RenderContext, depth: Int): String {
         if (value.isBlank() || depth > MAX_REFERENCE_DEPTH) return value.unescapeVariableInjections()
         val expanded = VARIABLE_REFERENCE.replace(value) { token ->
-            resolveReference(
+            val resolved = resolveReference(
                 expression = token.groups[1]?.value.orEmpty(),
                 originalToken = token.value,
                 context = context,
                 depth = depth + 1,
             )?.text ?: throw UnresolvedVariableReference(token.value)
+            val pipes = token.groups[4]?.value
+            if (pipes.isNullOrBlank()) resolved else applyPipes(resolved, pipes)
         }
         return expanded.unescapeVariableInjections()
     }
@@ -574,28 +737,14 @@ class TemplateRenderer(
         else -> value
     }
 
-    private fun format(value: ZonedDateTime, pattern: String, locale: Locale): String = runCatching {
-        value.format(DateTimeFormatter.ofPattern(toJavaDatePattern(pattern), locale))
-    }.getOrElse { value.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) }
-
-    private fun toJavaDatePattern(pattern: String): String {
-        if (!pattern.contains('%')) return pattern
-        return pattern
-            .replace("%%", "%")
-            .replace("%Y", "yyyy")
-            .replace("%y", "yy")
-            .replace("%B", "MMMM")
-            .replace("%b", "MMM")
-            .replace("%A", "EEEE")
-            .replace("%a", "EEE")
-            .replace("%m", "MM")
-            .replace("%d", "dd")
-            .replace("%H", "HH")
-            .replace("%M", "mm")
-            .replace("%S", "ss")
-            .replace("%x", "MM/dd/yy")
-            .replace("%X", "HH:mm:ss")
-    }
+    private fun format(value: ZonedDateTime, pattern: String, locale: Locale): String =
+        if (pattern.contains('%')) {
+            DateFormatMapper.format(value, pattern, locale)
+        } else {
+            runCatching {
+                value.format(DateTimeFormatter.ofPattern(pattern, locale))
+            }.getOrElse { value.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) }
+        }
 
     private fun randomString(length: Int, alphabet: String = ALPHANUMERIC): String {
         val source = alphabet.ifEmpty { ALPHANUMERIC }
@@ -606,7 +755,7 @@ class TemplateRenderer(
 
     private fun stableFieldName(label: String): String = label
         .uppercase(Locale.ROOT)
-        .replace(Regex("[^A-Z0-9]+"), "_")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), "_")
         .trim('_')
         .ifBlank { "FIELD" }
 
@@ -621,11 +770,13 @@ class TemplateRenderer(
         val now: ZonedDateTime,
         val cachedVariables: MutableMap<String, TokenOutput> = mutableMapOf(),
         val resolvingVariables: MutableSet<String> = mutableSetOf(),
+        val resolvingMatches: MutableSet<String> = mutableSetOf(),
     )
 
     private data class TokenOutput(
         val text: String,
         val cursorOffset: Int? = null,
+        val hasExplicitCursor: Boolean = false,
         val fields: List<TemplateFieldRequest> = emptyList(),
         val actions: List<TemplateActionRequest> = emptyList(),
         val unresolvedTokens: List<String> = emptyList(),
@@ -637,31 +788,13 @@ class TemplateRenderer(
         .firstOrNull(String::isNotBlank)
         .orEmpty()
 
-    private fun JSONObject.locale(): Locale = string("locale")
-        .takeIf(String::isNotBlank)
-        ?.let(Locale::forLanguageTag)
-        ?.takeIf { it.language.isNotBlank() }
-        ?: Locale.getDefault()
+    private fun JSONObject.locale(): Locale = DateFormatMapper.parsePosixLocale(string("locale"))
 
-    private fun JSONObject.timezone(): ZoneId = runCatching { ZoneId.of(string("tz", "timezone")) }
-        .getOrDefault(ZoneId.systemDefault())
-
-    private fun JSONObject.strings(key: String): List<String> {
-        val value = opt(key)
-        return when (value) {
-            is JSONArray -> buildList(value.length()) {
-                for (index in 0 until value.length()) {
-                    val item = value.opt(index)
-                    when (item) {
-                        is JSONObject -> item.string("id", "value", "label").takeIf(String::isNotBlank)?.let(::add)
-                        else -> item?.toString()?.takeIf(String::isNotBlank)?.let(::add)
-                    }
-                }
-            }
-            is String -> value.lines().filter(String::isNotBlank)
-            else -> emptyList()
-        }
-    }
+    private fun JSONObject.timezone(defaultZone: ZoneId = ZoneId.systemDefault()): ZoneId =
+        string("tz", "timezone")
+            .takeIf(String::isNotBlank)
+            ?.let { raw -> runCatching { ZoneId.of(raw) }.getOrNull() }
+            ?: defaultZone
 
     private fun JSONObject.choiceValues(): List<ChoiceValue> {
         val value = opt("values") ?: opt("choices") ?: return emptyList()
@@ -670,7 +803,7 @@ class TemplateRenderer(
                 for (index in 0 until value.length()) {
                     val item = value.opt(index)
                     if (item is JSONObject) {
-                        add(ChoiceValue(item.string("label"), item.string("id", "value", "label")))
+                        add(ChoiceValue(item.string("label", "value", "id"), item.string("id", "value", "label")))
                     } else {
                         item?.toString()?.let { add(ChoiceValue(it, it)) }
                     }
@@ -687,6 +820,7 @@ class TemplateRenderer(
         private const val DEFAULT_RANDOM_LENGTH = 8
         private const val MAX_RANDOM_LENGTH = 128
         private const val MAX_REFERENCE_DEPTH = 8
+        const val MAX_RENDERED_CHARS = 65_536
         private const val CURSOR_MARKER = "$|$"
         private val VARIABLE_REFERENCE = Regex(TEMPLATE_VARIABLE_REFERENCE_PATTERN)
         private val TEMPLATE_TOKEN = Regex("""\$\|\$|$TEMPLATE_VARIABLE_REFERENCE_PATTERN""")

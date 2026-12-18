@@ -290,7 +290,8 @@ object EspansoSourceText {
     private fun stripQuotedScalars(line: String): String = buildString(line.length) {
         var quote: Char? = null
         var escaped = false
-        for (index in line.indices) {
+        var index = 0
+        while (index < line.length) {
             val ch = line[index]
             when (quote) {
                 '"' -> {
@@ -307,6 +308,8 @@ object EspansoSourceText {
                     if (ch == '\'') {
                         if (line.getOrNull(index + 1) == '\'') {
                             // Doubled single quote inside single-quoted YAML scalar
+                            index += 2
+                            continue
                         } else {
                             quote = null
                             append('\'')
@@ -322,6 +325,7 @@ object EspansoSourceText {
                     }
                 }
             }
+            index++
         }
     }
 

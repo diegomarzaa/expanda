@@ -17,6 +17,8 @@ import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.data.EspansoYamlCodec
 import dev.diego.expanda.data.EspansoFolderAccess
 import dev.diego.expanda.data.EspansoSourceFile
+import dev.diego.expanda.data.ImportConflictReport
+import dev.diego.expanda.data.ImportConflictStrategy
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.OnboardingState
 import dev.diego.expanda.data.OnboardingStatus
@@ -463,9 +465,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun applyImport(prepared: PreparedImport, onResult: (Result<ImportSummary>) -> Unit) = viewModelScope.launch {
+    val canUndoLastImport: StateFlow<Boolean> = sourceRepository.canUndoLastImport
+
+    fun analyzeConflicts(prepared: PreparedImport): ImportConflictReport =
+        sourceRepository.analyzeImportConflicts(prepared.matches, prepared.issues)
+
+    private var previousFullBackupSettings: AppSettings? = null
+    private var previousFullBackupActions: BackupCodec.ActionSnapshot? = null
+
+    fun applyImport(
+        prepared: PreparedImport,
+        conflictStrategy: ImportConflictStrategy = ImportConflictStrategy.OVERWRITE_EXISTING,
+        onResult: (Result<ImportSummary>) -> Unit,
+    ) = viewModelScope.launch {
         val result = runCatching {
             if (prepared.replacesExistingData) {
+                previousFullBackupSettings = settingsRepository.settings.value
+                previousFullBackupActions = BackupCodec.ActionSnapshot(
+                    enabledIds = actionSettingsStore.enabledIds.value,
+                    shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
+                )
+                sourceRepository.recordUndoSnapshot(prepared.sourceName)
                 if (prepared.sourceFiles.isEmpty()) sourceRepository.reset()
                 else sourceRepository.restoreFiles(prepared.sourceFiles)
                 repository.replace(prepared.matches)
@@ -479,6 +499,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 else sourceRepository.reconcileSources()
                 ImportSummary(prepared.matches.size, prepared.issues)
             } else if (prepared.kind == ImportKind.ESPANSO_FOLDER) {
+                previousFullBackupSettings = null
+                previousFullBackupActions = null
                 sourceRepository.linkFolder(
                     Uri.parse(requireNotNull(prepared.linkedFolderUri)),
                     prepared.sourceFiles,
@@ -487,9 +509,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else if (prepared.sourceFiles.isNotEmpty() &&
                 (prepared.kind == ImportKind.ESPANSO || prepared.kind == ImportKind.ESPANSO_HUB)
             ) {
-                val imported = sourceRepository.importFiles(prepared.sourceFiles, replaceAll = false)
+                previousFullBackupSettings = null
+                previousFullBackupActions = null
+                val imported = sourceRepository.importFiles(
+                    incoming = prepared.sourceFiles,
+                    replaceAll = false,
+                    conflictStrategy = conflictStrategy,
+                    sourceName = prepared.sourceName,
+                )
                 ImportSummary(imported.matches, prepared.issues + imported.issues)
             } else {
+                previousFullBackupSettings = null
+                previousFullBackupActions = null
                 if (prepared.globalVariables.isNotEmpty()) {
                     val mergedGlobals = (settingsRepository.settings.value.globalVariables + prepared.globalVariables)
                         .distinctBy(TemplateVariable::name)
@@ -497,11 +528,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     settingsRepository.setGlobalVariables(mergedGlobals)
                 }
                 val imported = sourceRepository.importMatchesAsSourceFile(
-                    prepared.matches,
+                    incoming = prepared.matches,
                     baseName = prepared.sourceName,
+                    conflictStrategy = conflictStrategy,
                 )
                 ImportSummary(prepared.matches.size, prepared.issues + imported.issues)
             }
+        }
+        onResult(result)
+    }
+
+    fun undoLastImport(onResult: (Result<Int>) -> Unit = {}) = viewModelScope.launch {
+        val result = runCatching {
+            val restored = sourceRepository.undoLastImport()
+            previousFullBackupSettings?.let { settingsRepository.restore(it) }
+            previousFullBackupActions?.let { actionSettingsStore.restore(it) }
+            previousFullBackupSettings = null
+            previousFullBackupActions = null
+            restored.matches
         }
         onResult(result)
     }

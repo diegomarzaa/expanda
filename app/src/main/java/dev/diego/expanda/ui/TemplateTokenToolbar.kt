@@ -2614,95 +2614,18 @@ private fun previewEspansoDateFormat(
     localeTag: String,
     timezone: String,
 ): String {
-    val locale =
-        localeTag
-            .trim()
-            .replace('_', '-')
-            .takeIf(String::isNotBlank)
-            ?.let(Locale::forLanguageTag)
-            ?.takeIf {
-                it.language.isNotBlank()
-            }
-            ?: Locale.getDefault()
-
-    val zone =
+    val locale = dev.diego.expanda.engine.DateFormatMapper.parsePosixLocale(localeTag)
+    val zone = runCatching {
+        if (timezone.isBlank()) ZoneId.systemDefault() else ZoneId.of(timezone.trim())
+    }.getOrDefault(ZoneId.systemDefault())
+    val dateTime = Instant.now().plusSeconds(offsetSeconds).atZone(zone)
+    return if (format.contains('%')) {
+        dev.diego.expanda.engine.DateFormatMapper.format(dateTime, format, locale)
+    } else {
         runCatching {
-            if (timezone.isBlank()) {
-                ZoneId.systemDefault()
-            } else {
-                ZoneId.of(timezone.trim())
-            }
-        }.getOrDefault(
-            ZoneId.systemDefault(),
-        )
-
-    val dateTime =
-        Instant
-            .now()
-            .plusSeconds(offsetSeconds)
-            .atZone(zone)
-
-    fun pattern(
-        value: String,
-    ): String =
-        dateTime.format(
-            DateTimeFormatter.ofPattern(
-                value,
-                locale,
-            ),
-        )
-
-    val percentPlaceholder =
-        "\u0000PERCENT\u0000"
-
-    var result =
-        format.replace(
-            "%%",
-            percentPlaceholder,
-        )
-
-    val replacements = linkedMapOf(
-        "%F" to pattern("yyyy-MM-dd"),
-        "%T" to pattern("HH:mm:ss"),
-        "%R" to pattern("HH:mm"),
-        "%Y" to pattern("yyyy"),
-        "%y" to pattern("yy"),
-        "%m" to pattern("MM"),
-        "%B" to pattern("MMMM"),
-        "%b" to pattern("MMM"),
-        "%d" to pattern("dd"),
-        "%e" to dateTime.dayOfMonth
-            .toString()
-            .padStart(2, ' '),
-        "%A" to pattern("EEEE"),
-        "%a" to pattern("EEE"),
-        "%H" to pattern("HH"),
-        "%I" to pattern("hh"),
-        "%M" to pattern("mm"),
-        "%S" to pattern("ss"),
-        "%p" to pattern("a"),
-        "%j" to dateTime.dayOfYear
-            .toString()
-            .padStart(3, '0'),
-        "%w" to (
-            dateTime.dayOfWeek.value % 7
-            ).toString(),
-        "%z" to pattern("xx"),
-        "%Z" to pattern("z"),
-    )
-
-    replacements.forEach { (token, replacement) ->
-        result =
-            result.replace(
-                token,
-                replacement,
-            )
+            dateTime.format(DateTimeFormatter.ofPattern(format, locale))
+        }.getOrElse { dateTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) }
     }
-
-    return result.replace(
-        percentPlaceholder,
-        "%",
-    )
 }
 
 private fun parseParams(

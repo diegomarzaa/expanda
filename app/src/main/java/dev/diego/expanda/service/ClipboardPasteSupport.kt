@@ -26,8 +26,13 @@ internal fun substituteClipboardMarkers(
         output.append(text, sourceIndex, markerIndex)
 
         val markerEnd = markerIndex + CLIPBOARD_PASTE_MARKER.length
-        if (adjustedCursor >= markerEnd) {
-            adjustedCursor += clipboardText.length - CLIPBOARD_PASTE_MARKER.length
+        when {
+            cursor >= markerEnd -> {
+                adjustedCursor += clipboardText.length - CLIPBOARD_PASTE_MARKER.length
+            }
+            cursor > markerIndex -> {
+                adjustedCursor += clipboardText.length - (cursor - markerIndex)
+            }
         }
 
         output.append(clipboardText)

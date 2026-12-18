@@ -191,14 +191,30 @@ class TemplateFeaturesTest {
     }
 
     @Test fun `recursive match variables are bounded`() {
-        val loop = TemplateTestSupport.textMatch(
-            ":loop",
-            "{{loop}}",
-            vars = listOf(TemplateTestSupport.matchVar("loop", ":loop")),
+        val alpha = TemplateTestSupport.textMatch(
+            ":a",
+            "A{{toB}}",
+            vars = listOf(TemplateTestSupport.matchVar("toB", ":b")),
         )
-        val rendered = support.renderer(matchResolver = { loop }).render("{{loop}}")
+        val beta = TemplateTestSupport.textMatch(
+            ":b",
+            "B{{toA}}",
+            vars = listOf(TemplateTestSupport.matchVar("toA", ":a")),
+        )
+        val resolver: (String) -> dev.diego.expanda.data.TextMatch? = { trigger ->
+            when (trigger) {
+                ":a" -> alpha
+                ":b" -> beta
+                else -> null
+            }
+        }
+        val rendered = support.renderer(matchResolver = resolver).render(
+            alpha.replacement,
+            alpha.variables,
+        )
 
-        assertTrue(rendered.text.length < 100)
+        assertTrue(rendered.text.isNotEmpty() && rendered.text.length < 256)
+        assertTrue(rendered.text.contains("A"))
     }
 
     @Test fun `template selector supports all replacement strategies`() {

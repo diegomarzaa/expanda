@@ -60,8 +60,9 @@ object TemplateTokenEditor {
             return TemplateEditResult(result, token.start, token.range)
         }
         if (safeCursor == 0) return TemplateEditResult(text, 0)
-        val result = text.removeRange(safeCursor - 1, safeCursor)
-        return TemplateEditResult(result, safeCursor - 1, (safeCursor - 1) until safeCursor)
+        val deleteFrom = Character.offsetByCodePoints(text, safeCursor, -1)
+        val result = text.removeRange(deleteFrom, safeCursor)
+        return TemplateEditResult(result, deleteFrom, deleteFrom until safeCursor)
     }
 
     fun deleteForward(text: String, cursor: Int, selectionEnd: Int = cursor): TemplateEditResult {
@@ -77,8 +78,9 @@ object TemplateTokenEditor {
             return TemplateEditResult(result, safeCursor, token.range)
         }
         if (safeCursor == text.length) return TemplateEditResult(text, safeCursor)
-        val result = text.removeRange(safeCursor, safeCursor + 1)
-        return TemplateEditResult(result, safeCursor, safeCursor..safeCursor)
+        val deleteTo = Character.offsetByCodePoints(text, safeCursor, 1)
+        val result = text.removeRange(safeCursor, deleteTo)
+        return TemplateEditResult(result, safeCursor, safeCursor until deleteTo)
     }
 
     fun tokenAt(text: String, offset: Int): TemplateTokenSpan? {
@@ -114,7 +116,7 @@ object TemplateTokenEditor {
 
     /**
      * Renames or removes every reference to one variable while keeping a Compose
-     * text selection aligned. Dotted form references keep their field suffix.
+     * text selection aligned. Dotted form references and transform pipes keep their suffixes.
      */
     fun rewriteVariableReferences(
         text: String,
@@ -124,11 +126,12 @@ object TemplateTokenEditor {
         selectionEnd: Int = selectionStart,
     ): TemplateRewriteResult {
         val pattern = Regex(
-            """\{\{\s*${Regex.escape(oldName)}(?:\.($ESPANSO_WORD_PATTERN))?\s*\}\}""",
+            """\{\{\s*${Regex.escape(oldName)}(?:\.($ESPANSO_WORD_PATTERN))?(?:\s*\|\s*([A-Za-z0-9_:|,\s-]+?))?\s*\}\}""",
         )
         val replacements = pattern.findAll(text).map { match ->
             val suffix = match.groupValues[1].takeIf(String::isNotEmpty)?.let { ".$it" }.orEmpty()
-            match to newName?.let { "{{$it$suffix}}" }.orEmpty()
+            val pipeSuffix = match.groupValues[2].takeIf(String::isNotBlank)?.let { " | ${it.trim()}" }.orEmpty()
+            match to newName?.let { "{{$it$suffix$pipeSuffix}}" }.orEmpty()
         }.toList()
         val rewritten = buildString(text.length) {
             var sourceIndex = 0

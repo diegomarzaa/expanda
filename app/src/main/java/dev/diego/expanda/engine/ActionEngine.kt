@@ -1,8 +1,13 @@
 package dev.diego.expanda.engine
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.text.Normalizer
+import java.util.Base64
 import java.util.Locale
 import java.util.UUID
 
@@ -32,6 +37,10 @@ sealed interface ActionRequest {
     data class Share(val text: String) : ActionRequest
     data object ToggleSuggestions : ActionRequest
     data object OpenNewSnippet : ActionRequest
+    data object OpenClipboardPicker : ActionRequest
+    data object OpenCommandPalette : ActionRequest
+    data object OpenQuickCapture : ActionRequest
+    data class TriggerAutomation(val spec: String) : ActionRequest
 }
 
 data class ActionOutcome(
@@ -63,6 +72,16 @@ class ActionEngine {
         "uuid" -> UUID.randomUUID().toString()
         "trim_spaces" -> text.trim()
         "delete_blank_lines" -> text.lineSequence().filterNot(String::isBlank).joinToString("\n")
+        "url_decode" -> decodeUrl(text)
+        "url_encode" -> encodeUrl(text)
+        "base64_encode" -> Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
+        "base64_decode" -> decodeBase64(text)
+        "sort_lines" -> text.lines().sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString("\n")
+        "unique_lines" -> text.lines().distinct().joinToString("\n")
+        "reverse_lines" -> text.lines().reversed().joinToString("\n")
+        "json_pretty" -> formatJson(text)
+        "slugify" -> slugify(text)
+        "word_count" -> countWordsAndChars(text)
         else -> null
     }
 
@@ -82,12 +101,15 @@ class ActionEngine {
                     ?: definition
             }
             .sortedByDescending { it.shortcut.length }
-            .firstOrNull { context.text.regionMatches(context.cursor - it.shortcut.length, it.shortcut, 0, it.shortcut.length) }
+            .firstOrNull {
+                val start = context.cursor - it.shortcut.length
+                start >= 0 && context.text.regionMatches(start, it.shortcut, 0, it.shortcut.length)
+            }
             ?: return null
         val commandStart = context.cursor - definition.shortcut.length
         if (commandStart < 0) return null
         val withoutCommand = context.text.removeRange(commandStart, context.cursor)
-        val baseCursor = commandStart
+        val baseCursor = commandStart.coerceIn(0, withoutCommand.length)
 
         fun outcome(
             text: String = withoutCommand,
@@ -98,45 +120,48 @@ class ActionEngine {
 
         fun replaceAll(transform: (String) -> String): ActionOutcome {
             val transformed = transform(withoutCommand)
-            // A shortcut can be typed in the middle of an existing field. Keep
-            // the caret at the same logical point instead of jumping it to
-            // the end after transforming the complete field.
             val transformedPrefix = transform(withoutCommand.substring(0, baseCursor))
             return outcome(transformed, transformedPrefix.length)
         }
 
         return when (definition.id) {
-            "math_replace", "math_append" -> processSelectedText(definition.id, withoutCommand)
-                ?.let { outcome(it, it.length) }
+            "math_replace", "math_append" -> {
+                val beforeCursor = withoutCommand.substring(0, baseCursor)
+                val afterCursor = withoutCommand.substring(baseCursor)
+                val calculatedPrefix = processSelectedText(definition.id, beforeCursor) ?: return null
+                outcome(calculatedPrefix + afterCursor, calculatedPrefix.length)
+            }
             "number_space", "number_period", "number_comma", "remove_diacritics",
             "uppercase", "lowercase", "sentence_case", "title_case",
-            "space_underscore", "space_dash", "underscore_space", "dash_space" ->
+            "space_underscore", "space_dash", "underscore_space", "dash_space",
+            "trim_spaces", "delete_blank_lines", "url_decode", "url_encode",
+            "base64_encode", "base64_decode", "sort_lines", "unique_lines",
+            "reverse_lines", "json_pretty", "slugify", "word_count" ->
                 replaceAll { processSelectedText(definition.id, it) ?: it }
             "select_all" -> outcome(start = 0, end = withoutCommand.length)
-            "select_before" -> outcome(start = 0, end = baseCursor.coerceAtMost(withoutCommand.length))
-            "select_after" -> outcome(start = baseCursor.coerceAtMost(withoutCommand.length), end = withoutCommand.length)
+            "select_before" -> outcome(start = 0, end = baseCursor)
+            "select_after" -> outcome(start = baseCursor, end = withoutCommand.length)
             "delete_all" -> outcome("", 0)
-            "delete_before" -> {
-                val text = withoutCommand.substring(baseCursor.coerceAtMost(withoutCommand.length))
-                outcome(text, 0)
-            }
+            "delete_before" -> outcome(withoutCommand.substring(baseCursor), 0)
             "delete_after" -> {
-                val text = withoutCommand.substring(0, baseCursor.coerceAtMost(withoutCommand.length))
+                val text = withoutCommand.substring(0, baseCursor)
                 outcome(text, text.length)
             }
-            "trim_spaces", "delete_blank_lines" ->
-                replaceAll { processSelectedText(definition.id, it) ?: it }
-            "uuid" -> processSelectedText(definition.id, withoutCommand)
-                ?.let { outcome(it, it.length) }
+            "uuid" -> {
+                val generated = UUID.randomUUID().toString()
+                val text = withoutCommand.replaceRange(baseCursor, baseCursor, generated)
+                outcome(text, baseCursor + generated.length)
+            }
             "cursor_start" -> outcome(start = 0)
             "cursor_end" -> outcome(start = withoutCommand.length)
             "copy_all" -> outcome(request = ActionRequest.Copy(withoutCommand))
             "copy_before" -> outcome(request = ActionRequest.Copy(withoutCommand.substring(0, baseCursor)))
             "copy_after" -> outcome(request = ActionRequest.Copy(withoutCommand.substring(baseCursor)))
-            "paste" , "clipboard_history" -> {
+            "paste" -> {
                 val text = withoutCommand.replaceRange(baseCursor, baseCursor, context.clipboard)
                 outcome(text, baseCursor + context.clipboard.length)
             }
+            "clipboard_history" -> outcome(request = ActionRequest.OpenClipboardPicker)
             "paste_numbers" -> {
                 val pasted = context.clipboard.filter(Char::isDigit)
                 val text = withoutCommand.replaceRange(baseCursor, baseCursor, pasted)
@@ -163,7 +188,7 @@ class ActionEngine {
     private fun calculate(text: String, append: Boolean): String? {
         val match = MATH_AT_END.find(text) ?: return null
         val expression = match.value.trim()
-        val value = MathEvaluator.evaluate(expression).getOrNull() ?: return null
+        val value = MathEvaluator.evaluateDecimal(expression).getOrNull() ?: return null
         val formatted = formatResult(value)
         val leadingWhitespace = match.value.takeWhile(Char::isWhitespace)
         return if (append) "$text = $formatted"
@@ -182,10 +207,37 @@ class ActionEngine {
             } ?: match.value
         }
 
-    private fun parseFlexibleNumber(raw: String): BigDecimal? = runCatching {
+    internal fun parseFlexibleNumber(raw: String): BigDecimal? = runCatching {
+        val commaCount = raw.count { it == ',' }
+        val dotCount = raw.count { it == '.' }
         val lastComma = raw.lastIndexOf(',')
         val lastDot = raw.lastIndexOf('.')
-        val decimalIndex = maxOf(lastComma, lastDot).takeIf { it >= 0 }
+
+        val decimalIndex: Int? = when {
+            commaCount > 0 && dotCount > 0 -> maxOf(lastComma, lastDot)
+            commaCount > 1 || dotCount > 1 -> null // repeated identical separator is thousands grouping
+            commaCount == 1 -> {
+                val fracDigits = raw.length - lastComma - 1
+                val integerDigits = raw.substring(0, lastComma).count(Char::isDigit)
+                if (fracDigits == 3 && integerDigits in 1..3 && US_THOUSANDS_COMMA.matches(raw)) {
+                    null
+                } else {
+                    lastComma
+                }
+            }
+            dotCount == 1 -> {
+                val fracDigits = raw.length - lastDot - 1
+                val integerDigits = raw.substring(0, lastDot).count(Char::isDigit)
+                if (fracDigits == 3 && integerDigits in 1..3 && EU_THOUSANDS_DOT.matches(raw) && raw.startsWith("0.").not()) {
+                    // Preserve ambiguity conservatively unless leading 0.: 1.234 could be thousands; keep '.' as decimal when single dot like 1234.567 or wait: 12.345 -> decimal only if dot isn't thousands. For single dot `1.25` -> decimal, `12345.67` -> decimal.
+                    lastDot
+                } else {
+                    lastDot
+                }
+            }
+            else -> null
+        }
+
         val normalized = buildString {
             raw.forEachIndexed { index, char ->
                 when {
@@ -213,7 +265,17 @@ class ActionEngine {
             ActionDefinition("space_dash", ",sd", "Spaces to dashes", ActionCategory.TEXT, "Replace spaces with dashes", supportsSelectedText = true),
             ActionDefinition("underscore_space", ",us", "Underscores to spaces", ActionCategory.TEXT, "Replace underscores with spaces", supportsSelectedText = true),
             ActionDefinition("dash_space", ",ds", "Dashes to spaces", ActionCategory.TEXT, "Replace dashes with spaces", supportsSelectedText = true),
-            ActionDefinition("uuid", ",uuid", "Generate UUID", ActionCategory.TEXT, "Replace the current text or selection with a UUID", supportsSelectedText = true),
+            ActionDefinition("url_decode", ",ud", "URL decode", ActionCategory.TEXT, "Decode percent-encoded URL text (%20, %3A, ...)", supportsSelectedText = true),
+            ActionDefinition("url_encode", ",ue", "URL encode", ActionCategory.TEXT, "Percent-encode text for URLs", supportsSelectedText = true),
+            ActionDefinition("base64_encode", ",b64e", "Base64 encode", ActionCategory.TEXT, "Encode text as Base64", supportsSelectedText = true),
+            ActionDefinition("base64_decode", ",b64d", "Base64 decode", ActionCategory.TEXT, "Decode Base64 back to UTF-8 text", supportsSelectedText = true),
+            ActionDefinition("sort_lines", ",sl", "Sort lines", ActionCategory.TEXT, "Sort non-empty or all lines alphabetically", supportsSelectedText = true),
+            ActionDefinition("unique_lines", ",ul", "Unique lines", ActionCategory.TEXT, "Deduplicate repeated lines", supportsSelectedText = true),
+            ActionDefinition("reverse_lines", ",rl", "Reverse lines", ActionCategory.TEXT, "Reverse line order", supportsSelectedText = true),
+            ActionDefinition("json_pretty", ",jp", "Format JSON", ActionCategory.TEXT, "Pretty-print valid JSON objects or arrays", supportsSelectedText = true),
+            ActionDefinition("slugify", ",sgf", "Slugify", ActionCategory.TEXT, "Convert text to lowercase URL-friendly slug", supportsSelectedText = true),
+            ActionDefinition("word_count", ",wc", "Word count", ActionCategory.TEXT, "Replace with word and character count", supportsSelectedText = true),
+            ActionDefinition("uuid", ",uuid", "Generate UUID", ActionCategory.TEXT, "Insert a fresh UUID at the cursor", supportsSelectedText = true),
             ActionDefinition("select_all", ",aa", "Select all", ActionCategory.SELECTION, "Select all remaining text"),
             ActionDefinition("select_before", ",sb", "Select before cursor", ActionCategory.SELECTION, "Select from the start to the cursor"),
             ActionDefinition("select_after", ",sa", "Select after cursor", ActionCategory.SELECTION, "Select from the cursor to the end"),
@@ -234,15 +296,17 @@ class ActionEngine {
             ActionDefinition("cut_after", ",xa", "Cut after cursor", ActionCategory.CLIPBOARD, "Cut from cursor to end"),
             ActionDefinition("share", ",sh", "Share", ActionCategory.ANDROID, "Open Android's share sheet"),
             ActionDefinition("new_snippet", ",ns", "New snippet", ActionCategory.EXPANDA, "Open Expanda's new snippet editor"),
-            ActionDefinition("clipboard_history", ",ch", "Insert clipboard", ActionCategory.EXPANDA, "Insert the latest copied text"),
+            ActionDefinition("clipboard_history", ",ch", "Clipboard picker", ActionCategory.EXPANDA, "Pick and paste from clipboard history"),
             ActionDefinition("toggle_suggestions", ",sg", "Toggle suggestions", ActionCategory.EXPANDA, "Enable or disable the suggestion overlay"),
         )
 
         private val MATH_AT_END = Regex("""[-+]?\s*(?:\d+(?:\.\d+)?|\([^\n]+\))(?:\s*[-+*/%^]\s*(?:\d+(?:\.\d+)?|\([^\n]+\)))+\s*$""")
         private val NUMBER = Regex("""(?<![\p{L}\d])[-+]?\d[\d.,]*(?![\p{L}\d])""")
+        private val US_THOUSANDS_COMMA = Regex("""^-?\d{1,3},\d{3}$""")
+        private val EU_THOUSANDS_DOT = Regex("""^-?\d{1,3}\.\d{3}$""")
 
-        private fun formatResult(value: Double): String =
-            if (value % 1.0 == 0.0) value.toLong().toString() else BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+        private fun formatResult(value: BigDecimal): String =
+            value.stripTrailingZeros().toPlainString()
 
         private fun removeDiacritics(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "")
@@ -251,20 +315,63 @@ class ActionEngine {
             var capitalize = true
             return buildString(value.length) {
                 value.forEach { char ->
-                    val next = if (capitalize && char.isLetter()) char.titlecaseChar() else char
-                    append(next)
-                    if (char.isLetter()) capitalize = false
-                    if (char in ".!?\n") capitalize = true
+                    if (char.isLetter()) {
+                        append(if (capitalize) char.titlecaseChar() else char.lowercaseChar())
+                        capitalize = false
+                    } else {
+                        append(char)
+                        if (char in ".!?\n") capitalize = true
+                    }
                 }
             }
         }
 
         private fun titleCase(value: String): String = buildString(value.length) {
             var boundary = true
-            value.forEach { char ->
-                append(if (boundary && char.isLetter()) char.titlecaseChar() else char)
-                boundary = !char.isLetterOrDigit()
+            value.forEachIndexed { index, char ->
+                if (char.isLetter()) {
+                    append(if (boundary) char.titlecaseChar() else char.lowercaseChar())
+                    boundary = false
+                } else {
+                    append(char)
+                    val isApostrophe = (char == '\'' || char == '\u2019') &&
+                        index > 0 && value[index - 1].isLetter() &&
+                        value.getOrNull(index + 1)?.isLetter() == true
+                    boundary = !char.isDigit() && !isApostrophe
+                }
             }
+        }
+
+        private fun decodeUrl(value: String): String? = runCatching {
+            URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8.name())
+        }.getOrNull()
+
+        private fun encodeUrl(value: String): String =
+            URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
+
+        private fun decodeBase64(value: String): String? = runCatching {
+            String(Base64.getDecoder().decode(value.trim()), Charsets.UTF_8)
+        }.getOrNull()
+
+        private fun formatJson(value: String): String? {
+            val trimmed = value.trim()
+            return runCatching {
+                when {
+                    trimmed.startsWith("{") -> JSONObject(trimmed).toString(2)
+                    trimmed.startsWith("[") -> JSONArray(trimmed).toString(2)
+                    else -> null
+                }
+            }.getOrNull()
+        }
+
+        private fun slugify(value: String): String = removeDiacritics(value)
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+
+        private fun countWordsAndChars(value: String): String {
+            val words = value.trim().takeIf(String::isNotEmpty)?.split(Regex("\\s+"))?.size ?: 0
+            return "$words words, ${value.length} chars"
         }
     }
 }

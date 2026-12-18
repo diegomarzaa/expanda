@@ -1,0 +1,23 @@
+# Expanda v0.4.0 Execution Progress
+
+Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can resume safely without losing context.
+
+## Phase 1: Distribution, Manifest & Gradle Baseline
+- **Implemented (`ae4065c`):** Split `foss` and `play` distribution flavors, added Gradle wrapper SHA-256 verification, Robolectric/TestCore test setup, `flagInputMethodEditor` (`xml-v34`), zero `INTERNET` / `QUERY_ALL_PACKAGES` manifest guarantees, and `ExpandaHelperImeService` stub.
+- **Verified (`ae4065c`):** `./gradlew :app:assembleFossDebug :app:assemblePlayDebug` succeeded; merged manifests verified zero `INTERNET` in `fossDebug`/`playDebug` and zero `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in `playDebug`.
+
+## Phase 2: Data Model, Persistence, Sync, `#18` & External Importers
+- **Implemented (`73de195` + follow-up):** Decoupled `normalizedCase()`, fixed `ExpandaDatabase` v6 columns/counter state/cleanup, fixed `#18` CSV/JSON backup & external format source persistence, single-run `{foo}`-safe legacy migration, workspace SHA-256 fingerprint caching, lossless `x_expanda:` round-trips + strict Espanso export, `stripQuotedScalars` doubled-quote loop fix, `syncWorkspaceMatches` match priority, `ImportConflictStrategy` / `analyzeImportConflicts` / `undoLastImport`, interrupted snapshot recovery, and SAF `SecurityException` recovery.
+- **Verified:** Baseline unit test suite (`151` tests) passed at `73de195`. Final verification batch pending after all v0.4.0 modules land.
+
+## Phase 3: Core Engine, Math, Dates, Actions & Benchmarks
+- **Implemented:** Reversed Suffix Trie + 128-LRU regex `MatchIndex` (`O(L_max)` lookup + `diagnose()`), shared `DateFormatMapper`, `TemplateRenderer` pipes/`counter`/`uuid`/`contact`/`plugin`/mutual-cycle detection/parent `$|$` preservation/64 KB cap/Unicode `stableFieldName`/`optionValues`, `MathEvaluator` (`BigDecimal DECIMAL128`, depth 64), `ActionEngine` (`sentenceCase`, apostrophe `titleCase`, `,ud` + offline actions, mid-text math, `OpenClipboardPicker`), `TemplateTokenEditor` surrogate-pair safety, `ClipboardPasteSupport` multi-marker fix, and comprehensive contract + benchmark (`100`/`1k`/`10k`) tests.
+- **Pending:** Final batched Gradle run to record exact benchmark latency/memory numbers below.
+
+## Phase 4–8 (Remaining)
+- **Pending:**
+  - Obsidian-style plugin system, Safe Mode, Recipes Gallery, external IPC protocol v1 + examples + plugin tests
+  - Accessibility Service / `ExpansionCoordinator` / API 34+ IME / Clipboard UI / `ExpandaHelperImeService` + typing pipeline contract tests
+  - Modular UI screens (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`), Diagnostic `TestScreen`, Onboarding flow, and 5-language localizations (`en`, `es`, `fr`, `de`, `pt-rBR`)
+  - Independent `:test-host` UI Automator suite + split fast/expensive GitHub Actions CI workflows
+  - `AGENTS.md`, `docs/PLUGINS.md`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `fastlane` checks, and ONE final FOSS + Play verification pass

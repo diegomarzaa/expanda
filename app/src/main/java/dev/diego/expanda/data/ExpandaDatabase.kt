@@ -75,9 +75,16 @@ class ExpandaDatabase(private val context: Context) :
                 val existing = allExisting.filter { it.sourceFile == sourceFile }
                 incoming.forEachIndexed { index, parsed ->
                     val old = existing.firstOrNull {
-                        it.id !in consumed && it.sourceMatchIndex == parsed.sourceMatchIndex
+                        it.id !in consumed && parsed.id != 0L && it.id == parsed.id
+                    } ?: existing.firstOrNull {
+                        it.id !in consumed && parsed.sourceMatchIndex != null &&
+                            it.sourceMatchIndex == parsed.sourceMatchIndex &&
+                            it.trigger.equals(parsed.trigger, ignoreCase = true)
                     } ?: existing.firstOrNull {
                         it.id !in consumed && it.trigger.equals(parsed.trigger, ignoreCase = true)
+                    } ?: existing.firstOrNull {
+                        it.id !in consumed && parsed.sourceMatchIndex != null &&
+                            it.sourceMatchIndex == parsed.sourceMatchIndex
                     }
                     old?.id?.let(consumed::add)
                     val merged = parsed.copy(

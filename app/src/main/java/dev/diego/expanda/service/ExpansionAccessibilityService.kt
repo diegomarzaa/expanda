@@ -1415,6 +1415,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 scope.launch { settingsRepository.setSuggestionEnabled(enabled) }
             }
             ActionRequest.OpenNewSnippet -> openNewSnippetEditor()
+            ActionRequest.OpenClipboardPicker,
+            ActionRequest.OpenCommandPalette,
+            ActionRequest.OpenQuickCapture,
+            is ActionRequest.TriggerAutomation -> Unit
         }
     }
 

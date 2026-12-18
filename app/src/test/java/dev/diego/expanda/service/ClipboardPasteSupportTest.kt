@@ -29,6 +29,23 @@ class ClipboardPasteSupportTest {
     }
 
     @Test
+    fun `substitute handles multiple markers with short replacement and adjusts cursor`() {
+        val text = "$CLIPBOARD_PASTE_MARKER and $CLIPBOARD_PASTE_MARKER!"
+        val (resolved, cursor) = substituteClipboardMarkers(text, cursor = text.length, clipboardText = "x")
+        assertEquals("x and x!", resolved)
+        assertEquals(resolved.length, cursor)
+    }
+
+    @Test
+    fun `substitute preserves cursor between markers`() {
+        val text = "$CLIPBOARD_PASTE_MARKER|$CLIPBOARD_PASTE_MARKER"
+        val midCursor = CLIPBOARD_PASTE_MARKER.length + 1
+        val (resolved, cursor) = substituteClipboardMarkers(text, cursor = midCursor, clipboardText = "hello world")
+        assertEquals("hello world|hello world", resolved)
+        assertEquals("hello world|".length, cursor)
+    }
+
+    @Test
     fun `no markers returns text unchanged`() {
         val (resolved, cursor) = substituteClipboardMarkers("plain text", cursor = 5, clipboardText = "x")
         assertEquals("plain text", resolved)

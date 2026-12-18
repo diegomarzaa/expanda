@@ -13,7 +13,7 @@ internal const val ESPANSO_WORD_PATTERN = "[\\p{L}\\p{M}\\p{N}\\p{Pc}\\u200C\\u2
 
 /** Group 1 = full reference expression, group 2 = variable name, group 3 = subname. */
 internal const val TEMPLATE_VARIABLE_REFERENCE_PATTERN =
-    "\\{\\{\\s*(($ESPANSO_WORD_PATTERN)(?:\\.($ESPANSO_WORD_PATTERN))?)\\s*\\}\\}"
+    "\\{\\{\\s*(($ESPANSO_WORD_PATTERN)(?:\\.($ESPANSO_WORD_PATTERN))?)(?:\\s*\\|\\s*([A-Za-z0-9_:|,\\s-]+?))?\\s*\\}\\}"
 
 internal val TEMPLATE_VARIABLE_REFERENCE = Regex(TEMPLATE_VARIABLE_REFERENCE_PATTERN)
 private val ESPANSO_WORD = Regex("^$ESPANSO_WORD_PATTERN$")

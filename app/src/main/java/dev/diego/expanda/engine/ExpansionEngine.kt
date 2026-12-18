@@ -53,6 +53,14 @@ class ExpansionEngine {
         packageName: String = "",
     ): ExpansionMatch? = findMatchesAtCursor(text, cursor, matches, packageName).singleOrNull()
 
+    fun findMatch(
+        text: String,
+        cursor: Int,
+        index: MatchIndex,
+        packageName: String = "",
+        globallyExcludedPackages: Set<String> = emptySet(),
+    ): ExpansionMatch? = findMatchesAtCursor(text, cursor, index, packageName, globallyExcludedPackages).singleOrNull()
+
     /** All portable matches at the cursor that share the longest trigger suffix. */
     fun findMatchesAtCursor(
         text: String,
@@ -61,12 +69,15 @@ class ExpansionEngine {
         packageName: String = "",
     ): List<ExpansionMatch> {
         if (cursor !in 0..text.length) return emptyList()
+        if (matches.size >= INDEX_THRESHOLD) {
+            return findMatchesAtCursor(text, cursor, MatchIndex(matches), packageName)
+        }
 
         val candidates = matches.mapNotNull { candidate ->
             if (
                 !candidate.enabled ||
                 candidate.runtimeCompatibility != RuntimeCompatibility.PORTABLE ||
-                packageName in candidate.excludedPackages
+                !candidate.appliesToPackage(packageName.takeIf(String::isNotEmpty))
             ) {
                 null
             } else {
@@ -76,6 +87,33 @@ class ExpansionEngine {
         if (candidates.isEmpty()) return emptyList()
         val maxLength = candidates.maxOf { it.matchedText.length }
         return candidates.filter { it.matchedText.length == maxLength }
+    }
+
+    /** Fast O(L_max) match lookup backed by a prebuilt [MatchIndex]. */
+    fun findMatchesAtCursor(
+        text: String,
+        cursor: Int,
+        index: MatchIndex,
+        packageName: String = "",
+        globallyExcludedPackages: Set<String> = emptySet(),
+    ): List<ExpansionMatch> {
+        if (cursor !in 0..text.length) return emptyList()
+        return index.findAllMatchesAtCursor(
+            text = text,
+            cursor = cursor,
+            packageName = packageName,
+            globallyExcludedPackages = globallyExcludedPackages,
+        ).map { hit ->
+            ExpansionMatch(
+                match = hit.match,
+                replaceFrom = hit.startIndex,
+                replaceTo = hit.endIndex,
+                trailingDelimiter = hit.delimiterChar?.toString().orEmpty(),
+                matchedText = hit.typedTrigger,
+                captureGroups = hit.captureGroups,
+                namedCaptureGroups = hit.namedCaptureGroups,
+            )
+        }
     }
 
     /** Applies a rendered replacement while preserving the trigger delimiter and cursor. */
@@ -204,8 +242,8 @@ class ExpansionEngine {
         match: TextMatch,
     ): Boolean {
         val options = match.options
-        val leftOk = !options.leftWord || replaceFrom == 0 || !isWordCharacter(text[replaceFrom - 1])
-        val rightOk = !options.rightWord || candidateEnd == text.length || !isWordCharacter(text[candidateEnd])
+        val leftOk = !options.leftWord || replaceFrom == 0 || !isWordCodePoint(Character.codePointBefore(text, replaceFrom))
+        val rightOk = !options.rightWord || candidateEnd == text.length || !isWordCodePoint(Character.codePointAt(text, candidateEnd))
         return leftOk && rightOk
     }
 
@@ -231,13 +269,16 @@ class ExpansionEngine {
             text[candidateEnd] in match.options.delimiters
         ) 1 else 0
 
-    private fun isWordCharacter(character: Char): Boolean = character == '_' || character.isLetterOrDigit()
+    private fun isWordCodePoint(codePoint: Int): Boolean =
+        codePoint == '_'.code || Character.isLetterOrDigit(codePoint)
 
     private fun propagateCase(text: String, matchedText: String, style: UppercaseStyle): String {
         val cased = matchedText.filter { it.isLetter() }
         if (cased.isEmpty()) return text
-        if (cased.all { it.isUpperCase() }) return text.uppercase(Locale.getDefault())
-        if (cased.first().isUpperCase() && cased.drop(1).any { it.isLowerCase() }) {
+        if (cased.length > 1 && cased.all { it.isUpperCase() }) {
+            return text.uppercase(Locale.getDefault())
+        }
+        if (cased.first().isUpperCase() && (cased.length == 1 || cased.drop(1).any { it.isLowerCase() })) {
             return when (style) {
                 UppercaseStyle.CAPITALIZE -> capitalizeFirst(text)
                 UppercaseStyle.CAPITALIZE_WORDS -> capitalizeWords(text)
@@ -248,20 +289,34 @@ class ExpansionEngine {
     }
 
     private fun capitalizeFirst(text: String): String {
-        val index = text.indexOfFirst { it.isLetter() }
-        return if (index < 0) text else text.replaceRange(index, index + 1, text[index].uppercase(Locale.getDefault()))
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            val charCount = Character.charCount(cp)
+            if (Character.isLetter(cp)) {
+                val upper = String(Character.toChars(cp)).uppercase(Locale.getDefault())
+                return text.replaceRange(i, i + charCount, upper)
+            }
+            i += charCount
+        }
+        return text
     }
 
     private fun capitalizeWords(text: String): String = buildString(text.length) {
         var capitalize = true
-        text.forEach { character ->
-            if (character.isLetter()) {
-                append(if (capitalize) character.titlecase(Locale.getDefault()) else character.toString())
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            val charCount = Character.charCount(cp)
+            val piece = text.substring(i, i + charCount)
+            if (Character.isLetter(cp)) {
+                append(if (capitalize) piece.replaceFirstChar { it.titlecase(Locale.getDefault()) } else piece)
                 capitalize = false
             } else {
-                append(character)
+                append(piece)
                 capitalize = true
             }
+            i += charCount
         }
     }
 
@@ -272,6 +327,7 @@ class ExpansionEngine {
         PYTHON_NAMED_GROUP.replace(this) { "(?<${it.groupValues[1]}>" }
 
     companion object {
+        private const val INDEX_THRESHOLD = 32
         private val PYTHON_NAMED_GROUP = Regex("""\(\?P<([A-Za-z][A-Za-z0-9_]*)>""")
         private val NAMED_GROUP = Regex("""\(\?(?:P<|<)([A-Za-z][A-Za-z0-9_]*)>""")
     }
