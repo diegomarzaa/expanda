@@ -48,7 +48,7 @@ class ClipboardCaptureActivity : Activity() {
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
 
-        handler.postDelayed({
+        Handler(Looper.getMainLooper()).postDelayed({
             ExpansionAccessibilityService.onClipboardCaptured()
         }, FOCUS_RETURN_DELAY_MS)
     }

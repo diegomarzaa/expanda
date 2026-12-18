@@ -18,9 +18,12 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
 - **Implemented:** Created Obsidian-style plugin hub (`PluginModels`, `PluginProtocol` v1 IPC with 2s timeout & 3-strike circuit breaker, `BuiltInPlugins` [Command Palette/Quick Capture/Automation Bridge ON; Usage Stats/Image Snippets/Helper IME OFF], `PluginStateStore` with Safe Mode & SHA-256 cert pinning, `DeclarativePluginLoader` blocking `.dex`/`.apk`/traversal, `ExternalPluginClient`, `QuickCaptureExecutor`, `AutomationBridgeExecutor`, `ImageSnippetStore` w/ Base64 backup portability, `RecipeGallery`, `PluginRegistry`), wired into `ExpandaApplication`/`BackupCodec`/`MainViewModel`, added documented examples under `examples/sample-plugin-pack/` & `examples/sample-external-plugin/`, and added `PluginSystemContractTest.kt`.
 - **Pending Verification:** Included in final batched FOSS + Play Gradle run.
 
-## Phase 5–8 (Remaining)
+## Phase 5: Accessibility Service, Coordinator, IME & Clipboard
+- **Implemented:** Created `DeviceCapabilities.kt`, `ExpansionCoordinator.kt` (O(L_max) `MatchIndex` caching, class-aware URL/Date/Email-safe `isPasswordField`, `#6` lazy clipboard checking, `diagnose()`), completed `ExpandaHelperImeService.kt` (`commitContent` PNG + clipboard strip), hardened `ClipboardMonitor.kt` (`EXTRA_IS_SENSITIVE` + `markSelfWrite`), fixed `ClipboardCaptureActivity.kt`, `ExpansionTileService.kt`, `SideloadAccess.kt` (flavor gating), `#16` `SuggestionApplyLocator.kt`, upgraded `ExpansionAccessibilityService.kt` (API 34+ `onCreateInputMethod()` for `#8`, `#15` search/Command Palette/Clipboard/QuickCapture overlays, image/capture/automation hooks, choice Spinner default, `pasteFallbackEnabled`, `safeRecycle()`), polished `ProcessTextActivity.kt` read-only copy, and added `TypingPipelineContractTest.kt`.
+- **Pending Verification:** Included in final batched FOSS + Play Gradle run.
+
+## Phase 6–8 (Remaining)
 - **Pending:**
-  - Accessibility Service / `ExpansionCoordinator` / API 34+ IME / Clipboard UI / `ExpandaHelperImeService` + typing pipeline contract tests
   - Modular UI screens (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`), Diagnostic `TestScreen`, Onboarding flow, and 5-language localizations (`en`, `es`, `fr`, `de`, `pt-rBR`)
   - Independent `:test-host` UI Automator suite + split fast/expensive GitHub Actions CI workflows
   - `AGENTS.md`, `docs/PLUGINS.md`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `fastlane` checks, and ONE final FOSS + Play verification pass

@@ -36,9 +36,26 @@ class ProcessTextActivity : ComponentActivity() {
             finish()
             return
         }
+        val isReadOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
         setContent {
             val settings by (application as ExpandaApplication).settingsRepository.settings.collectAsState()
-            ExpandaTheme(settings) { ActionChooser(selectedText, ::returnText) { finish() } }
+            ExpandaTheme(settings) {
+                ActionChooser(
+                    text = selectedText,
+                    readOnly = isReadOnly,
+                    select = { value ->
+                        if (isReadOnly) {
+                            val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            (application as ExpandaApplication).clipboardMonitor.markSelfWrite(value)
+                            cb.setPrimaryClip(android.content.ClipData.newPlainText("Expanda text", value))
+                            android.widget.Toast.makeText(this, "Copied transformed text", android.widget.Toast.LENGTH_SHORT).show()
+                            finish()
+                        } else {
+                            returnText(value)
+                        }
+                    },
+                ) { finish() }
+            }
         }
     }
 
@@ -53,7 +70,12 @@ class ProcessTextActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ActionChooser(text: String, select: (String) -> Unit, dismiss: () -> Unit) {
+private fun ActionChooser(
+    text: String,
+    readOnly: Boolean,
+    select: (String) -> Unit,
+    dismiss: () -> Unit,
+) {
     val engine = ActionEngine()
     val actions = ActionEngine.definitions.filter(ActionDefinition::supportsSelectedText)
     val results = actions.mapNotNull { action ->
@@ -76,7 +98,9 @@ private fun ActionChooser(text: String, select: (String) -> Unit, dismiss: () ->
                         supportingContent = { Text(action.description) },
                         modifier = Modifier.fillMaxWidth(),
                         trailingContent = {
-                            TextButton(onClick = { select(result) }) { Text("Use") }
+                            TextButton(onClick = { select(result) }) {
+                                Text(if (readOnly) "Copy" else "Use")
+                            }
                         },
                     )
                 }

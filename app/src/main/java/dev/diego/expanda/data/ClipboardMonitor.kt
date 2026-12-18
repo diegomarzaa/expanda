@@ -3,16 +3,13 @@ package dev.diego.expanda.data
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.util.Log
 
 /**
  * Keeps the latest readable clipboard text in memory so template expansion can
- * substitute `{{clipboard}}` without depending on [ClipboardManager.getPrimaryClip]
- * (blocked on Android 10+ when another app has focus).
- *
- * Staleness: the listener fires when the clipboard changes even if we cannot
- * read its contents. We record [changeDetectedAt] so [resolve] knows not to
- * return a cached value from a previous read.
+ * substitute `{{clipboard}}` cleanly while skipping password-manager sensitive
+ * clips (`EXTRA_IS_SENSITIVE`) and Expanda's own internal clipboard writes.
  */
 class ClipboardMonitor(
     private val context: Context,
@@ -24,6 +21,8 @@ class ClipboardMonitor(
 
     @Volatile private var cachedAt: Long = 0L
     @Volatile private var changeDetectedAt: Long = 0L
+    @Volatile private var lastSelfWriteText: String? = null
+    @Volatile private var lastSelfWriteExpiresAt: Long = 0L
 
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
@@ -45,7 +44,13 @@ class ClipboardMonitor(
         listener = null
     }
 
-    /** Attempt a live read and cache the result. Returns the text or null. */
+    /** Marks a clipboard write triggered by Expanda itself so it isn't recorded to history. */
+    fun markSelfWrite(text: String, ttlMillis: Long = SELF_WRITE_TTL_MS) {
+        lastSelfWriteText = text
+        lastSelfWriteExpiresAt = System.currentTimeMillis() + ttlMillis
+    }
+
+    /** Attempt a live read and cache the result (unless flagged sensitive). */
     fun capture(manager: ClipboardManager = clipboardManager()): String? {
         val result = tryRead(manager)
         Log.d(TAG, "capture: ${result?.let { "${it.length} chars" } ?: "null"}")
@@ -56,13 +61,7 @@ class ClipboardMonitor(
      * Best-effort clipboard text for template expansion.
      *
      * Returns null when the live read fails AND the cache is older than
-     * [FRESH_CACHE_WINDOW_MS] — the caller should trigger a clipboard
-     * capture overlay. A recently captured value (e.g. from
-     * [ClipboardCaptureActivity] or the overlay) is trusted within the window.
-     *
-     * This avoids the old `changeDetectedAt`-based staleness check which
-     * silently returned stale data on OEMs where the listener never fires
-     * for background apps (Xiaomi/MIUI, some Samsung).
+     * [FRESH_CACHE_WINDOW_MS] — the caller should trigger a clipboard capture overlay.
      */
     fun resolve(manager: ClipboardManager = clipboardManager()): String? {
         tryRead(manager)?.let { return it }
@@ -77,26 +76,44 @@ class ClipboardMonitor(
     }
 
     private fun tryRead(manager: ClipboardManager): String? {
-        val text = readClipboard(manager) ?: return null
-        if (text.isBlank()) return null
+        val clip = runCatching { manager.primaryClip }.getOrNull() ?: return null
+        if (clip.itemCount == 0) return null
+        val desc = clip.description
+        if (isSensitiveDescription(desc)) {
+            Log.d(TAG, "Ignoring sensitive clipboard item")
+            return null
+        }
+        if (desc != null &&
+            !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) &&
+            !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) &&
+            !desc.hasMimeType("text/*")
+        ) return null
+        val text = runCatching { clip.getItemAt(0).coerceToText(context)?.toString() }.getOrNull()
+        if (text.isNullOrBlank()) return null
+
+        val now = System.currentTimeMillis()
+        if (now <= lastSelfWriteExpiresAt && text == lastSelfWriteText) {
+            cachedText = text
+            cachedAt = now
+            return text
+        }
+
         cachedText = text
-        cachedAt = System.currentTimeMillis()
+        cachedAt = now
         runCatching { historyWriter(text) }
             .onFailure { Log.w(TAG, "Failed to persist clipboard history", it) }
         return text
     }
 
-    private fun readClipboard(manager: ClipboardManager): String? = runCatching {
-        val clip = manager.primaryClip ?: return@runCatching null
-        if (clip.itemCount == 0) return@runCatching null
-        val desc = clip.description
-        if (desc != null &&
-            !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) &&
-            !desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) &&
-            !desc.hasMimeType("text/*")
-        ) return@runCatching null
-        clip.getItemAt(0).coerceToText(context)?.toString()
-    }.getOrNull()
+    internal fun isSensitiveDescription(desc: ClipDescription?): Boolean {
+        val extras = desc?.extras ?: return false
+        val api33Key = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ClipDescription.EXTRA_IS_SENSITIVE
+        } else {
+            EXTRA_IS_SENSITIVE_COMPAT
+        }
+        return extras.getBoolean(api33Key, false) || extras.getBoolean(EXTRA_IS_SENSITIVE_COMPAT, false)
+    }
 
     private fun clipboardManager(): ClipboardManager =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -104,5 +121,7 @@ class ClipboardMonitor(
     companion object {
         private const val TAG = "ClipboardMonitor"
         private const val FRESH_CACHE_WINDOW_MS = 5_000L
+        private const val SELF_WRITE_TTL_MS = 3_000L
+        internal const val EXTRA_IS_SENSITIVE_COMPAT = "android.content.extra.IS_SENSITIVE"
     }
 }

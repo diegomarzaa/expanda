@@ -37,6 +37,7 @@ internal object SuggestionApplyLocator {
         cursor: Int,
         trigger: String,
         browseMode: Boolean,
+        caseSensitive: Boolean = false,
     ): Range? {
         if (cursor !in 0..text.length) return null
         if (browseMode || trigger.isEmpty()) {
@@ -49,8 +50,9 @@ internal object SuggestionApplyLocator {
         val maxPrefix = minOf(trigger.length, before.length)
         for (length in maxPrefix downTo 1) {
             val candidate = trigger.substring(0, length)
-            if (before.endsWith(candidate)) {
-                return Range(cursor - length, cursor, candidate)
+            if (before.endsWith(candidate, ignoreCase = !caseSensitive)) {
+                val actualTyped = before.substring(before.length - length)
+                return Range(cursor - length, cursor, actualTyped)
             }
         }
         // No prefix of the trigger is at the cursor — either the accessibility

@@ -52,20 +52,17 @@ import dev.diego.expanda.engine.ActionRequest
 import dev.diego.expanda.engine.AppliedExpansion
 import dev.diego.expanda.engine.ExpansionEngine
 import dev.diego.expanda.engine.ExpansionMatch
-import dev.diego.expanda.engine.TemplateRenderer
 import dev.diego.expanda.engine.RenderedTemplate
 import dev.diego.expanda.engine.TemplateFieldInputType
 import dev.diego.expanda.engine.TemplateFieldRequest
-import dev.diego.expanda.engine.TemplateSelector
 import dev.diego.expanda.data.AppSettings
-import dev.diego.expanda.data.SettingsRepository
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.TemplateSelectionMode
+import dev.diego.expanda.plugin.AutomationBridgeExecutor
+import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.service.overlay.OverlayViews
-import dev.diego.expanda.ui.theme.NativeThemeTokens
 import dev.diego.expanda.ui.theme.resolveNativeTheme
 import dev.diego.expanda.ui.suggestion.SuggestionOverlaySpec
-import dev.diego.expanda.ui.suggestion.SuggestionResizePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -96,13 +93,24 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val engine = ExpansionEngine()
-    private val templateSelector = TemplateSelector()
-    private val actionEngine = ActionEngine()
-    private val repository by lazy { (application as ExpandaApplication).matchRepository }
-    private val settingsRepository by lazy { (application as ExpandaApplication).settingsRepository }
-    private val actionSettingsStore by lazy { (application as ExpandaApplication).actionSettingsStore }
-    private val clipboardMonitor by lazy { (application as ExpandaApplication).clipboardMonitor }
+    private val app by lazy { application as ExpandaApplication }
+    private val repository by lazy { app.matchRepository }
+    private val clipboardRepository by lazy { app.clipboardRepository }
+    private val settingsRepository by lazy { app.settingsRepository }
+    private val actionSettingsStore by lazy { app.actionSettingsStore }
+    private val clipboardMonitor by lazy { app.clipboardMonitor }
+    private val pluginRegistry by lazy { app.pluginRegistry }
+    private val coordinator by lazy {
+        ExpansionCoordinator(
+            counterProvider = repository::nextCounterValue,
+            pluginVariableResolver = pluginRegistry::resolveVariable,
+        )
+    }
+    private val engine get() = coordinator.engine
+    private val actionEngine get() = coordinator.actionEngine
+
+    @android.annotation.SuppressLint("NewApi")
+    private var accessibilityIme: android.accessibilityservice.InputMethod? = null
 
     private var lastAppliedText: String? = null
     private var lastAppliedAt = 0L
@@ -135,6 +143,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
         clipboardMonitor.start()
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onCreateInputMethod(): android.accessibilityservice.InputMethod =
+        android.accessibilityservice.InputMethod(this).also { accessibilityIme = it }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try {
             when (event?.eventType) {
@@ -166,7 +178,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             ?: return
         try {
-            if (!node.isEditable || node.isPassword || isPasswordInput(node.inputType)) return
+            if (!node.isEditable || coordinator.isPasswordField(node.inputType, node.isPassword)) return
             val packageName = event.packageName?.toString()?.takeIf { it.isNotEmpty() }
                 ?: node.packageName?.toString().orEmpty()
             if (packageName.isEmpty()) return
@@ -176,9 +188,6 @@ class ExpansionAccessibilityService : AccessibilityService() {
             val settings = settingsRepository.settings.value
             if (!settings.expansionEnabled || settings.isPaused || packageName in settings.globallyExcludedPackages) return
 
-            // Prefer the event's fresh text over node.text: WebView-based editors (Gmail, Chrome,
-            // Obsidian) throttle content-changed events, so the AccessibilityService cache can
-            // return stale text (e.g. ";t" when the user just typed ";tim") for hundreds of ms.
             val text = AccessibilityTextSnapshot.text(
                 eventTexts = event.text.firstOrNull(),
                 nodeText = node.text,
@@ -225,21 +234,39 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 if (ExpansionUndoPolicy.isRestoredText(suppressed, activeAnchor, text)) return
             }
             if (text == lastAppliedText && SystemClock.elapsedRealtime() - lastAppliedAt < REENTRANCY_WINDOW_MS) return
+
+            // Check Command Palette / Inline Search typing triggers (#15)
+            val searchTrigger = settings.searchTrigger.trim()
+            val paletteTrigger = settings.commandPaletteTrigger.trim()
+                .takeIf { pluginRegistry.isEnabled(BuiltInPlugins.COMMAND_PALETTE) }
+                .orEmpty()
+            val matchedOverlayTrigger = listOf(paletteTrigger, searchTrigger)
+                .filter(String::isNotEmpty)
+                .sortedByDescending(String::length)
+                .firstOrNull { trig ->
+                    cursor >= trig.length && text.regionMatches(cursor - trig.length, trig, 0, trig.length)
+                }
+            if (matchedOverlayTrigger != null) {
+                hideSuggestions()
+                @Suppress("DEPRECATION")
+                showCommandPaletteOverlay(
+                    node = AccessibilityNodeInfo.obtain(node),
+                    originalText = text,
+                    replaceFrom = cursor - matchedOverlayTrigger.length,
+                    replaceTo = cursor,
+                    packageName = packageName,
+                    settings = settings,
+                    titleText = if (matchedOverlayTrigger == paletteTrigger) "Command Palette" else "Search Snippets",
+                )
+                return
+            }
+
             val action = actionEngine.execute(
                 ActionContext(
                     text = text,
                     cursor = cursor,
                     selectionStart = selectionStart.coerceAtMost(cursor),
                     selectionEnd = cursor,
-                    // Per-keystroke: read from the cached snapshot only. Calling
-                    // ClipboardManager.getPrimaryClip() from an unfocused
-                    // accessibility service on Samsung One UI 8.5 / Android 16
-                    // triggers a system-level clipboard-access event that
-                    // dismisses the IME ~1.7 s after every character (issue #6).
-                    // The OnPrimaryClipChangedListener keeps this cache warm for
-                    // paste actions; the live read still happens when the user
-                    // actually taps an action suggestion or an expansion needs
-                    // {{clipboard}}, via readClipboardText()/readClipboardTextOrNull().
                     clipboard = readClipboardTextCached(),
                 ),
                 enabledActionIds = actionSettingsStore.enabledIds.value,
@@ -255,7 +282,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 }
                 return
             }
-            val candidates = engine.findMatchesAtCursor(text, cursor, repository.matches.value, packageName)
+            val candidates = coordinator.findMatches(text, cursor, repository.matches.value, packageName, settings)
             suppressedExpansion?.let { suppressed ->
                 suppressedExpansion = null
                 if (candidates.isNotEmpty() && ExpansionUndoPolicy.shouldSuppressDelimiterExpansion(
@@ -287,7 +314,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             hideSuggestions()
             continueExpansion(node, text, match, packageName, settings)
         } finally {
-            node.recycle()
+            node.safeRecycle()
         }
     }
 
@@ -302,16 +329,24 @@ class ExpansionAccessibilityService : AccessibilityService() {
         hideSuggestions()
         hideFormOverlay()
         removeClipboardOverlay()
+        accessibilityIme = null
         if (activeService?.get() === this) activeService = null
         scope.cancel()
         super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun AccessibilityNodeInfo?.safeRecycle() {
+        if (this != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            runCatching { recycle() }
+        }
     }
 
     private fun showAllSuggestionsForFocusedInput() {
         val root = rootInActiveWindow ?: return
         val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         try {
-            if (focused == null || !focused.isEditable || focused.isPassword || isPasswordInput(focused.inputType)) return
+            if (focused == null || !focused.isEditable || coordinator.isPasswordField(focused.inputType, focused.isPassword)) return
             val packageName = focused.packageName?.toString().orEmpty()
             if (packageName.isBlank()) return
             val settings = settingsRepository.settings.value
@@ -320,66 +355,38 @@ class ExpansionAccessibilityService : AccessibilityService() {
             val cursor = focused.textSelectionEnd.takeIf { it in 0..text.length } ?: text.length
             showSuggestions(focused, text, cursor, packageName, settings, showAll = true)
         } finally {
-            focused?.recycle()
-            root.recycle()
+            focused.safeRecycle()
+            root.safeRecycle()
         }
-    }
-
-    private fun isPasswordInput(inputType: Int): Boolean {
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
     }
 
     private fun editableText(node: AccessibilityNodeInfo): String =
         AccessibilityEditorText.content(node.isShowingHintText, node.text)
 
-    /**
-     * Reads textual clipboard content when Android exposes it to this service.
-     * A null result means "not readable here", not "clipboard contains empty text".
-     */
     private fun readClipboardTextOrNull(): String? =
         clipboardMonitor.resolve(getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
 
     private fun readClipboardText(): String = readClipboardTextOrNull().orEmpty()
 
-    /**
-     * Returns the last cached clipboard text without querying ClipboardManager.
-     *
-     * Use this for hot paths (e.g. per-keystroke action detection). On Samsung
-     * One UI 8.5 / Android 16, calling [ClipboardManager.getPrimaryClip] from
-     * an unfocused accessibility service triggers a system clipboard-access
-     * event that dismisses the soft keyboard roughly 1.7 s later (issue #6).
-     * The clipboard listener registered by [ClipboardMonitor.start] keeps this
-     * cache fresh whenever the user copies text; on OEMs that suppress the
-     * listener for background apps the value may be stale, but that only
-     * affects paste-style actions, which fall back to the clipboard-capture
-     * overlay through [readClipboardTextOrNull].
-     */
     private fun readClipboardTextCached(): String = clipboardMonitor.cachedText.orEmpty()
 
     private fun renderMatch(
         expansion: ExpansionMatch,
         manualIndex: Int? = null,
     ): RenderedTemplate {
-        val clipboardText = readClipboardTextOrNull()
-        Log.d(TAG, "renderMatch: clipboard=${clipboardText?.let { "${it.length} chars" } ?: "null (will use marker)"}")
-        return TemplateRenderer(
-            clipboard = { clipboardText ?: CLIPBOARD_PASTE_MARKER },
-            matchResolver = { trigger ->
-                repository.matches.value.firstOrNull { nested ->
-                    nested.runsOnAndroid && nested.triggers.any {
-                        it.pattern.equals(trigger, ignoreCase = true)
-                    }
-                }
-            },
-        ).render(
-            expansion.match,
-            expansion,
-            manualIndex = manualIndex,
+        val usesClipboard = coordinator.requiresClipboard(
+            match = expansion.match,
+            allMatches = repository.matches.value,
             globalVariables = settingsRepository.settings.value.globalVariables,
+        )
+        return coordinator.renderMatch(
+            expansion = expansion,
+            allMatches = repository.matches.value,
+            settings = settingsRepository.settings.value,
+            clipboardProvider = {
+                if (!usesClipboard) "" else (readClipboardTextOrNull() ?: CLIPBOARD_PASTE_MARKER)
+            },
+            manualIndex = manualIndex,
         )
     }
 
@@ -423,12 +430,6 @@ class ExpansionAccessibilityService : AccessibilityService() {
             else -> applied.text to applied.cursor
         }
 
-        // ── write into the editor ───────────────────────────────────────
-        // Native EditText widgets accept ACTION_SET_TEXT as an atomic replacement.
-        // Everything else — WebView editors (Obsidian/CodeMirror, Chrome, Discord,
-        // Capacitor apps), Compose fields exposed as android.view.View, custom OEM
-        // widgets — either desyncs its buffer or ignores the action, so we route
-        // those through ACTION_PASTE (which Blink treats as a real paste event).
         val nativeEditor = isNativeEditText(node)
         val replacement = replacementSlice(match, applied, originalText, finalText)
         val writeSucceeded = if (nativeEditor) {
@@ -437,14 +438,24 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 finalText = finalText,
                 selectionStart = finalCursor,
                 selectionEnd = finalCursor,
-            ) || pasteReplacement(
-                node, match.replaceFrom, match.replaceTo,
-                replacement, finalCursor,
-            )
+            ) || writeViaAccessibilityIme(
+                originalText = originalText,
+                replaceFrom = match.replaceFrom,
+                replaceTo = match.replaceTo,
+                replacement = replacement,
+                finalCursor = finalCursor,
+            ) || (settings.pasteFallbackEnabled && pasteReplacement(
+                node, match.replaceFrom, match.replaceTo, replacement, finalCursor,
+            ))
         } else {
-            pasteReplacement(
-                node, match.replaceFrom, match.replaceTo,
-                replacement, finalCursor,
+            writeViaAccessibilityIme(
+                originalText = originalText,
+                replaceFrom = match.replaceFrom,
+                replaceTo = match.replaceTo,
+                replacement = replacement,
+                finalCursor = finalCursor,
+            ) || pasteReplacement(
+                node, match.replaceFrom, match.replaceTo, replacement, finalCursor,
             ) || writeViaSetText(
                 node = node,
                 finalText = finalText,
@@ -453,6 +464,26 @@ class ExpansionAccessibilityService : AccessibilityService() {
             )
         }
         if (!writeSucceeded) return false
+
+        // Optional experimental Image Snippet attachment on clipboard
+        val imagePath = match.match.imagePath?.takeIf(String::isNotBlank)
+        if (imagePath != null && pluginRegistry.isEnabled(BuiltInPlugins.IMAGE_SNIPPETS)) {
+            pluginRegistry.imageStore.copyImageToClipboard(imagePath, match.match.label.ifBlank { match.match.trigger })?.let { uri ->
+                clipboardMonitor.markSelfWrite(uri.toString())
+            }
+        }
+        // Optional Quick Capture & Automation Bridge hooks attached to match
+        val captureTargetId = match.match.captureTargetId?.takeIf(String::isNotBlank)
+        if (captureTargetId != null && pluginRegistry.isEnabled(BuiltInPlugins.QUICK_CAPTURE)) {
+            val target = pluginRegistry.captureTargets.value.firstOrNull { it.id == captureTargetId }
+            if (target != null && replacement.isNotBlank()) {
+                scope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.appendNote(replacement, target) }
+            }
+        }
+        val intentSpec = match.match.intentAction?.takeIf(String::isNotBlank)
+        if (intentSpec != null && pluginRegistry.isEnabled(BuiltInPlugins.AUTOMATION_BRIDGE)) {
+            AutomationBridgeExecutor.execute(this, intentSpec)
+        }
 
         // ── book-keeping ────────────────────────────────────────────────
         val restoredText = originalText.replaceRange(
@@ -606,8 +637,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
             val text = editableText(node)
             val cursor = node.textSelectionEnd
                 .takeIf { it in 0..text.length } ?: text.length
-            val candidates = engine.findMatchesAtCursor(
-                text, cursor, repository.matches.value, retry.packageName,
+            val candidates = coordinator.findMatches(
+                text, cursor, repository.matches.value, retry.packageName, retry.settings,
             )
             val match = candidates.singleOrNull() ?: return
             val rendered = renderMatch(match)
@@ -617,8 +648,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 clipboardCaptureAttempted = true,
             )
         } finally {
-            @Suppress("DEPRECATION")
-            node.recycle()
+            node.safeRecycle()
         }
     }
 
@@ -814,6 +844,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     }
                     TemplateFieldInputType.CHOICE -> {
                         val spinner = ui.spinner(field.options)
+                        val defaultIdx = field.optionValues.indexOfFirst { it == field.defaultValue }
+                            .takeIf { it >= 0 }
+                            ?: field.options.indexOfFirst { it == field.defaultValue }
+                        if (defaultIdx >= 0) spinner.setSelection(defaultIdx, false)
                         valueReaders[field.name] = {
                             field.optionValues.getOrElse(spinner.selectedItemPosition) {
                                 spinner.selectedItem?.toString().orEmpty()
@@ -1415,14 +1449,62 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 scope.launch { settingsRepository.setSuggestionEnabled(enabled) }
             }
             ActionRequest.OpenNewSnippet -> openNewSnippetEditor()
-            ActionRequest.OpenClipboardPicker,
-            ActionRequest.OpenCommandPalette,
-            ActionRequest.OpenQuickCapture,
-            is ActionRequest.TriggerAutomation -> Unit
+            ActionRequest.OpenClipboardPicker -> {
+                val root = rootInActiveWindow ?: return
+                val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                try {
+                    if (focused != null && focused.isEditable && !coordinator.isPasswordField(focused.inputType, focused.isPassword)) {
+                        val pkg = focused.packageName?.toString().orEmpty()
+                        val fieldText = editableText(focused)
+                        val cur = focused.textSelectionEnd.takeIf { it in 0..fieldText.length } ?: fieldText.length
+                        showClipboardPickerOverlay(
+                            AccessibilityNodeInfo.obtain(focused),
+                            fieldText,
+                            cur,
+                            pkg,
+                            settingsRepository.settings.value,
+                        )
+                    }
+                } finally {
+                    focused.safeRecycle()
+                    root.safeRecycle()
+                }
+            }
+            ActionRequest.OpenCommandPalette -> {
+                val root = rootInActiveWindow ?: return
+                val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                try {
+                    if (focused != null && focused.isEditable) {
+                        val pkg = focused.packageName?.toString().orEmpty()
+                        val fieldText = editableText(focused)
+                        val cur = focused.textSelectionEnd.takeIf { it in 0..fieldText.length } ?: fieldText.length
+                        showCommandPaletteOverlay(
+                            AccessibilityNodeInfo.obtain(focused),
+                            fieldText,
+                            cur,
+                            cur,
+                            pkg,
+                            settingsRepository.settings.value,
+                        )
+                    }
+                } finally {
+                    focused.safeRecycle()
+                    root.safeRecycle()
+                }
+            }
+            ActionRequest.OpenQuickCapture -> {
+                showQuickCaptureOverlay("", settingsRepository.settings.value)
+            }
+            is ActionRequest.TriggerAutomation -> {
+                if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.AUTOMATION_BRIDGE)) {
+                    dev.diego.expanda.plugin.AutomationBridgeExecutor.execute(this, request.spec)
+                }
+            }
         }
     }
 
     private fun writeClipboard(text: String) {
+        clipboardMonitor.markSelfWrite(text)
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         manager.setPrimaryClip(ClipData.newPlainText("Expanda action", text))
     }
@@ -1450,6 +1532,47 @@ class ExpansionAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun writeViaAccessibilityIme(
+        originalText: String,
+        replaceFrom: Int,
+        replaceTo: Int,
+        replacement: String,
+        finalCursor: Int,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        val ime = accessibilityIme ?: return false
+        if (!ime.currentInputStarted) return false
+        val ic = ime.currentInputConnection ?: return false
+        if (replaceTo != originalText.length) return false
+
+        val expectedTarget = originalText.substring(replaceFrom, replaceTo)
+        val surrounding = runCatching {
+            ic.getSurroundingText(expectedTarget.length, 0, 0)?.text?.toString()
+        }.getOrNull()
+        if (surrounding != null && surrounding != expectedTarget) return false
+
+        val deleteCount = replaceTo - replaceFrom
+        return runCatching {
+            if (deleteCount > 0) {
+                ic.deleteSurroundingText(deleteCount, 0)
+            }
+            val expectedEndCursor = replaceFrom + replacement.length
+            if (finalCursor == expectedEndCursor) {
+                ic.commitText(replacement, 1, null)
+            } else {
+                val rel = (finalCursor - replaceFrom).coerceIn(0, replacement.length)
+                val beforeCursor = replacement.substring(0, rel)
+                val afterCursor = replacement.substring(rel)
+                if (beforeCursor.isNotEmpty()) ic.commitText(beforeCursor, 1, null)
+                if (afterCursor.isNotEmpty()) {
+                    ic.commitText(afterCursor, 1, null)
+                    ic.setSelection(replaceFrom + rel, replaceFrom + rel)
+                }
+            }
+            true
+        }.getOrDefault(false)
+    }
+
     private fun pasteReplacement(
         node: AccessibilityNodeInfo,
         start: Int,
@@ -1459,20 +1582,241 @@ class ExpansionAccessibilityService : AccessibilityService() {
     ): Boolean {
         if (!setSelection(node, start, end)) return false
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val previous = manager.primaryClip
+        val previous = runCatching { manager.primaryClip }.getOrNull()
+        val prevText = previous?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        clipboardMonitor.markSelfWrite(replacement)
         manager.setPrimaryClip(ClipData.newPlainText("Expanda replacement", replacement))
         val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         if (pasted) setSelection(node, cursor, cursor)
         Handler(Looper.getMainLooper()).postDelayed({
-            if (previous != null) {
-                manager.setPrimaryClip(previous)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                manager.clearPrimaryClip()
-            } else {
-                manager.setPrimaryClip(ClipData.newPlainText("", ""))
+            runCatching {
+                if (previous != null) {
+                    if (prevText != null) clipboardMonitor.markSelfWrite(prevText)
+                    manager.setPrimaryClip(previous)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    manager.clearPrimaryClip()
+                } else {
+                    clipboardMonitor.markSelfWrite("")
+                    manager.setPrimaryClip(ClipData.newPlainText("", ""))
+                }
             }
         }, CLIPBOARD_RESTORE_DELAY_MS)
         return pasted
+    }
+
+    private fun showClipboardPickerOverlay(
+        node: AccessibilityNodeInfo,
+        originalText: String,
+        cursor: Int,
+        packageName: String,
+        settings: AppSettings,
+    ) {
+        hideFormOverlay()
+        pendingFormNode = node
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val ui = OverlayViews(this, resolveNativeTheme(this, settings))
+        val entries = clipboardRepository.entries.value.take(20)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(8))
+            addView(ui.title("Clipboard History").apply { setPadding(dp(6), dp(2), dp(6), dp(8)) })
+            if (entries.isEmpty()) {
+                addView(ui.body("Clipboard history is empty.", secondary = true).apply {
+                    setPadding(dp(8), dp(12), dp(8), dp(12))
+                })
+            }
+            entries.forEach { entry ->
+                val label = (if (entry.pinned) "★ " else "") + entry.text.replace('\n', ' ').take(160)
+                addView(ui.choiceOption(label) {
+                    scheduleFormApply(node, 80L) {
+                        val updated = originalText.replaceRange(cursor, cursor, entry.text)
+                        val nextCursor = cursor + entry.text.length
+                        if (setFieldText(node, originalText, updated, nextCursor, nextCursor, settings)) {
+                            lastAppliedText = updated
+                            lastAppliedAt = SystemClock.elapsedRealtime()
+                        }
+                    }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+        }
+        val footer = overlayCancelFooter(ui) { hideFormOverlay() }
+        val bounds = displayBounds(windowManager)
+        val maxContentHeight = (bounds.height() * 0.55f).toInt().coerceAtLeast(dp(180))
+        val root = buildPickerOverlayRoot(content, footer, entries.size, maxContentHeight, ui.panel(22), ui)
+        val params = overlayDialogParams(windowManager, softInput = false)
+        runCatching {
+            windowManager.addView(root, params)
+            formOverlay = root
+        }.onFailure {
+            pendingFormNode = null
+            node.safeRecycle()
+        }
+    }
+
+    private fun showCommandPaletteOverlay(
+        node: AccessibilityNodeInfo,
+        originalText: String,
+        replaceFrom: Int,
+        replaceTo: Int,
+        packageName: String,
+        settings: AppSettings,
+        titleText: String = "Search & Commands",
+    ) {
+        hideFormOverlay()
+        pendingFormNode = node
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val ui = OverlayViews(this, resolveNativeTheme(this, settings))
+        val searchBox = ui.input("Filter snippets or commands", "").apply { setSingleLine(true) }
+        val listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val pkg = packageName.takeIf(String::isNotEmpty)
+        val portableMatches = repository.matches.value.filter {
+            it.enabled && it.runsOnAndroid && it.appliesToPackage(pkg)
+        }
+        val commands = if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.COMMAND_PALETTE)) {
+            pluginRegistry.allCommands()
+        } else emptyList()
+
+        fun populate(query: String) {
+            listLayout.removeAllViews()
+            val q = query.trim()
+            if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.QUICK_CAPTURE) && q.isNotBlank()) {
+                listLayout.addView(ui.choiceOption("Capture note: \"${q.take(60)}\"") {
+                    hideFormOverlay()
+                    val clean = originalText.removeRange(replaceFrom, replaceTo)
+                    setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
+                    showQuickCaptureOverlay(q, settings)
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+            portableMatches.filter {
+                q.isBlank() ||
+                    it.trigger.contains(q, true) ||
+                    it.label.contains(q, true) ||
+                    it.replace.contains(q, true)
+            }.take(20).forEach { match ->
+                val title = "${match.trigger} — ${match.label.ifBlank { match.replace.replace('\n', ' ').take(80) }}"
+                listLayout.addView(ui.choiceOption(title) {
+                    val expMatch = ExpansionMatch(
+                        match = match,
+                        replaceFrom = replaceFrom,
+                        replaceTo = replaceTo,
+                        matchedText = originalText.substring(replaceFrom, replaceTo),
+                    )
+                    val rendered = renderMatch(expMatch)
+                    formOverlay?.let { overlay -> runCatching { windowManager.removeView(overlay) } }
+                    formOverlay = null
+                    pendingFormNode = null
+                    if (rendered.requiresInput) {
+                        showFormOverlay(node, originalText, expMatch, rendered, packageName, settings)
+                    } else {
+                        try {
+                            applyExpansion(node, originalText, expMatch, rendered, packageName, settings)
+                        } finally {
+                            node.safeRecycle()
+                        }
+                    }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+            commands.filter {
+                q.isBlank() || it.title.contains(q, true) || it.subtitle.contains(q, true)
+            }.take(10).forEach { cmd ->
+                val label = "⌘ ${cmd.title}"
+                listLayout.addView(ui.choiceOption(label) {
+                    if (cmd.pluginId == dev.diego.expanda.plugin.BuiltInPlugins.QUICK_CAPTURE) {
+                        hideFormOverlay()
+                        val clean = originalText.removeRange(replaceFrom, replaceTo)
+                        setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
+                        showQuickCaptureOverlay("", settings)
+                    } else {
+                        scheduleFormApply(node, 80L) {
+                            val resultText = pluginRegistry.runCommand(cmd).getOrDefault(cmd.payload)
+                            val updated = originalText.replaceRange(replaceFrom, replaceTo, resultText)
+                            val nextCursor = replaceFrom + resultText.length
+                            setFieldText(node, originalText, updated, nextCursor, nextCursor, settings)
+                        }
+                    }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+        }
+        populate("")
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) { populate(s?.toString().orEmpty()) }
+        })
+
+        val headerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(8))
+            addView(ui.title(titleText).apply { setPadding(0, 0, 0, dp(8)) })
+            addView(searchBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            })
+            addView(listLayout)
+        }
+        val footer = overlayCancelFooter(ui) { hideFormOverlay() }
+        val bounds = displayBounds(windowManager)
+        val maxContentHeight = (bounds.height() * 0.55f).toInt().coerceAtLeast(dp(200))
+        val root = buildScrollableOverlayRoot(headerPanel, footer, maxContentHeight, ui.panel(22), ui)
+        val params = overlayDialogParams(windowManager, softInput = true)
+        runCatching {
+            windowManager.addView(root, params)
+            formOverlay = root
+            searchBox.requestFocus()
+        }.onFailure {
+            pendingFormNode = null
+            node.safeRecycle()
+        }
+    }
+
+    private fun showQuickCaptureOverlay(initialText: String, settings: AppSettings) {
+        hideFormOverlay()
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val ui = OverlayViews(this, resolveNativeTheme(this, settings))
+        val targets = pluginRegistry.captureTargets.value
+        val spinner = ui.spinner(targets.map { it.name })
+        val noteInput = ui.input("Note to capture", initialText)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(10))
+            addView(ui.title("Quick Capture").apply { setPadding(0, 0, 0, dp(8)) })
+            addView(ui.fieldGroup("Target note", spinner))
+            addView(ui.fieldGroup("Content", noteInput))
+        }
+        val footer = overlayActionFooter(
+            ui = ui,
+            primaryLabel = "Save note",
+            onCancel = { hideFormOverlay() },
+            onPrimary = {
+                val text = noteInput.text.toString()
+                val target = targets.getOrElse(spinner.selectedItemPosition) { targets.first() }
+                hideFormOverlay()
+                scope.launch(Dispatchers.IO) {
+                    val res = pluginRegistry.quickCapture.appendNote(text, target)
+                    mainHandler.post {
+                        val msg = res.fold(
+                            onSuccess = { "Saved to ${it.resolvedFileName}" },
+                            onFailure = { it.message ?: "Capture failed" },
+                        )
+                        android.widget.Toast.makeText(this@ExpansionAccessibilityService, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
+        val bounds = displayBounds(windowManager)
+        val root = buildScrollableOverlayRoot(content, footer, (bounds.height() * 0.5f).toInt().coerceAtLeast(dp(180)), ui.panel(22), ui)
+        runCatching {
+            windowManager.addView(root, overlayDialogParams(windowManager, softInput = true))
+            formOverlay = root
+            noteInput.requestFocus()
+        }
     }
 
     private fun showSuggestions(
@@ -1489,9 +1833,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
             hideSuggestions()
             return
         }
+        val pkg = packageName.takeIf(String::isNotEmpty)
         val suggestions = buildList<PopupSuggestion> {
             repository.matches.value.asSequence()
-                .filter { it.enabled && it.runsOnAndroid && packageName !in it.excludedPackages }
+                .filter { it.enabled && it.runsOnAndroid && it.appliesToPackage(pkg) }
                 .flatMap { match -> match.textTriggers().asSequence().map { match to it } }
                 .filter { (_, trigger) ->
                     showAll || SuggestionMatcher.matchRange(trigger, typed, settings.matchFromBeginning) != null
@@ -1878,7 +2223,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             return
         }
         try {
-            if (!node.isEditable || node.isPassword || isPasswordInput(node.inputType)) {
+            if (!node.isEditable || coordinator.isPasswordField(node.inputType, node.isPassword)) {
                 Log.d(TAG, "applySuggestion: node no longer editable, skipping")
                 return
             }
@@ -1890,6 +2235,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 cursor = cursor,
                 trigger = trigger,
                 browseMode = browseMode,
+                caseSensitive = textMatch.options.caseSensitive,
             ) ?: run {
                 Log.d(TAG, "applySuggestion: cursor $cursor out of range for text of length ${text.length}")
                 return
@@ -1915,7 +2261,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 applyExpansion(node, text, match, rendered, packageName, currentSettings)
             }
         } finally {
-            node.recycle()
+            node.safeRecycle()
             hideSuggestions()
         }
     }

@@ -43,7 +43,8 @@ object SideloadAccess {
         accessibilityEnabled: Boolean,
         hintDismissed: Boolean = false,
     ): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        dev.diego.expanda.BuildConfig.SHOW_SIDELOAD_GUIDANCE &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             installSource(context) != InstallSource.PLAY_STORE &&
             !accessibilityEnabled &&
             !hintDismissed
