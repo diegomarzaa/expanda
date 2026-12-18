@@ -1,0 +1,35 @@
+# Distribution & Store Packaging Guide (`foss` vs `play`)
+
+Expanda uses two Gradle product flavors under `distribution` so both F-Droid/GitHub and Google Play builds come cleanly from the exact same codebase without compromising store compliance or open-source auditability.
+
+## 1. Flavor Matrix
+
+| Behavior / Capability | `foss` flavor (GitHub, F-Droid, IzzyOnDroid, Obtainium) | `play` flavor (Google Play) |
+|---|---|---|
+| `BuildConfig.DISTRIBUTION_FLAVOR` | `"foss"` | `"play"` |
+| `INTERNET` / `ACCESS_NETWORK_STATE` / `QUERY_ALL_PACKAGES` | **Never declared** | **Never declared** |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Declared in `app/src/foss/AndroidManifest.xml` | **Not declared** (`ALLOW_DIRECT_BATTERY_EXEMPTION = false`) |
+| Android 13+ sideload Restricted Settings banner/dialog | Shown (`SHOW_SIDELOAD_GUIDANCE = true`) | Hidden (`SHOW_SIDELOAD_GUIDANCE = false`) |
+| Reproducible dependency block (`dependenciesInfo`) & `vcsInfo` | Stripped in `app/build.gradle.kts` | Stripped |
+| Accessibility Service & Prominent Disclosure | Shown interactively prior to Android settings | Compliant in-app disclosure (`AccessibilityDisclosure`) |
+
+## 2. Google Play AccessibilityService & Termux-Style Companion Strategy
+
+Google Play closely scrutinizes two areas relevant to Expanda:
+1. **`AccessibilityService` Policy:** Expanda strictly uses Accessibility events on-device for user-initiated shortcut detection and insertion across fields (`isPasswordField` skips passwords), shows a prominent in-app explanation before opening Settings, and omits battery-exemption intents or sideload instructions in the `play` flavor.
+2. **Restricted / Privileged Capabilities (Companion Model):** Following the precedent of apps like Termux, privileged automation tools, network AI helpers, or scripts that require extra permissions are intentionally excluded from `:app` and delegated to optional user-installed External Plugins implementing `PluginProtocol` v1 (`dev.diego.expanda.action.PLUGIN_PROVIDER`).
+
+## 3. Verification Commands for Release Maintainers
+
+```bash
+# Build both debug/release APKs or AABs
+./gradlew :app:assembleFossDebug :app:assemblePlayDebug
+./gradlew :app:assembleFossRelease :app:bundlePlayRelease
+
+# Verify zero banned permissions in merged manifests
+rg -n "INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" \
+  app/build/intermediates/merged_manifest/fossDebug/processFossDebugMainManifest/AndroidManifest.xml \
+  app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml
+```
+
+Fastlane metadata lives under `fastlane/metadata/android/` and is automatically checked in `.github/workflows/ci.yml` (`short_description <= 80`, `changelogs/*.txt <= 500`, `full_description <= 4000`).

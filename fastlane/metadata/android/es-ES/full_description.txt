@@ -1,19 +1,16 @@
-<p>Expanda es un expansor de texto libre y de código abierto para Android. Crea snippets reutilizables e insértalos en campos de texto de otras aplicaciones.</p>
+<p>Expanda es un expansor de texto libre, de código abierto y 100% sin conexión para Android. Convierte abreviaturas breves en plantillas dinámicas, fechas, formularios, acciones o notas Markdown en cualquier app.</p>
 
-<p>Expanda funciona en tu dispositivo y no declara el permiso de Internet. No tiene cuentas, anuncios, analítica ni SDK de seguimiento.</p>
+<p>Funciona totalmente en tu dispositivo, sin permiso de Internet, cuentas, anuncios ni telemetría.</p>
 
 <p>Funciones:</p>
 <ul>
-  <li>Expansión de texto inmediata o después de un delimitador; retroceso para deshacer la última expansión</li>
-  <li>Varios tags y templates por snippet</li>
-  <li>Selección del primer template, aleatoria, secuencial o manual</li>
-  <li>Formularios, fechas, horas, portapapeles, snippets anidados y posición del cursor</li>
-  <li>Popup móvil de sugerencias con snippets y acciones de texto</li>
-  <li>Formato de texto, cálculos, selección, borrado y acciones de portapapeles</li>
-  <li>Exclusiones por aplicación y coincidencia configurable</li>
-  <li>Historial local de portapapeles y estadísticas opcionales</li>
-  <li>Copias JSON e importación y exportación CSV</li>
-  <li>Colores Material del fondo, predeterminados o personalizados, con temas claro, oscuro y AMOLED</li>
+  <li>Expansión instantánea o por delimitador con deshacer inmediato pulsando retroceso</li>
+  <li>Almacenamiento YAML compatible con Espanso, sincronización SAF y vista previa de conflictos al importar con deshacer</li>
+  <li>Formularios, fechas con locales POSIX y desplazamientos relativos, contadores, UUID, listas aleatorias y snippets anidados</li>
+  <li>Panel flotante de sugerencias, paleta de comandos (;;) y zona de diagnóstico paso a paso</li>
+  <li>Historial local de portapapeles (ignora contenido sensible) y acciones de texto sin conexión</li>
+  <li>Sistema modular de plugins: captura rápida a Markdown, puente Tasker/Termux, imágenes experimentales, recetas y Modo Seguro</li>
+  <li>Disponible en español, inglés, francés, alemán y portugués brasileño</li>
 </ul>
 
-<p>Expanda usa el servicio de Accesibilidad de Android para detectar atajos y reemplazar texto en otras aplicaciones. Ignora los campos de contraseña. La aplicación explica este acceso antes de abrir los ajustes de Android y puedes desactivar el servicio cuando quieras.</p>
+<p>Expanda usa el servicio de Accesibilidad de Android únicamente para detectar atajos e insertar sustituciones. Los campos de contraseña se ignoran siempre.</p>

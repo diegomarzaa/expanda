@@ -1,0 +1,6 @@
+v0.4.0 — Gran actualización de motor, plugins y UX:
+- Motor trie O(L_max), locales POSIX (#3), BigDecimal y acciones (#11, #12)
+- Plugins: paleta (;;), notas Markdown, Tasker/Termux, recetas y Modo Seguro
+- Fuentes Espanso YAML (#18), vista de conflictos y deshacer importación
+- Zona diagnóstico, UI de 5 pestañas en 5 idiomas (ES/EN/FR/DE/PT-BR)
+- Corregidos portapapeles (#6), URL/contraseñas (#17) e IME API 34+ (#8)

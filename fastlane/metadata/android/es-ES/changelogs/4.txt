@@ -1,7 +1,7 @@
-0.3.0-beta — gran versión preliminar.
+0.3.0-beta — versión preliminar.
 
-Fragmentos compatibles con Espanso y pestaña de código fuente YAML. Playground, tutorial de introducción, copias de seguridad completas y almacenamiento solo en la app o mediante una carpeta vinculada.
+Snippets compatibles con Espanso, pestaña de código YAML, Playground, tutorial inicial, copias completas y almacenamiento local o en carpeta vinculada.
 
-Selector para activadores duplicados, corrección del portapapeles en otras aplicaciones, sugerencias redimensionables (por defecto cerca de la parte superior), formularios mejorados y mejor coincidencia entre mayúsculas y minúsculas.
+Selector de activadores duplicados, portapapeles en otras apps, sugerencias redimensionables, formularios mejorados y coincidencia inteligente de mayúsculas.
 
-Actualización con cambios incompatibles respecto a la versión 0.2.0. La licencia ahora es GPLv3.
+Cambios incompatibles respecto a 0.2.0. Licencia actualizada a GPLv3.

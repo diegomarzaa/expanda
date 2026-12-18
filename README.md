@@ -82,97 +82,80 @@ Set them up once. Save yourself thousands of taps.
 ## Features
 
 **Everyday use**
-- Works in any editable field, across all your apps
-- Suggestion popup as you type, with a preview of what will be inserted
+- Works in any editable field, across all your apps (plus Android 14+ Accessibility IME support)
+- Suggestion popup as you type, global Command Palette (`;;`), and configurable inline search (`#15`)
 - Backspace right after an expansion to undo it
+- Local **Clipboard** history tab with pinning, search, and automatic filtering of sensitive clips
 - Quick Settings tile to pause/resume Expanda without opening the app
 
-**Smart snippets**
-- Forms, today's date, clipboard content, random picks and nested snippets — with control over where the cursor lands
-- Regex triggers with named captures (e.g. `,late15` extracts `15`)
-- Playground to test snippets safely without touching your real library
+**Smart snippets & Offline Actions**
+- Espanso-compatible templates: forms, dates with POSIX locales & relative offsets, clipboard, random picks, counters, UUIDs, and nested snippets — with `$|$` cursor placement
+- Regex triggers with named captures, 3-way Case modes (*Exact*, *Ignore*, *Smart*), and 3-way App Scope (*All*, *Only in*, *Except*)
+- Offline **Actions** catalog (case transforms, URL encode/decode, Base64, sorting, math evaluation, Quick Capture)
+- **Diagnostic Playground** explaining step by step why a trigger matched or failed without recording sensitive text
 
-**Sync, backup & sharing**
-- Espanso-compatible YAML — share a `match/` folder with your desktop setup, edits go both ways
-- Full app backup, plus YAML and CSV import/export
+**Obsidian-style Plugins & Recipe Gallery**
+- Toggle built-in capabilities (*Command Palette*, *Quick Capture to Markdown*, *Tasker / Termux Automation Bridge*, opt-in *Usage Statistics*, experimental *Image Snippets* & *Helper IME*) with a single-tap **Safe Mode**
+- Install zero-code **Declarative `.zip` Packs** or external v1 Companion APK plugins with explicit capability consent, SHA-256 certificate pinning, and fault circuit isolation — see [docs/PLUGINS.md](docs/PLUGINS.md)
+- Installable offline **Recipe Gallery** and offline community catalog ([docs/plugins-registry.json](docs/plugins-registry.json))
 
-**Control & polish**
-- Per-app exclusions (skip banking apps, password managers, whatever you want)
-- Tags, search and bulk edit for large libraries
-- Light, dark and AMOLED themes; text scaling; optional haptic feedback
+**Sync, backup & languages**
+- Source-first Espanso YAML (`x_expanda:` round-trip fidelity + *Strict Espanso export* toggle) and bidirectional SAF folder sync
+- Importers for **JSON backups**, **CSV**, **Texpand**, **Typing Hero**, and **Espanso Hub** with conflict diff previews, collision strategies, and persistent Undo
+- Localized in **English, Spanish, French, German, and Brazilian Portuguese**
 
 ## Permissions and privacy
 
-Expanda uses only these Android permissions and protected capabilities:
+Expanda uses only the minimum Android capabilities needed to expand text offline on-device:
 
-| Permission | Purpose |
+| Capability | Purpose |
 |---|---|
 | Accessibility service | Reads changes in active editable fields and replaces matching shortcuts. Password fields are ignored. |
-| Battery optimization exemption request | Opens Android's battery settings so you can allow reliable background operation. |
+| Battery optimization prompt (`foss` flavor only) | Opens Android battery settings in GitHub/F-Droid builds (`play` flavor omits `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). |
 | Vibration | Provides optional haptic feedback after an expansion. |
+| Optional Helper IME | Zero-QWERTY companion keyboard enabled only on demand for direct PNG pasting. |
 
-The Accessibility service is a special service capability rather than a regular manifest permission. Expanda does **not** declare `INTERNET`, so the app cannot send snippets, typed text, clipboard history or usage statistics over the network through Android's standard networking APIs.
-
-The clipboard history and local usage statistics are enabled by default and can be disabled in Settings. See [Privacy](PRIVACY.md) for stored data and deletion instructions, and [Permissions](PERMISSIONS.md) for the complete permission rationale.
+The Accessibility service is a special Android service capability rather than a network permission. Core Expanda **never** declares `INTERNET`, `ACCESS_NETWORK_STATE`, or `QUERY_ALL_PACKAGES`, so it has no accounts, analytics, or remote telemetry. See [PRIVACY.md](PRIVACY.md), [PERMISSIONS.md](PERMISSIONS.md), and [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Compatibility and limitations
 
-Expanda works in any app that exposes its editable fields through Android's Accessibility API. That covers the vast majority of native apps (WhatsApp, Telegram, Gmail, Discord, Google Calendar, most notes apps, Chrome web pages, etc.). A few apps route text through their own document model or a canvas, which Android's Accessibility API cannot fully reach; those are documented below.
+Expanda works in native `EditText` widgets, Jetpack Compose text inputs, and most WebView editors across Android 8.0–16+. For edge cases (such as Obsidian mobile Capacitor quirks on pre-API-34 devices, Chrome omnibox, or canvas editors like Google Docs), see the **Device Capabilities** card in Settings and open [Diagnostic Playground] to trace matching behavior live.
 
-**Works well**
+Please use the [bug report template](https://github.com/diegomarzaa/expanda/issues/new?template=bug-report.yml) for compatibility problems and use **Settings → Copy diagnostics** so private text stays off GitHub.
 
-- Native `EditText` widgets (WhatsApp, Telegram, Gmail compose, Discord, Google Calendar, Xiaomi Notes)
-- Most WebView-based editors (Chrome page inputs, Capacitor / Cordova apps)
+## Build from source & Test
 
-**Partial**
-
-- **Obsidian mobile**: the app wraps CodeMirror in a Capacitor bridge that reports itself as a plain `EditText` to Android. Expansions do fire, but the cursor sometimes lands in the wrong position and the undo-with-backspace is unreliable. Fixing this properly needs the newer `FLAG_INPUT_METHOD_EDITOR` API and is tracked as a future improvement.
-- **Chrome address bar**: Chrome never emits `TYPE_VIEW_TEXT_CHANGED` for the omnibox, so triggers typed there are not detected. Page inputs inside Chrome do work.
-- **Xiaomi Notes**: expansions work but newlines can be dropped by the app's own formatting layer.
-
-**Doesn't work**
-
-- **Google Docs / Sheets / Slides**: they draw the document on a canvas and expose no editable text to accessibility. There is no reliable way to expand inside them today.
-- Any editor that suppresses accessibility events entirely (some secure keyboards, password managers, banking apps). This is intentional on their side; Expanda skips password fields on purpose.
-
-**OEM background restrictions**
-
-Some manufacturers stop accessibility services when the app hasn't been used for a while. Expanda can open the relevant Android battery settings, but the exact option name depends on the device.
-
-Please use the [bug report template](https://github.com/diegomarzaa/expanda/issues/new?template=bug-report.yml) for compatibility problems. Include the Android version, device, keyboard, target app and exact steps without attaching private text.
-
-## Build from source
-
-You need JDK 17 and the Android SDK with API 36 installed.
+You need JDK 17 and Android SDK API 36 installed (Gradle wrapper verifies its SHA-256 checksum automatically).
 
 ```bash
 git clone https://github.com/diegomarzaa/expanda.git
 cd expanda
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
-./gradlew :app:assembleDebug
+
+# Build FOSS (GitHub/F-Droid) or Google Play flavor APKs
+./gradlew :app:assembleFossDebug :app:assemblePlayDebug
+
+# Run unit tests, Robolectric contracts, benchmarks & lint
+./gradlew :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :app:lintFossDebug :app:lintPlayDebug
+
+# Build the independent cross-app UI Automator :test-host module
+./gradlew :test-host:assembleDebug :test-host:assembleDebugAndroidTest
 ```
 
-Run the local checks with:
-
-```bash
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
-```
-
-Release signing uses a local, ignored `signing.properties` file. The repository contains no signing keys. See [BUILDING.md](BUILDING.md) for the full setup and release-signing format.
+Release signing uses a local, ignored `signing.properties` file. See [BUILDING.md](BUILDING.md), [AGENTS.md](AGENTS.md), and [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Project status
 
-Current release: **0.3.1**. It rebuilds Expanda around Espanso-compatible YAML, a new match model, tutorial onboarding, a Playground, a Source tab, and full local backups. Upgrading from 0.2.0 migrates your snippets automatically; syntax changes are documented in [CHANGELOG.md](CHANGELOG.md).
+Active development on **`0.4.0`** (`v0.4.0` branch): introduces the `O(L_max)` Reversed Suffix Trie engine, persistent `#18` Espanso workspaces, Obsidian-style modular plugin architecture, Diagnostic Playground, 5-language localization, FOSS/Play flavors, and the `:test-host` UI Automator suite.
 
-See [CHANGELOG.md](CHANGELOG.md) for release history and [SECURITY.md](SECURITY.md) for private vulnerability reports.
+See [CHANGELOG.md](CHANGELOG.md) for release history & contributor credits, and [SECURITY.md](SECURITY.md) for private vulnerability reports.
 
 ## Motivation and credits
 
-I started Expanda because I could not find an open-source Android text expander that covered the workflow I wanted. The project also became a way to learn about accessibility services, background execution, overlays and Android text editing.
+I started Expanda because I could not find an open-source, strictly offline Android text expander that covered Espanso-grade workflows.
 
-[Typing Hero](https://typinghero.app/) provided the main product and workflow reference. [Expandroid](https://github.com/lochidev/Expandroid) also influenced the project. Expanda is an independent implementation and is not affiliated with either project.
+Expanda draws inspiration and community fixes from [Typing Hero](https://typinghero.app/), [Expandroid](https://github.com/lochidev/Expandroid), and [`barccelo/expanda`](https://github.com/barccelo/expanda) (GPLv3 — smart-case refinements, local PNG snippet pattern, and edge-case tests), plus every contributor listed in [CHANGELOG.md](CHANGELOG.md). Expanda is an independent implementation and is not affiliated with Typing Hero, Expandroid, or Espanso.
 
 ## Support
 
@@ -180,8 +163,8 @@ If Expanda is useful to you, consider [buying me a coffee on Ko-fi](https://ko-f
 
 ## Contributing
 
-Bug reports, documentation improvements and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change.
+Bug reports, documentation improvements, localizations, plugin packs, and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before opening a change.
 
 ## License
 
-Expanda 0.3.0 and later are free software under [GNU GPLv3](LICENSE). If you distribute a modified build, you must provide its corresponding source under the same license. The published 0.2.0 release remains available under MIT because changing the license cannot revoke permissions already granted for that version.
+Expanda 0.3.0 and later are free software under [GNU GPLv3](LICENSE). If you distribute a modified build, you must provide its corresponding source under the same license. The published 0.2.0 release remains available under MIT.

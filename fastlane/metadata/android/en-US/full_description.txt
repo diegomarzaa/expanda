@@ -1,19 +1,16 @@
-<p>Expanda is a free and open-source text expander for Android. Create reusable snippets and insert them in editable fields across your apps.</p>
+<p>Expanda is a free, open-source, strictly offline text expander for Android. Type short abbreviations in any app and turn them into dynamic templates, dates, forms, actions, or Markdown notes.</p>
 
-<p>Expanda works on your device and does not declare the Internet permission. It has no accounts, ads, analytics or tracking SDKs.</p>
+<p>Expanda works completely on-device with zero Internet permission, no accounts, no ads, and no telemetry.</p>
 
 <p>Features:</p>
 <ul>
-  <li>Delimiter-based and instant text expansion; Backspace undoes the last expansion</li>
-  <li>Multiple tags and templates per snippet</li>
-  <li>First, random, sequential and manual template selection</li>
-  <li>Dynamic forms, dates, times, clipboard text, nested snippets and cursor placement</li>
-  <li>Movable suggestion popup with snippets and text actions</li>
-  <li>Text formatting, calculations, selection, deletion and clipboard actions</li>
-  <li>Per-app exclusions and configurable matching</li>
-  <li>Optional local clipboard history and usage statistics</li>
-  <li>JSON backup and CSV import/export</li>
-  <li>Material wallpaper, default and custom colors with light, dark and AMOLED modes</li>
+  <li>Instant and delimiter-triggered expansion with immediate Backspace undo</li>
+  <li>Espanso-compatible YAML source storage with bidirectional SAF folder sync and conflict/undo import controls</li>
+  <li>Forms, dates with POSIX locales and relative offsets, counters, UUIDs, random picks, and nested snippets</li>
+  <li>Floating suggestion overlay, Command Palette (;;), and Diagnostic Playground explaining triggers step by step</li>
+  <li>Local clipboard history (sensitive items ignored automatically) and offline text actions</li>
+  <li>Modular Plugins hub: Markdown Quick Capture, Tasker/Termux bridge, experimental image snippets, Recipe Gallery, and Safe Mode</li>
+  <li>Localized in English, Spanish, French, German, and Brazilian Portuguese</li>
 </ul>
 
-<p>Expanda uses Android's Accessibility service to detect shortcuts and replace text in other apps. Password fields are ignored. The app explains this access before opening Android's settings, and you can disable the service at any time.</p>
+<p>Expanda uses Android's Accessibility service only to detect typed triggers and insert replacements across editable fields. Password fields are always ignored.</p>

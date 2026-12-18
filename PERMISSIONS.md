@@ -1,52 +1,36 @@
 # Permissions
 
-Expanda uses a small set of Android capabilities to expand text across apps. It does not request Internet, location, camera, microphone, contacts or account access.
+Expanda requests only the minimum Android capabilities required for offline text expansion. It never declares `INTERNET`, `ACCESS_NETWORK_STATE`, `QUERY_ALL_PACKAGES`, location, camera, microphone, contacts, or account permissions.
 
-## Accessibility service
+## Accessibility service & API 34+ Accessibility IME
 
-Android requires an Accessibility service for Expanda's core cross-app workflow. Once you enable it, Expanda can:
+Android requires an Accessibility service (`ExpansionAccessibilityService`) for cross-app text expansion:
 
-- Observe changes in the active editable field.
-- Identify a matching shortcut.
-- Show the suggestion popup over the current app.
-- Replace text, move the cursor and perform enabled text actions.
-- Inspect active windows and focus changes so it can remove a stale popup when you leave the editor.
+- Observe changes in the active editable field and identify matching triggers (`O(L_max)` on-device trie).
+- Display floating suggestions, forms, choice pickers, clipboard picker, Command Palette (`;;`), or inline search (`#15`).
+- Commit replacements via direct text replacement, compatibility clipboard paste fallback, or Android 14+ (`API 34+`) `FLAG_INPUT_METHOD_EDITOR` (`xml-v34`).
 
-The service ignores fields marked as passwords and stops processing when expansion is paused or disabled. You can also exclude applications from expansion.
+Expanda skips password fields (`isPassword` / password `inputType` class) and stops immediately when paused or inside excluded apps. Before opening system settings, Expanda presents a clear explanation (`AccessibilityDisclosure`).
 
-Expanda displays an explanation inside the app before it opens Android's Accessibility settings. Android controls the final permission screen, and you can revoke access at any time.
+### Restricted settings (Android 13+, `foss` flavor builds)
 
-### Restricted settings (Android 13+, sideloaded APKs)
+APKs installed outside Google Play may require opening **App info → ⋮ → Allow restricted settings** on Android 13+. Expanda only displays sideload-specific instructions in the `foss` flavor (`BuildConfig.SHOW_SIDELOAD_GUIDANCE = true`); the Google Play `play` flavor hides sideload copy cleanly.
 
-When Expanda is installed outside Google Play (for example from a GitHub release APK), Android treats it as an untrusted install. Accessibility, notification listeners and similar sensitive capabilities stay disabled until the user opens **App info → menu (⋮) → Allow restricted settings** (wording may vary by device language).
+## `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (`foss` flavor only)
 
-This is enforced by Android; the app cannot bypass or auto-grant it. Installs from Google Play are not subject to this extra step in normal circumstances. Expanda detects sideloaded installs and guides you through the flow before opening Accessibility settings.
+- **FOSS builds (`foss`):** Declared in `app/src/foss/AndroidManifest.xml` so users on aggressive OEM skins (MIUI/HyperOS, One UI, ColorOS) can jump directly to unrestricted battery settings.
+- **Google Play builds (`play`):** **Omitted completely** from the merged manifest (`ALLOW_DIRECT_BATTERY_EXEMPTION = false`) to maintain strict Play policy compliance; users are guided cleanly through standard App Info settings.
 
-## `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+## Optional Experimental Helper IME (`ExpandaHelperImeService`)
 
-Some Android manufacturers stop background accessibility services to save battery. Expanda uses this permission to open Android's battery-optimization settings, where you decide whether to allow unrestricted background operation.
+An optional zero-QWERTY utility keyboard bundled for users who opt into `experimental.helper_ime` and enable it manually in Android Language & Input settings. Supports direct PNG insertion via `InputConnectionCompat.commitContent` without requesting extra manifest permissions.
 
-Expanda continues to work without the exemption while Android keeps its service alive, but availability may become unreliable after the app remains in the background.
+## Plugin IPC Visibility (`dev.diego.expanda.action.PLUGIN_PROVIDER`)
 
-## `android.permission.VIBRATE`
+Instead of `QUERY_ALL_PACKAGES`, Expanda uses scoped `<intent>` query discovery solely for companion APKs advertising `dev.diego.expanda.action.PLUGIN_PROVIDER`. Every external plugin remains disabled until explicit user consent and SHA-256 certificate pinning.
 
-Expanda uses this permission for optional haptic feedback after an expansion. Haptic feedback is disabled by default and can be changed in Settings.
+## Other Capabilities
 
-## Clipboard
-
-Modern Android versions expose clipboard access through the system API rather than a manifest permission. Expanda uses it for:
-
-- The `{{clipboard}}` template variable.
-- Enabled clipboard actions.
-- Optional local clipboard history.
-- An optional compatibility fallback for editors that reject direct replacement.
-
-Clipboard history is enabled by default and can be disabled in Settings. Read [PRIVACY.md](PRIVACY.md) for retention and deletion details.
-
-## Quick Settings tile
-
-The `BIND_QUICK_SETTINGS_TILE` capability protects Expanda's on/off tile. Android grants it to the tile service; the app does not show a separate runtime permission prompt.
-
-## Capabilities Expanda does not request
-
-The manifest does not declare permissions for Internet access, location, camera, microphone, contacts, SMS, phone calls or external-storage browsing. Android's document picker grants access only to the import or export file you choose.
+- **`android.permission.VIBRATE`:** Optional haptic feedback on expansion (disabled by default).
+- **`BIND_QUICK_SETTINGS_TILE`:** Quick Settings on/off tile (`ExpansionTileService`).
+- **Storage Access Framework (SAF):** User-selected folder/document URIs only for Espanso YAML sync, Quick Capture Markdown notes, and import/export.

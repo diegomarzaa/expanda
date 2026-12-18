@@ -7,12 +7,22 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Expanda. Use fictional text in examples and remove contacts, clipboard contents and account information from screenshots or logs.
+        Thanks for helping improve Expanda. Use **Settings → Copy diagnostics** to share device/flavor metadata safely without private snippet text, clipboard contents, or package names.
   - type: input
     id: version
     attributes:
       label: Expanda version
-      placeholder: "0.2.0"
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: flavor
+    attributes:
+      label: Distribution flavor
+      options:
+        - FOSS (GitHub / F-Droid / IzzyOnDroid)
+        - Google Play (play flavor)
+        - Built from source
     validations:
       required: true
   - type: input
@@ -50,11 +60,13 @@ body:
       label: Affected area
       options:
         - Text expansion
-        - Suggestion popup
-        - Template or form
+        - Suggestion popup / Command palette
+        - Template, form, date, or math
         - Text action
-        - Clipboard
-        - Import or export
+        - Clipboard history / image paste
+        - Plugins, Recipe Gallery, or Safe Mode
+        - Import, export, or SAF sync
+        - Diagnostic Playground / Onboarding
         - Settings or appearance
         - Other
     validations:
