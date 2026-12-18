@@ -273,4 +273,47 @@ class WorkspacePersistenceContractTest {
             assertTrue(sourceRepo.workspace.value.linked)
         }
     }
+
+    @Test
+    fun `issue 18 recovers SQLite-only imports alongside existing YAML exactly once`() {
+        withWorkspace { context, _, matches, settings, sources ->
+            matches.refresh()
+            sources.initialize()
+            sources.saveMatch(TextMatch(triggers = listOf(MatchTrigger(":yaml")), replacements = listOf("Original")))
+            val before = sources.files.value.toList()
+            // Simulate a 0.3.2 import that never acquired a source path.
+            matches.save(TextMatch(triggers = listOf(MatchTrigger(":csv")), replacements = listOf("Literal {foo}")))
+            val reopened = EspansoSourceRepository(context, matches, settings, Dispatchers.IO)
+            reopened.initialize()
+            assertTrue(reopened.files.value.containsAll(before))
+            val recovered = matches.matches.value.single { it.trigger == ":csv" }
+            assertNotNull(recovered.sourceFile)
+            assertEquals("Literal {foo}", recovered.replace)
+            reopened.saveMatch(recovered.copy(replacements = listOf("Edited")))
+            reopened.initialize()
+            reopened.reconcileSources()
+            assertEquals(2, matches.matches.value.size)
+            assertEquals("Edited", matches.matches.value.single { it.trigger == ":csv" }.replace)
+            assertEquals("Original", matches.matches.value.single { it.trigger == ":yaml" }.replace)
+        }
+    }
+
+    @Test
+    fun `undo rejects newer edits and incomplete snapshots without touching the workspace`() {
+        withWorkspace { context, _, matches, _, sources ->
+            matches.refresh()
+            sources.initialize()
+            sources.importMatchesAsSourceFile(listOf(
+                TextMatch(triggers = listOf(MatchTrigger(":a")), replacements = listOf("Imported")),
+            ))
+            sources.saveMatch(matches.matches.value.single().copy(replacements = listOf("New edit")))
+            val afterEdit = sources.files.value.toList()
+            assertTrue(runCatching { sources.undoLastImport() }.isFailure)
+            assertEquals(afterEdit, sources.files.value)
+            File(context.filesDir, "last-import-undo.json").writeText("{}")
+            assertTrue(runCatching { sources.undoLastImport() }.isFailure)
+            sources.reconcileSources()
+            assertEquals("New edit", matches.matches.value.single().replace)
+        }
+    }
 }

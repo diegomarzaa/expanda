@@ -113,34 +113,44 @@ class EspansoSourceRepository(
                     }
                     .getOrElse { readInternalFiles() }
             }
-            if (!settings.settings.value.legacyMigrationCompleted) {
-                if (linked == null) {
-                    sourceFiles = migrateLegacySyntaxInFiles(sourceFiles, null)
+            val firstMigration = !settings.settings.value.legacyMigrationCompleted
+            if (firstMigration && linked == null) {
+                sourceFiles = migrateLegacySyntaxInFiles(sourceFiles, null)
+            }
+            // v0.3.2 CSV imports can coexist with base.yml, even after legacy migration.
+            // Their only copy is still in SQLite. Never rebuild over it on a failed SAF read.
+            val unbacked = matches.matches.value.filter { it.sourceFile == null }
+            if (unbacked.isNotEmpty()) {
+                if (linked != null && mutableWorkspace.value.issue != null) {
+                    publish(sourceFiles)
+                    return@withLock
                 }
-                val legacyMatches = matches.matches.value.filter { it.sourceFile == null }
-                if (sourceFiles.isEmpty() && legacyMatches.isNotEmpty()) {
-                    val migration = EspansoSourceFile(
-                        MIGRATION_FILE,
-                        EspansoYamlCodec.encode(
-                            migrateLegacyMatches(legacyMatches),
-                            settings.settings.value.globalVariables,
-                        ).yaml,
-                    )
+                val legacyOnly = firstMigration && sourceFiles.isEmpty()
+                val encoded = EspansoYamlCodec.encode(
+                    if (legacyOnly) migrateLegacyMatches(unbacked) else splitTriggers(unbacked),
+                    settings.settings.value.globalVariables,
+                )
+                check(encoded.issues.none { it.severity == CompatibilitySeverity.ERROR }) {
+                    "Could not safely migrate all local snippets. SQLite was left intact."
+                }
+                val key = computeFingerprint(listOf(EspansoSourceFile(MIGRATION_FILE, encoded.yaml))).take(16)
+                val path = if (legacyOnly) MIGRATION_FILE else "expanda-recovered-$key.yml"
+                val migration = EspansoSourceFile(path, encoded.yaml)
+                val existing = sourceFiles.firstOrNull { it.relativePath == path }
+                check(existing == null || existing == migration) { "Recovery file already exists: $path" }
+                if (existing == null) {
                     if (linked == null) {
-                        sourceFiles = listOf(migration)
-                        replaceInternalDirectory(sourceFiles)
+                        sourceFiles = merge(sourceFiles, listOf(migration))
                     } else {
                         EspansoFolderAccess.writeSafely(context, linked, migration, expectMissing = true)
                         sourceFiles = normalize(EspansoFolderAccess.read(context, linked))
-                        replaceInternalDirectory(sourceFiles)
+                        check(migration in sourceFiles) { "Could not verify recovered snippets" }
                     }
-                    mutableWorkspace.value = SourceWorkspaceState(
-                        linked = linked != null,
-                        issue = "Existing snippets were migrated once to '$MIGRATION_FILE'. Their text and triggers are now stored as Espanso YAML.",
-                        lastSyncAt = if (linked != null) System.currentTimeMillis() else null,
-                    )
+                    replaceInternalDirectory(sourceFiles)
                 }
-                settings.markLegacyMigrationCompleted()
+                mutableWorkspace.value = mutableWorkspace.value.copy(
+                    issue = "Recovered local snippets in '$path'.",
+                )
             }
             val ensured = if (mutableWorkspace.value.permissionLost) {
                 ensureBaseFileInWorkspace(sourceFiles, null)
@@ -150,12 +160,13 @@ class EspansoSourceRepository(
             sourceFiles = ensured.first
             val createdBase = ensured.second
             val fingerprint = computeFingerprint(sourceFiles)
-            val alreadyFresh = !createdBase &&
+            val alreadyFresh = unbacked.isEmpty() && !createdBase &&
                 fingerprint == settings.settings.value.lastWorkspaceFingerprint &&
                 matches.matches.value.isNotEmpty()
             if (!alreadyFresh) {
                 rebuildProjection(sourceFiles)
             }
+            if (firstMigration) settings.markLegacyMigrationCompleted()
             publish(sourceFiles)
             runCatching { matches.pruneOldLogs() }
         }
@@ -207,13 +218,11 @@ class EspansoSourceRepository(
             val normalized = normalize(incoming)
             require(normalized.isNotEmpty()) { "No Espanso YAML files found" }
             val current = readAuthoritative()
-            if (recordUndo) {
-                saveUndoSnapshotLocked(current, sourceName)
-            }
             if (replaceAll) {
                 return@withLock commit(
                     current = current,
                     candidate = normalized,
+                    undoSource = sourceName.takeIf { recordUndo },
                     changed = normalized,
                     deleted = current.filter { old ->
                         normalized.none { it.relativePath == old.relativePath }
@@ -320,6 +329,7 @@ class EspansoSourceRepository(
             val committed = commit(
                 current = current,
                 candidate = candidate,
+                undoSource = sourceName.takeIf { recordUndo },
                 changed = adjustedCurrentChanged + adjustedIncoming,
                 deleted = emptyList(),
             )
@@ -338,9 +348,6 @@ class EspansoSourceRepository(
             require(incoming.isNotEmpty()) { "No snippets to import" }
             val linked = linkedUri()
             val rawCurrent = readAuthoritative()
-            if (recordUndo) {
-                saveUndoSnapshotLocked(rawCurrent, baseName)
-            }
             val current = ensureBaseFileInWorkspace(rawCurrent, linked).first
             val slug = baseName.substringAfterLast('/')
                 .substringBeforeLast('.')
@@ -415,9 +422,11 @@ class EspansoSourceRepository(
             val mergedMatches = if (existingFile == null) {
                 sanitizedIncoming
             } else {
-                val existingDecoded = runCatching {
-                    EspansoYamlCodec.decode(existingFile.content.removePrefix("\uFEFF"), targetPath, true).matches
-                }.getOrDefault(emptyList()).toMutableList()
+                val decoded = EspansoYamlCodec.decode(existingFile.content.removePrefix("\uFEFF"), targetPath, true)
+                require(decoded.issues.none { it.severity == CompatibilitySeverity.ERROR }) {
+                    "Cannot merge into a damaged source file: $targetPath"
+                }
+                val existingDecoded = decoded.matches.toMutableList()
                 sanitizedIncoming.forEach { item ->
                     val replaceIdx = existingDecoded.indexOfFirst {
                         it.trigger.equals(item.trigger, ignoreCase = true)
@@ -435,6 +444,7 @@ class EspansoSourceRepository(
                 candidate,
                 adjustedCurrentChanged + listOf(targetFile),
                 emptyList(),
+                undoSource = baseName.takeIf { recordUndo },
             )
             committed.copy(issues = committed.issues + extraIssues)
         }
@@ -687,8 +697,14 @@ class EspansoSourceRepository(
             val restoredFiles = snapshot.files.ifEmpty {
                 listOf(EspansoSourceFile(BASE_FILE, ExampleSnippets.emptyBaseContent()))
             }
+            check(snapshot.workspace == linkedUri()?.toString().orEmpty()) {
+                "Cannot undo an import from a different workspace."
+            }
             val normalized = normalize(restoredFiles)
             val current = readAuthoritative()
+            check(snapshot.expectedFingerprint == null || snapshot.expectedFingerprint == computeFingerprint(current)) {
+                "Snippets changed after import. Undo cancelled to preserve those edits."
+            }
             val deleted = current.filter { old -> normalized.none { it.relativePath == old.relativePath } }
             val result = commit(
                 current = current,
@@ -813,9 +829,13 @@ class EspansoSourceRepository(
         changed: List<EspansoSourceFile>,
         deleted: List<EspansoSourceFile>,
         preferred: TextMatch? = null,
+        undoSource: String? = null,
     ): EspansoSourceImportResult {
         val normalizedCandidate = normalize(candidate)
         val decodedCandidate = decodeSourceSet(normalizedCandidate)
+        if (undoSource != null) {
+            saveUndoSnapshotLocked(current, undoSource, computeFingerprint(normalizedCandidate))
+        }
         val uri = linkedUri()
         val authoritative = if (uri == null) {
             replaceInternalDirectory(normalizedCandidate)
@@ -1124,10 +1144,9 @@ class EspansoSourceRepository(
         return migrated
     }
 
-    private fun migrateLegacyMatches(legacy: List<TextMatch>): List<TextMatch> = legacy
-        .map(LegacyTemplateMigrator::migrateMatch)
-        .flatMap { match ->
-            val portable = match.copy(
+    private fun migrateLegacyMatches(legacy: List<TextMatch>): List<TextMatch> = splitTriggers(
+        legacy.map(LegacyTemplateMigrator::migrateMatch).map { match ->
+            match.copy(
                 options = match.options.copy(
                     caseSensitive = !match.options.propagateCase,
                 ),
@@ -1136,6 +1155,12 @@ class EspansoSourceRepository(
                 sourceFile = null,
                 sourceMatchIndex = null,
             )
+        },
+    )
+
+    private fun splitTriggers(rows: List<TextMatch>): List<TextMatch> =
+        rows.flatMap { portable ->
+            require(portable.triggers.isNotEmpty()) { "Cannot migrate a snippet without triggers" }
             val literals = portable.triggers.filter { it.kind == TriggerKind.TEXT }
             val regex = portable.triggers.filter { it.kind == TriggerKind.REGEX }
             buildList {
@@ -1304,11 +1329,19 @@ class EspansoSourceRepository(
         val files: List<EspansoSourceFile>,
         val globals: List<TemplateVariable>,
         val counters: Map<String, Long>,
+        val expectedFingerprint: String?,
+        val workspace: String,
     )
 
-    private fun saveUndoSnapshotLocked(current: List<EspansoSourceFile>, sourceName: String) {
+    private fun saveUndoSnapshotLocked(
+        current: List<EspansoSourceFile>,
+        sourceName: String,
+        expectedFingerprint: String? = null,
+    ) {
         val payload = JSONObject().apply {
             put("sourceName", sourceName)
+            put("workspace", linkedUri()?.toString().orEmpty())
+            put("expectedFingerprint", expectedFingerprint.orEmpty())
             put("files", JSONArray().apply {
                 current.forEach { file ->
                     put(JSONObject().apply {
@@ -1324,7 +1357,7 @@ class EspansoSourceRepository(
         }
         val tmp = File(undoFile.parentFile, "${undoFile.name}.tmp")
         tmp.writeText(payload.toString(), Charsets.UTF_8)
-        tmp.renameTo(undoFile)
+        check(tmp.renameTo(undoFile)) { "Could not save the import undo snapshot" }
         mutableCanUndoLastImport.value = true
     }
 
@@ -1332,20 +1365,24 @@ class EspansoSourceRepository(
         if (!undoFile.exists()) return null
         return runCatching {
             val obj = JSONObject(undoFile.readText(Charsets.UTF_8))
-            val filesJson = obj.optJSONArray("files") ?: JSONArray()
+            val filesJson = obj.getJSONArray("files")
             val files = buildList {
                 for (i in 0 until filesJson.length()) {
                     val item = filesJson.getJSONObject(i)
                     add(EspansoSourceFile(item.getString("path"), item.getString("content")))
                 }
             }
-            val globals = TemplateVariableJsonCodec.decode(obj.optJSONArray("globals"))
-            val countersObj = obj.optJSONObject("counters")
+            val variables = obj.getJSONArray("globals")
+            val globals = TemplateVariableJsonCodec.decode(variables)
+            require(globals.size == variables.length())
+            val countersObj = obj.getJSONObject("counters")
             val counters = buildMap<String, Long> {
-                countersObj?.keys()?.forEach { key -> put(key, countersObj.optLong(key, 0L)) }
+                countersObj.keys().forEach { key -> put(key, countersObj.getLong(key)) }
             }
             ImportUndoSnapshot(
-                sourceName = obj.optString("sourceName", "import"),
+                sourceName = obj.getString("sourceName"),
+                workspace = obj.getString("workspace"),
+                expectedFingerprint = obj.getString("expectedFingerprint").takeIf { it.isNotBlank() },
                 files = files,
                 globals = globals,
                 counters = counters,
