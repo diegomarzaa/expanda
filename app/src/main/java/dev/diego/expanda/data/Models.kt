@@ -23,12 +23,9 @@ data class MatchOptions(
     /** Espanso default with propagate_case: capitalize the first letter only. */
     val uppercaseStyle: UppercaseStyle = UppercaseStyle.CAPITALIZE,
 ) {
-    /** Espanso never keeps case-insensitive matching without case propagation. */
-    fun normalizedCase(): MatchOptions = when {
-        caseSensitive && propagateCase -> copy(propagateCase = false)
-        !caseSensitive && !propagateCase -> copy(propagateCase = true)
-        else -> this
-    }
+    /** Expanso rejects case-sensitive + propagate_case together, while Expanda allows plain case-insensitive matching. */
+    fun normalizedCase(): MatchOptions =
+        if (caseSensitive && propagateCase) copy(propagateCase = false) else this
 }
 
 /** A portable template variable. Import adapters reject or warn about unsupported types. */
@@ -61,6 +58,7 @@ data class TextMatch(
     val triggers: List<MatchTrigger>,
     val replacements: List<String>,
     val label: String = "",
+    val comment: String? = null,
     val tags: Set<String> = emptySet(),
     val searchTerms: Set<String> = emptySet(),
     val enabled: Boolean = true,
@@ -70,6 +68,7 @@ data class TextMatch(
     val compatibilityWarnings: List<String> = emptyList(),
     val runtimeCompatibility: RuntimeCompatibility = RuntimeCompatibility.PORTABLE,
     val sourceEditMode: SourceEditMode = SourceEditMode.VISUAL,
+    val includedPackages: Set<String> = emptySet(),
     val excludedPackages: Set<String> = emptySet(),
     val selectionMode: TemplateSelectionMode = TemplateSelectionMode.FIRST,
     /** Persisted cursor used only by [TemplateSelectionMode.SEQUENTIAL]. */
@@ -81,11 +80,22 @@ data class TextMatch(
     val sourceFile: String? = null,
     /** Zero-based position inside sourceFile's matches list. */
     val sourceMatchIndex: Int? = null,
+    /** Experimental Image Snippets plugin relative filename under filesDir/plugin-images/. */
+    val imagePath: String? = null,
+    /** Quick Capture plugin target id. */
+    val captureTargetId: String? = null,
+    /** Automation Bridge plugin action spec (broadcast/activity/termux/tasker). */
+    val intentAction: String? = null,
 ) {
     val trigger: String get() = triggers.firstOrNull()?.pattern.orEmpty()
     val replace: String get() = replacements.firstOrNull().orEmpty()
     val runsOnAndroid: Boolean get() = runtimeCompatibility == RuntimeCompatibility.PORTABLE
     val canEditVisually: Boolean get() = sourceEditMode == SourceEditMode.VISUAL
+
+    fun appliesToPackage(packageName: String?): Boolean = when {
+        includedPackages.isNotEmpty() -> packageName != null && packageName in includedPackages
+        else -> packageName == null || packageName !in excludedPackages
+    }
 
     fun textTriggers(): List<String> = triggers
         .asSequence()

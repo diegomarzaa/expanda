@@ -129,7 +129,7 @@ object LegacyTemplateMigrator {
         LEGACY_PATTERNS.forEach { pattern ->
             pattern.regex.findAll(text).forEach { match ->
                 if (protected.none { match.range in it }) {
-                    found += pattern.mapper(match)
+                    pattern.mapper(match)?.let(found::add)
                 }
             }
         }
@@ -150,13 +150,13 @@ object LegacyTemplateMigrator {
 
     private fun parseDateArgument(argument: String): Pair<Long, String> {
         val trimmed = argument.trim()
-        if (trimmed.isEmpty()) return 0L to "yyyy-MM-dd"
+        if (trimmed.isEmpty()) return 0L to ""
 
         val offsetNameMatch = OFFSET_NAME.matchEntire(trimmed)
         if (offsetNameMatch != null) {
             val parts = offsetNameMatch.groupValues[2].split(':', limit = 3)
             if (parts.size == 3) {
-                val amount = parts[0].toLongOrNull() ?: return 0L to "yyyy-MM-dd"
+                val amount = parts[0].toLongOrNull() ?: return 0L to ""
                 val signed = if (offsetNameMatch.groupValues[1].startsWith("past")) -amount else amount
                 val format = parts[2]
                 return offsetSeconds(signed, parts[1]) to format
@@ -165,24 +165,24 @@ object LegacyTemplateMigrator {
 
         val relative = RELATIVE_STANDARD.matchEntire(trimmed)
         if (relative != null) {
-            val amount = relative.groupValues[1].toLongOrNull() ?: return 0L to "yyyy-MM-dd"
+            val amount = relative.groupValues[1].toLongOrNull() ?: return 0L to ""
             return offsetSeconds(amount, relative.groupValues[2]) to relative.groupValues[3]
         }
 
         val compact = RELATIVE_COMPACT.matchEntire(trimmed)
         if (compact != null) {
-            val amount = compact.groupValues[1].toLongOrNull() ?: return 0L to "yyyy-MM-dd"
+            val amount = compact.groupValues[1].toLongOrNull() ?: return 0L to ""
             val unit = when (compact.groupValues[2].first().lowercaseChar()) {
                 'm' -> "MINUTE"
                 'h' -> "HOUR"
                 'd' -> "DAY"
                 'w' -> "WEEK"
-                else -> return 0L to "yyyy-MM-dd"
+                else -> return 0L to ""
             }
-            return offsetSeconds(amount, unit) to "yyyy-MM-dd"
+            return offsetSeconds(amount, unit) to ""
         }
 
-        val custom = trimmed.removePrefix("custom:").ifBlank { "yyyy-MM-dd" }
+        val custom = trimmed.removePrefix("custom:")
         return 0L to custom
     }
 
@@ -251,7 +251,7 @@ object LegacyTemplateMigrator {
 
     private data class LegacyPattern(
         val regex: Regex,
-        val mapper: (MatchResult) -> LegacyToken,
+        val mapper: (MatchResult) -> LegacyToken?,
     )
 
     private class VarNamer(existing: Collection<String>) {
@@ -320,8 +320,10 @@ object LegacyTemplateMigrator {
                 "random" -> LegacyToken(match.range, LegacyTokenKind.RANDOM, argument = argument)
                 "enter", "newline" -> LegacyToken(match.range, LegacyTokenKind.NEWLINE)
                 "send" -> LegacyToken(match.range, LegacyTokenKind.SEND)
-                "upper", "lower", "title" -> LegacyToken(match.range, LegacyTokenKind.TRANSFORM, name = name, argument = argument)
-                else -> LegacyToken(match.range, LegacyTokenKind.TRANSFORM, name = name, argument = argument)
+                "upper", "lower", "title" -> if (':' in expression) {
+                    LegacyToken(match.range, LegacyTokenKind.TRANSFORM, name = name, argument = argument)
+                } else null
+                else -> null
             }
         },
     )

@@ -255,17 +255,21 @@ object EspansoSourceText {
                 scalarHeaderIndent = null
             }
 
+            // Neutralize quoted scalars so `#tag` or `*bold*` inside quoted trigger/replace
+            // strings do not falsely look like YAML comments or aliases.
+            val unquoted = stripQuotedScalars(line)
+
             // A real YAML comment still needs Source editing because a visual save
             // rewrites the match block and would discard that comment. This check is
             // intentionally before BLOCK_SCALAR so `replace: | # note` remains safe-
             // gated while a plain `replace: |` is allowed.
-            if (trimmed.startsWith('#') || COMMENT_AFTER_VALUE.containsMatchIn(line)) {
+            if (trimmed.startsWith('#') || COMMENT_AFTER_VALUE.containsMatchIn(unquoted)) {
                 return true
             }
-            if (YAML_ANCHOR_OR_ALIAS.containsMatchIn(line) || FLOW_COLLECTION.containsMatchIn(line)) {
+            if (YAML_ANCHOR_OR_ALIAS.containsMatchIn(unquoted) || FLOW_COLLECTION.containsMatchIn(unquoted)) {
                 return true
             }
-            if (BLOCK_SCALAR.containsMatchIn(line)) {
+            if (BLOCK_SCALAR.containsMatchIn(unquoted)) {
                 scalarHeaderIndent = indent
             }
         }
@@ -275,11 +279,50 @@ object EspansoSourceText {
 
     private fun hasPresentationSyntax(line: String): Boolean {
         val trimmed = line.trimStart()
+        val unquoted = stripQuotedScalars(line)
         return trimmed.startsWith('#') ||
-            COMMENT_AFTER_VALUE.containsMatchIn(line) ||
-            BLOCK_SCALAR.containsMatchIn(line) ||
-            YAML_ANCHOR_OR_ALIAS.containsMatchIn(line) ||
-            FLOW_COLLECTION.containsMatchIn(line)
+            COMMENT_AFTER_VALUE.containsMatchIn(unquoted) ||
+            BLOCK_SCALAR.containsMatchIn(unquoted) ||
+            YAML_ANCHOR_OR_ALIAS.containsMatchIn(unquoted) ||
+            FLOW_COLLECTION.containsMatchIn(unquoted)
+    }
+
+    private fun stripQuotedScalars(line: String): String = buildString(line.length) {
+        var quote: Char? = null
+        var escaped = false
+        for (index in line.indices) {
+            val ch = line[index]
+            when (quote) {
+                '"' -> {
+                    if (escaped) {
+                        escaped = false
+                    } else if (ch == '\\') {
+                        escaped = true
+                    } else if (ch == '"') {
+                        quote = null
+                        append('"')
+                    }
+                }
+                '\'' -> {
+                    if (ch == '\'') {
+                        if (line.getOrNull(index + 1) == '\'') {
+                            // Doubled single quote inside single-quoted YAML scalar
+                        } else {
+                            quote = null
+                            append('\'')
+                        }
+                    }
+                }
+                null -> {
+                    if (ch == '"' || ch == '\'') {
+                        quote = ch
+                        append(ch)
+                    } else {
+                        append(ch)
+                    }
+                }
+            }
+        }
     }
 
     private fun lines(source: String): List<SourceLine> {

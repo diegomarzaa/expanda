@@ -18,10 +18,18 @@ data class CompatibilityIssue(
     val message: String,
 )
 
+data class ExplicitMatchMetadata(
+    val hasEnabled: Boolean = false,
+    val hasTags: Boolean = false,
+    val hasIncludedPackages: Boolean = false,
+    val hasExcludedPackages: Boolean = false,
+)
+
 data class EspansoImportResult(
     val matches: List<TextMatch>,
     val issues: List<CompatibilityIssue>,
     val globalVariables: List<TemplateVariable> = emptyList(),
+    val explicitMetadataByIndex: Map<Int, ExplicitMatchMetadata> = emptyMap(),
 )
 
 data class EspansoExportResult(
@@ -99,6 +107,7 @@ object EspansoYamlCodec {
         val rootWarnings = issues.map(CompatibilityIssue::message)
         val rootRequiresDesktop = unknownRootFields.isNotEmpty() || root["anchors"] != null ||
             (root["imports"] != null && !importsResolved)
+        val explicitMeta = mutableMapOf<Int, ExplicitMatchMetadata>()
         val matches = rawMatches.mapIndexedNotNull { index, raw ->
             val map = raw.asStringMap()
             if (map == null) {
@@ -109,7 +118,7 @@ object EspansoYamlCodec {
                 )
                 null
             } else {
-                parseMatch(map, index, sourceName, issues)
+                parseMatch(map, index, sourceName, issues, explicitMeta)
             }
         }.map { match ->
             match.copy(
@@ -122,7 +131,7 @@ object EspansoYamlCodec {
                 sourceEditMode = if (rootRequiresDesktop) SourceEditMode.SOURCE_ONLY else match.sourceEditMode,
             )
         }
-        return EspansoImportResult(matches, issues, globalVariables)
+        return EspansoImportResult(matches, issues, globalVariables, explicitMeta)
     }
 
     /** Paths named by an Espanso match-set's imports root field. */
@@ -135,10 +144,11 @@ object EspansoYamlCodec {
     fun encode(
         matches: List<TextMatch>,
         globalVariables: List<TemplateVariable> = emptyList(),
+        strictEspanso: Boolean = false,
     ): EspansoExportResult {
         val issues = mutableListOf<CompatibilityIssue>()
         val exported = buildList {
-            matches.forEach { addAll(exportMatch(it, issues)) }
+            matches.forEach { addAll(exportMatch(it, issues, strictEspanso)) }
         }
         val root = linkedMapOf<String, Any?>()
         if (globalVariables.isNotEmpty()) {
@@ -149,25 +159,32 @@ object EspansoYamlCodec {
     }
 
     /** Encodes a match-set file with a blank line between each match for readability. */
-    fun encodeSpaced(matches: List<TextMatch>): EspansoExportResult {
+    fun encodeSpaced(
+        matches: List<TextMatch>,
+        strictEspanso: Boolean = false,
+    ): EspansoExportResult {
         val issues = mutableListOf<CompatibilityIssue>()
-        val itemBlocks = matches.map { encodeMatchItems(it).yaml }
+        val itemBlocks = matches.map { encodeMatchItems(it, strictEspanso) }
+        val allIssues = itemBlocks.flatMap(EspansoExportResult::issues) + issues
         val yaml = buildString {
             appendLine("matches:")
             itemBlocks.forEachIndexed { index, block ->
-                block.lines().forEach { line ->
+                block.yaml.lines().forEach { line ->
                     append("  ")
                     appendLine(line)
                 }
                 if (index < itemBlocks.lastIndex) appendLine()
             }
         }.trimEnd('\r', '\n') + "\n"
-        return EspansoExportResult(yaml, issues)
+        return EspansoExportResult(yaml, allIssues)
     }
 
     /** Canonical Espanso YAML item(s) for one visually edited match. */
-    fun encodeMatchItems(match: TextMatch): EspansoExportResult {
-        val result = encode(listOf(match), emptyList())
+    fun encodeMatchItems(
+        match: TextMatch,
+        strictEspanso: Boolean = false,
+    ): EspansoExportResult {
+        val result = encode(listOf(match), emptyList(), strictEspanso = strictEspanso)
         val spans = EspansoSourceText.matchSpans(result.yaml)
         return result.copy(
             yaml = spans.joinToString("\n") { span ->
@@ -189,6 +206,7 @@ object EspansoYamlCodec {
         index: Int,
         sourceName: String,
         issues: MutableList<CompatibilityIssue>,
+        explicitMeta: MutableMap<Int, ExplicitMatchMetadata>,
     ): TextMatch? {
         val source = "$sourceName match #${index + 1}"
         val issueStart = issues.size
@@ -278,36 +296,103 @@ object EspansoYamlCodec {
             sourceEditMode = SourceEditMode.SOURCE_ONLY
         }
 
+        val xExpanda = map["x_expanda"].asStringMap()
         val word = booleanValue(map["word"])
         val propagateCase = booleanValue(map["propagate_case"])
-        val explicitCaseSensitive = map["case_sensitive"] ?: map["caseSensitive"]
+        val explicitCaseSensitive = map["case_sensitive"]
+            ?: map["caseSensitive"]
+            ?: xExpanda?.get("case_sensitive")
         val caseSensitive = when {
             propagateCase -> false
             explicitCaseSensitive != null -> booleanValue(explicitCaseSensitive, default = true)
-            else -> parseCaseSensitive(map)
+            else -> parseCaseSensitive(map, xExpanda)
         }
+        val activation = when (stringValue(xExpanda?.get("activation")).lowercase(Locale.ROOT)) {
+            "delimiter" -> TriggerActivation.DELIMITER
+            else -> TriggerActivation.IMMEDIATE
+        }
+        val delimiters = xExpanda?.get("delimiters")?.let(::stringValue)?.takeIf(String::isNotEmpty)
+            ?: MatchOptions().delimiters
+        val selectionMode = when (stringValue(xExpanda?.get("selection_mode")).lowercase(Locale.ROOT)) {
+            "sequential" -> TemplateSelectionMode.SEQUENTIAL
+            "random" -> TemplateSelectionMode.RANDOM
+            "manual" -> TemplateSelectionMode.MANUAL
+            else -> TemplateSelectionMode.FIRST
+        }
+        val hasExplicitEnabled = map.containsKey("enabled") ||
+            map.containsKey("disabled") ||
+            xExpanda?.containsKey("enabled") == true
+        val enabled = when {
+            xExpanda?.containsKey("enabled") == true -> booleanValue(xExpanda["enabled"], true)
+            map.containsKey("enabled") -> booleanValue(map["enabled"], true)
+            map.containsKey("disabled") -> !booleanValue(map["disabled"])
+            else -> true
+        }
+        val tags = stringList(xExpanda?.get("tags")).toSet()
+        val includedPackages = stringList(xExpanda?.get("only_apps")).toSet()
+        val excludedPackages = stringList(xExpanda?.get("excluded_apps")).toSet()
+        explicitMeta[index] = ExplicitMatchMetadata(
+            hasEnabled = hasExplicitEnabled,
+            hasTags = xExpanda?.containsKey("tags") == true,
+            hasIncludedPackages = xExpanda?.containsKey("only_apps") == true,
+            hasExcludedPackages = xExpanda?.containsKey("excluded_apps") == true,
+        )
+
+        val (resolvedReplacements, resolvedVars) = unwrapVariantReplacements(
+            replacement = replacement,
+            vars = localVariables,
+            selectionMode = selectionMode,
+        )
 
         return TextMatch(
             triggers = triggers,
-            replacements = listOf(replacement),
+            replacements = resolvedReplacements,
             label = stringValue(map["label"]),
+            comment = map["comment"]?.let(::stringValue)?.takeIf(String::isNotBlank),
+            tags = tags,
             searchTerms = stringList(map["search_terms"]).toSet(),
-            enabled = if (map.containsKey("enabled")) booleanValue(map["enabled"], true)
-            else !booleanValue(map["disabled"]),
+            enabled = enabled,
             options = MatchOptions(
                 caseSensitive = caseSensitive,
-                activation = TriggerActivation.IMMEDIATE,
+                activation = activation,
+                delimiters = delimiters,
                 leftWord = word || booleanValue(map["left_word"]),
                 rightWord = word || booleanValue(map["right_word"]),
                 propagateCase = propagateCase,
                 uppercaseStyle = parseUppercaseStyle(map["uppercase_style"]),
             ),
-            vars = localVariables,
+            vars = resolvedVars,
             compatibilityWarnings = issues.drop(issueStart).map(CompatibilityIssue::message).distinct(),
             runtimeCompatibility = runtimeCompatibility,
             sourceEditMode = sourceEditMode,
+            includedPackages = includedPackages,
+            excludedPackages = excludedPackages,
+            selectionMode = selectionMode,
             sourceMatchIndex = index,
+            imagePath = xExpanda?.get("image_path")?.let(::stringValue)?.takeIf(String::isNotBlank),
+            captureTargetId = xExpanda?.get("capture_target")?.let(::stringValue)?.takeIf(String::isNotBlank),
+            intentAction = xExpanda?.get("intent_action")?.let(::stringValue)?.takeIf(String::isNotBlank),
         )
+    }
+
+    private fun unwrapVariantReplacements(
+        replacement: String,
+        vars: List<TemplateVariable>,
+        selectionMode: TemplateSelectionMode,
+    ): Pair<List<String>, List<TemplateVariable>> {
+        if (selectionMode !in setOf(TemplateSelectionMode.SEQUENTIAL, TemplateSelectionMode.RANDOM, TemplateSelectionMode.MANUAL)) {
+            return listOf(replacement) to vars
+        }
+        val candidate = vars.firstOrNull {
+            it.name.startsWith("expanda_variant") && replacement == "{{${it.name}}}"
+        } ?: return listOf(replacement) to vars
+        val params = runCatching { JSONObject(candidate.paramsJson) }.getOrNull() ?: return listOf(replacement) to vars
+        val array = params.optJSONArray("values") ?: params.optJSONArray("choices") ?: return listOf(replacement) to vars
+        if (array.length() == 0) return listOf(replacement) to vars
+        val extracted = buildList(array.length()) {
+            for (index in 0 until array.length()) add(array.optString(index))
+        }
+        return extracted to vars.filterNot { it.name == candidate.name }
     }
 
     private fun exportVariable(variable: TemplateVariable): Map<String, Any?> = linkedMapOf(
@@ -322,6 +407,7 @@ object EspansoYamlCodec {
     private fun exportMatch(
         match: TextMatch,
         issues: MutableList<CompatibilityIssue>,
+        strictEspanso: Boolean,
     ): List<Map<String, Any?>> {
         val source = match.label.ifBlank { match.trigger }
         if (match.triggers.isEmpty()) {
@@ -356,6 +442,7 @@ object EspansoYamlCodec {
         }
 
         if (match.label.isNotBlank()) base["label"] = match.label
+        if (!match.comment.isNullOrBlank()) base["comment"] = match.comment
         if (match.searchTerms.isNotEmpty()) {
             base["search_terms"] = match.searchTerms.sortedWith(String.CASE_INSENSITIVE_ORDER)
         }
@@ -376,43 +463,136 @@ object EspansoYamlCodec {
                 }
             }
         } else if (options.caseSensitive) {
-            val literalTriggers = match.triggers
-                .filter { it.kind == TriggerKind.TEXT }
-                .map(MatchTrigger::pattern)
             if (literalTriggers.any { pattern -> pattern.any(Char::isUpperCase) }) {
                 base["case_sensitive"] = true
             }
         }
+
+        val xExpanda = linkedMapOf<String, Any?>()
+        if (options.activation == TriggerActivation.DELIMITER) {
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.INFO,
+                    source,
+                    "Expanda delimiter activation has no exact per-match Espanso equivalent.",
+                )
+            } else {
+                xExpanda["activation"] = "delimiter"
+                if (options.delimiters != MatchOptions().delimiters) {
+                    xExpanda["delimiters"] = options.delimiters
+                }
+            }
+        }
+        if (!options.caseSensitive && !options.propagateCase) {
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Plain case-insensitive matching without propagate_case is Expanda-only; omitted in strict Espanso export.",
+                )
+            } else {
+                xExpanda["case_sensitive"] = false
+            }
+        }
         if (match.tags.isNotEmpty()) {
-            issues += CompatibilityIssue(
-                CompatibilitySeverity.WARNING,
-                source,
-                "Expanda tags cannot be represented in an Espanso match.",
-            )
+            val sortedTags = match.tags.sortedWith(String.CASE_INSENSITIVE_ORDER)
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Expanda tags cannot be represented in an Espanso match.",
+                )
+            } else {
+                xExpanda["tags"] = sortedTags
+            }
+        }
+        if (match.includedPackages.isNotEmpty()) {
+            val sortedApps = match.includedPackages.sorted()
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Android app allow-list rules cannot be represented in a strict Espanso match.",
+                )
+            } else {
+                xExpanda["only_apps"] = sortedApps
+            }
         }
         if (match.excludedPackages.isNotEmpty()) {
-            issues += CompatibilityIssue(
-                CompatibilitySeverity.WARNING,
-                source,
-                "Android package exclusions cannot be represented in an Espanso match.",
-            )
+            val sortedApps = match.excludedPackages.sorted()
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Android package exclusions cannot be represented in an Espanso match.",
+                )
+            } else {
+                xExpanda["excluded_apps"] = sortedApps
+            }
         }
         if (!match.enabled) {
-            issues += CompatibilityIssue(
-                CompatibilitySeverity.WARNING,
-                source,
-                "Disabled Expanda matches cannot be represented in an Espanso match.",
-            )
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Disabled Expanda matches cannot be represented in a strict Espanso match.",
+                )
+            } else {
+                xExpanda["enabled"] = false
+            }
         }
-        if (options.activation == TriggerActivation.DELIMITER) {
-            issues += CompatibilityIssue(
-                CompatibilitySeverity.INFO,
-                source,
-                "Expanda delimiter activation has no exact per-match Espanso equivalent.",
-            )
+        if (!match.imagePath.isNullOrBlank()) {
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Expanda image snippet attachment omitted in strict Espanso export.",
+                )
+            } else {
+                xExpanda["image_path"] = match.imagePath
+            }
+        }
+        if (!match.captureTargetId.isNullOrBlank()) {
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Quick Capture target omitted in strict Espanso export.",
+                )
+            } else {
+                xExpanda["capture_target"] = match.captureTargetId
+            }
+        }
+        if (!match.intentAction.isNullOrBlank()) {
+            if (strictEspanso) {
+                issues += CompatibilityIssue(
+                    CompatibilitySeverity.WARNING,
+                    source,
+                    "Automation intent action omitted in strict Espanso export.",
+                )
+            } else {
+                xExpanda["intent_action"] = match.intentAction
+            }
         }
 
         val templates = match.replacements
+        if (match.selectionMode == TemplateSelectionMode.SEQUENTIAL) {
+            if (strictEspanso) {
+                if (templates.size > 1) {
+                    issues += CompatibilityIssue(
+                        CompatibilitySeverity.WARNING,
+                        source,
+                        "Sequential replacement selection is not portable; only the first replacement was exported.",
+                    )
+                }
+            } else {
+                xExpanda["selection_mode"] = "sequential"
+            }
+        }
+        if (!strictEspanso && xExpanda.isNotEmpty()) {
+            base["x_expanda"] = xExpanda
+        }
+
         return when (match.selectionMode) {
             TemplateSelectionMode.FIRST -> {
                 if (templates.size > 1) warnMultipleTemplates(source, issues)
@@ -449,14 +629,17 @@ object EspansoYamlCodec {
                 )
             }
             TemplateSelectionMode.SEQUENTIAL -> {
-                if (templates.size > 1) {
-                    issues += CompatibilityIssue(
-                        CompatibilitySeverity.WARNING,
-                        source,
-                        "Sequential replacement selection is not portable; only the first replacement was exported.",
+                if (!strictEspanso && templates.size > 1) {
+                    val seqName = uniqueVariableName("expanda_variant", match.vars)
+                    val seqVar = TemplateVariable(
+                        name = seqName,
+                        type = "choice",
+                        paramsJson = JSONObject().put("values", JSONArray(templates)).toString(),
                     )
+                    listOf(mergeTemplate(base.toMutableMap(), "{{${seqName}}}", match.vars + seqVar))
+                } else {
+                    listOf(mergeTemplate(base.toMutableMap(), templates.first(), match.vars))
                 }
-                listOf(mergeTemplate(base.toMutableMap(), templates.first(), match.vars))
             }
         }
     }
@@ -606,10 +789,11 @@ object EspansoYamlCodec {
         return mapToJson(definitions)
     }
 
-    private fun parseCaseSensitive(map: Map<String, Any?>): Boolean {
-        val explicit = map["case_sensitive"] ?: map["caseSensitive"]
-        if (explicit != null) return booleanValue(explicit)
+    private fun parseCaseSensitive(map: Map<String, Any?>, xExpanda: Map<String, Any?>? = null): Boolean {
+        val explicit = map["case_sensitive"] ?: map["caseSensitive"] ?: xExpanda?.get("case_sensitive")
+        if (explicit != null) return booleanValue(explicit, default = true)
         return when (stringValue(map["case"]).lowercase(Locale.ROOT)) {
+            "insensitive", "case_insensitive" -> false
             "sensitive", "case_sensitive" -> true
             else -> true
         }
@@ -738,12 +922,15 @@ object EspansoYamlCodec {
     private val REGEX_LOOKAROUND = Regex("""\(\?(?:[=!]|<[=!])""")
     private val REGEX_BACK_REFERENCE = Regex("""\\(?:[1-9][0-9]*|k<|k'|g<)""")
     private val REGEX_ATOMIC_OR_CONDITIONAL = Regex("""\(\?(?:>|\()""")
-    private val PORTABLE_VARIABLE_TYPES = setOf("echo", "date", "choice", "random", "clipboard", "form", "match")
+    private val PORTABLE_VARIABLE_TYPES = setOf(
+        "echo", "date", "choice", "random", "clipboard", "form", "match",
+        "counter", "uuid", "contact", "plugin",
+    )
     private val ROOT_FIELDS = setOf("matches", "global_vars", "imports", "anchors")
     private val SUPPORTED_MATCH_FIELDS = setOf(
-        "trigger", "triggers", "regex", "replace", "form", "form_fields", "label", "search_terms", "vars",
+        "trigger", "triggers", "regex", "replace", "form", "form_fields", "label", "comment", "search_terms", "vars",
         "word", "left_word", "right_word", "propagate_case", "uppercase_style",
-        "case_sensitive", "caseSensitive", "case", "enabled", "disabled",
+        "case_sensitive", "caseSensitive", "case", "enabled", "disabled", "x_expanda",
     )
     private val VARIABLE_FIELDS = setOf(
         "name", "type", "params", "depends_on", "dependsOn", "inject_vars", "injectVars",

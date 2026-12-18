@@ -37,6 +37,9 @@ class ExpandaDatabase(private val context: Context) :
             markPendingTutorialAfterUpgrade()
             migrateLegacyMatches(db)
         }
+        if (oldVersion < 6) {
+            upgradeToV6(db)
+        }
     }
 
     /** One-shot flag set when SQLite migrates pre-0.3 snippet storage. */
@@ -58,39 +61,57 @@ class ExpandaDatabase(private val context: Context) :
 
     fun upsert(match: TextMatch): Long = upsert(writableDatabase, match)
 
-    /** Reconciles one Espanso file while preserving Android metadata and statistics. */
-    fun replaceSourceMatches(sourceFile: String, incoming: List<TextMatch>): Int {
+    /** Reconciles the complete Espanso workspace in one SQLite transaction. */
+    fun syncWorkspaceMatches(
+        filesByPath: Map<String, List<TextMatch>>,
+        deleteUnreferenced: Boolean = true,
+    ) {
         val db = writableDatabase
         db.beginTransaction()
-        return try {
-            val existing = queryMatches(db).filter { it.sourceFile == sourceFile }
+        try {
+            val allExisting = queryMatches(db)
             val consumed = mutableSetOf<Long>()
-            incoming.forEachIndexed { index, parsed ->
-                val old = existing.firstOrNull {
-                    it.id !in consumed && it.sourceMatchIndex == parsed.sourceMatchIndex
-                } ?: existing.firstOrNull {
-                    it.id !in consumed && it.trigger.equals(parsed.trigger, ignoreCase = true)
+            filesByPath.forEach { (sourceFile, incoming) ->
+                val existing = allExisting.filter { it.sourceFile == sourceFile }
+                incoming.forEachIndexed { index, parsed ->
+                    val old = existing.firstOrNull {
+                        it.id !in consumed && it.sourceMatchIndex == parsed.sourceMatchIndex
+                    } ?: existing.firstOrNull {
+                        it.id !in consumed && it.trigger.equals(parsed.trigger, ignoreCase = true)
+                    }
+                    old?.id?.let(consumed::add)
+                    val merged = parsed.copy(
+                        id = old?.id ?: 0,
+                        templateIndex = old?.templateIndex ?: 0,
+                        usageCount = old?.usageCount ?: 0,
+                        createdAt = old?.createdAt ?: parsed.createdAt,
+                        updatedAt = old?.updatedAt ?: parsed.updatedAt,
+                        sourceFile = sourceFile,
+                        sourceMatchIndex = parsed.sourceMatchIndex ?: index,
+                    )
+                    upsert(db, merged, touchUpdatedAt = old == null)
                 }
-                old?.id?.let(consumed::add)
-                val merged = parsed.copy(
-                    id = old?.id ?: 0,
-                    templateIndex = old?.templateIndex ?: 0,
-                    usageCount = old?.usageCount ?: 0,
-                    createdAt = old?.createdAt ?: parsed.createdAt,
-                    updatedAt = old?.updatedAt ?: parsed.updatedAt,
-                    sourceFile = sourceFile,
-                    sourceMatchIndex = parsed.sourceMatchIndex ?: index,
-                )
-                upsert(db, merged, touchUpdatedAt = old == null)
             }
-            existing.filterNot { it.id in consumed }.forEach {
-                db.delete("matches", "id = ?", arrayOf(it.id.toString()))
+            if (deleteUnreferenced) {
+                allExisting.filterNot { it.id in consumed }.forEach {
+                    db.delete("matches", "id = ?", arrayOf(it.id.toString()))
+                }
+            } else {
+                val activePaths = filesByPath.keys
+                allExisting.filter { it.sourceFile in activePaths && it.id !in consumed }.forEach {
+                    db.delete("matches", "id = ?", arrayOf(it.id.toString()))
+                }
             }
             db.setTransactionSuccessful()
-            incoming.size
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** Reconciles one Espanso file while preserving Android metadata and statistics. */
+    fun replaceSourceMatches(sourceFile: String, incoming: List<TextMatch>): Int {
+        syncWorkspaceMatches(mapOf(sourceFile to incoming), deleteUnreferenced = false)
+        return incoming.size
     }
 
     /** Imports as one transaction, replacing an equal primary trigger. */
@@ -138,6 +159,96 @@ class ExpandaDatabase(private val context: Context) :
             db.execSQL("UPDATE matches SET usage_count = 0")
             db.delete("expansion_log", null, null)
             db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun pruneOldExpansionLogs(maxAgeMillis: Long = LOG_RETENTION_MILLIS) {
+        val cutoff = System.currentTimeMillis() - maxAgeMillis
+        writableDatabase.delete("expansion_log", "expanded_at < ?", arrayOf(cutoff.toString()))
+    }
+
+    fun readCounters(): Map<String, Long> = readableDatabase.query(
+        "counter_state",
+        arrayOf("key", "value"),
+        null,
+        null,
+        null,
+        null,
+        null,
+    ).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) {
+                put(cursor.getString(0), cursor.getLong(1))
+            }
+        }
+    }
+
+    fun replaceCounters(counters: Map<String, Long>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("counter_state", null, null)
+            val now = System.currentTimeMillis()
+            counters.forEach { (key, value) ->
+                db.insertOrThrow("counter_state", null, ContentValues().apply {
+                    put("key", key)
+                    put("value", value)
+                    put("updated_at", now)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun peekCounterValue(key: String, defaultStart: Long = 1L): Long {
+        val normalized = key.trim().ifBlank { "default" }
+        readableDatabase.query(
+            "counter_state",
+            arrayOf("value"),
+            "key = ?",
+            arrayOf(normalized),
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getLong(0)
+        }
+        return defaultStart
+    }
+
+    fun nextCounterValue(key: String, start: Long = 1L, step: Long = 1L): Long {
+        val normalized = key.trim().ifBlank { "default" }
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            val current = db.query(
+                "counter_state",
+                arrayOf("value"),
+                "key = ?",
+                arrayOf(normalized),
+                null,
+                null,
+                null,
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }
+            val emitted = current?.plus(step) ?: start
+            db.insertWithOnConflict(
+                "counter_state",
+                null,
+                ContentValues().apply {
+                    put("key", normalized)
+                    put("value", emitted)
+                    put("updated_at", System.currentTimeMillis())
+                },
+                SQLiteDatabase.CONFLICT_REPLACE,
+            )
+            db.setTransactionSuccessful()
+            emitted
         } finally {
             db.endTransaction()
         }
@@ -192,7 +303,7 @@ class ExpandaDatabase(private val context: Context) :
         null,
         null,
         null,
-        "pinned DESC, created_at DESC",
+        "created_at DESC",
         "1",
     ).use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -226,7 +337,7 @@ class ExpandaDatabase(private val context: Context) :
         })
         writableDatabase.execSQL(
             "DELETE FROM clipboard_history WHERE pinned = 0 AND id NOT IN " +
-                "(SELECT id FROM clipboard_history ORDER BY created_at DESC LIMIT 200)",
+                "(SELECT id FROM clipboard_history WHERE pinned = 0 ORDER BY created_at DESC LIMIT 200)",
         )
     }
 
@@ -234,8 +345,12 @@ class ExpandaDatabase(private val context: Context) :
         writableDatabase.delete("clipboard_history", "id = ?", arrayOf(id.toString()))
     }
 
-    fun clearClipboardHistory() {
-        writableDatabase.delete("clipboard_history", null, null)
+    fun clearClipboardHistory(keepPinned: Boolean = false) {
+        if (keepPinned) {
+            writableDatabase.delete("clipboard_history", "pinned = 0", null)
+        } else {
+            writableDatabase.delete("clipboard_history", null, null)
+        }
     }
 
     fun setClipboardPinned(id: Long, pinned: Boolean) {
@@ -276,13 +391,7 @@ class ExpandaDatabase(private val context: Context) :
         require(match.replacements.isNotEmpty()) { "A match needs at least one replacement" }
         val now = if (touchUpdatedAt) System.currentTimeMillis() else match.updatedAt
         val normalized = match.copy(updatedAt = now)
-        val values = ContentValues().apply {
-            put("payload", MatchJsonCodec.encode(normalized))
-            put("usage_count", normalized.usageCount)
-            put("template_index", normalized.templateIndex)
-            put("created_at", normalized.createdAt)
-            put("updated_at", now)
-        }
+        val values = normalized.toValues(includeId = false, timestamp = now)
         return if (match.id == 0L) {
             db.insertOrThrow("matches", null, values)
         } else {
@@ -349,20 +458,26 @@ class ExpandaDatabase(private val context: Context) :
 
         db.execSQL(
             "INSERT INTO expansion_log(id, match_id, package_name, expanded_at) " +
-                "SELECT id, snippet_id, package_name, expanded_at FROM expansion_log_legacy",
+                "SELECT id, snippet_id, package_name, expanded_at FROM expansion_log_legacy " +
+                "WHERE snippet_id IN (SELECT id FROM matches)",
         )
         db.execSQL("DROP TABLE expansion_log_legacy")
         db.execSQL("DROP TABLE snippets_legacy")
         createMatchIndexes(db)
     }
 
-    private fun TextMatch.toValues(includeId: Boolean): ContentValues = ContentValues().apply {
+    private fun TextMatch.toValues(includeId: Boolean, timestamp: Long = updatedAt): ContentValues = ContentValues().apply {
         if (includeId) put("id", id)
         put("payload", MatchJsonCodec.encode(this@toValues))
         put("usage_count", usageCount)
         put("template_index", templateIndex)
         put("created_at", createdAt)
-        put("updated_at", updatedAt)
+        put("updated_at", timestamp)
+        put("included_packages", JSONArray(includedPackages.sorted()).toString())
+        put("comment", comment)
+        put("image_path", imagePath)
+        put("capture_target_id", captureTargetId)
+        put("intent_action", intentAction)
     }
 
     private fun Cursor.has(column: String): Boolean = getColumnIndex(column) >= 0
@@ -404,11 +519,40 @@ class ExpandaDatabase(private val context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "expanda.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val UPGRADE_PREFS = "expanda_upgrade"
         private const val KEY_PENDING_TUTORIAL_V03 = "pending_tutorial_v03"
         private const val SEPARATOR = "\u001F"
         private const val MAX_CLIPBOARD_LENGTH = 100_000
+        private const val LOG_RETENTION_MILLIS = 90L * 24L * 60L * 60L * 1000L
+
+        private fun upgradeToV6(db: SQLiteDatabase) {
+            val existingColumns = existingColumns(db, "matches")
+            if ("included_packages" !in existingColumns) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN included_packages TEXT NOT NULL DEFAULT '[]'")
+            }
+            if ("comment" !in existingColumns) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN comment TEXT")
+            }
+            if ("image_path" !in existingColumns) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN image_path TEXT")
+            }
+            if ("capture_target_id" !in existingColumns) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN capture_target_id TEXT")
+            }
+            if ("intent_action" !in existingColumns) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN intent_action TEXT")
+            }
+            createCounterTable(db)
+        }
+
+        private fun existingColumns(db: SQLiteDatabase, table: String): Set<String> =
+            db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+                val nameIdx = cursor.getColumnIndexOrThrow("name")
+                buildSet {
+                    while (cursor.moveToNext()) add(cursor.getString(nameIdx))
+                }
+            }
 
         private fun createMatchTables(db: SQLiteDatabase, indexes: Boolean = true) {
             db.execSQL(
@@ -419,7 +563,12 @@ class ExpandaDatabase(private val context: Context) :
                     usage_count INTEGER NOT NULL DEFAULT 0,
                     template_index INTEGER NOT NULL DEFAULT 0,
                     created_at INTEGER NOT NULL,
-                    updated_at INTEGER NOT NULL
+                    updated_at INTEGER NOT NULL,
+                    included_packages TEXT NOT NULL DEFAULT '[]',
+                    comment TEXT,
+                    image_path TEXT,
+                    capture_target_id TEXT,
+                    intent_action TEXT
                 )
                 """.trimIndent(),
             )
@@ -434,7 +583,20 @@ class ExpandaDatabase(private val context: Context) :
                 )
                 """.trimIndent(),
             )
+            createCounterTable(db)
             if (indexes) createMatchIndexes(db)
+        }
+
+        private fun createCounterTable(db: SQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS counter_state (
+                    key TEXT PRIMARY KEY,
+                    value INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
         }
 
         private fun createMatchIndexes(db: SQLiteDatabase) {

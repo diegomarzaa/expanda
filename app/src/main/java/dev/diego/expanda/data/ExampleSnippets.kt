@@ -14,11 +14,28 @@ object ExampleSnippets {
     fun baseWithImport(existing: String): String {
         val imports = runCatching { EspansoYamlCodec.importPaths(existing) }.getOrDefault(emptyList())
         if (imports.any { it.removePrefix("./") == EXAMPLES_FILE }) return existing
-        return buildString {
-            appendLine("imports:")
-            appendLine("  - $IMPORT_PATH")
-            appendLine()
-            append(existing.trimStart('\n', '\r'))
+        if (EspansoSourceText.rootSectionVisualEditMode(existing, "imports") == SourceEditMode.VISUAL &&
+            imports.isNotEmpty()
+        ) {
+            val mergedSection = buildString {
+                appendLine("imports:")
+                (imports + IMPORT_PATH).forEach { appendLine("  - $it") }
+            }.trimEnd('\r', '\n')
+            return EspansoSourceText.replaceRootSection(existing, "imports", mergedSection)
+        }
+        return if (imports.isEmpty() && !Regex("(?m)^imports\\s*:").containsMatchIn(existing)) {
+            EspansoSourceText.replaceRootSection(
+                existing,
+                "imports",
+                "imports:\n  - $IMPORT_PATH",
+            )
+        } else {
+            buildString {
+                appendLine("imports:")
+                (imports + IMPORT_PATH).forEach { appendLine("  - $it") }
+                appendLine()
+                append(existing.trimStart('\n', '\r'))
+            }
         }
     }
 

@@ -71,6 +71,9 @@ enum class ImportKind(val label: String) {
     SNIPPET_BACKUP("Expanda snippet backup"),
     ESPANSO("Espanso YAML"),
     ESPANSO_FOLDER("Espanso match folder"),
+    ESPANSO_HUB("Espanso Hub package"),
+    TEXPAND("Texpand"),
+    TYPING_HERO("Typing Hero"),
     CSV("CSV"),
 }
 
@@ -83,6 +86,8 @@ data class PreparedImport(
     val issues: List<CompatibilityIssue> = emptyList(),
     val sourceFiles: List<EspansoSourceFile> = emptyList(),
     val linkedFolderUri: String? = null,
+    val sourceName: String = "imported",
+    val counters: Map<String, Long> = emptyMap(),
 ) {
     val replacesExistingData: Boolean get() = kind == ImportKind.FULL_BACKUP
     val replacesSnippetLibrary: Boolean get() = replacesExistingData || kind == ImportKind.ESPANSO_FOLDER
@@ -169,7 +174,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun setTutorialStep(step: Int) = viewModelScope.launch { onboardingStore.setStep(step) }
     fun finishWorkspaceSetup() = viewModelScope.launch {
-        sourceRepository.ensureBaseFile()
+        runCatching { sourceRepository.ensureBaseFile() }
         onboardingStore.finishWorkspaceSetup()
     }
     fun completeTutorial() = viewModelScope.launch {
@@ -190,12 +195,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun delete(id: Long) = viewModelScope.launch {
-        repository.matches.value.firstOrNull { it.id == id }?.let { sourceRepository.deleteMatch(it) }
+        runCatching {
+            repository.matches.value.firstOrNull { it.id == id }?.let { sourceRepository.deleteMatch(it) }
+        }
     }
     fun delete(ids: Set<Long>) = viewModelScope.launch {
-        repository.matches.value.filter { it.id in ids }
-            .sortedByDescending { it.sourceMatchIndex ?: -1 }
-            .forEach { sourceRepository.deleteMatch(it) }
+        runCatching {
+            repository.matches.value.filter { it.id in ids }
+                .sortedByDescending { it.sourceMatchIndex ?: -1 }
+                .forEach { sourceRepository.deleteMatch(it) }
+        }
     }
     fun setEnabled(ids: Set<Long>, enabled: Boolean) = viewModelScope.launch {
         ids.forEach { repository.setEnabled(it, enabled) }
@@ -206,19 +215,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val used = repository.matches.value.mapTo(mutableSetOf()) { it.trigger.lowercase() }
         selected.forEach { match ->
             val trigger = uniqueTrigger(match.trigger, used)
-            sourceRepository.saveMatch(
-                match.copy(
-                    id = 0,
-                    triggers = match.triggers.mapIndexed { index, item ->
-                        if (index == 0) item.copy(pattern = trigger) else item
-                    },
-                    usageCount = 0,
-                    templateIndex = 0,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis(),
-                    sourceMatchIndex = null,
-                ),
-            )
+            runCatching {
+                sourceRepository.saveMatch(
+                    match.copy(
+                        id = 0,
+                        triggers = match.triggers.mapIndexed { index, item ->
+                            if (index == 0) item.copy(pattern = trigger) else item
+                        },
+                        usageCount = 0,
+                        templateIndex = 0,
+                        createdAt = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis(),
+                        sourceMatchIndex = null,
+                    ),
+                )
+            }
             used += trigger.lowercase()
         }
     }
@@ -254,8 +265,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsRepository.setExcludedPackages(packages)
     }
     fun setSuggestionMinChars(minChars: Int) = viewModelScope.launch { settingsRepository.setSuggestionMinChars(minChars) }
+    fun setSearchTrigger(trigger: String) = viewModelScope.launch { settingsRepository.setSearchTrigger(trigger) }
+    fun setCommandPaletteTrigger(trigger: String) = viewModelScope.launch {
+        settingsRepository.setCommandPaletteTrigger(trigger)
+    }
+    fun setStrictEspansoExport(strict: Boolean) = viewModelScope.launch {
+        settingsRepository.setStrictEspansoExport(strict)
+    }
     fun setGlobalVariables(variables: List<TemplateVariable>) = viewModelScope.launch {
-        sourceRepository.saveGlobalVariables(variables)
+        runCatching { sourceRepository.saveGlobalVariables(variables) }
     }
     fun setActionEnabled(id: String, enabled: Boolean) = actionSettingsStore.setEnabled(id, enabled)
     fun setAllActionsEnabled(enabled: Boolean) = actionSettingsStore.setAllEnabled(enabled)
@@ -265,7 +283,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resume() = viewModelScope.launch { settingsRepository.resume() }
     fun captureClipboard(text: String) = viewModelScope.launch { clipboardRepository.add(text) }
     fun deleteClipboard(id: Long) = viewModelScope.launch { clipboardRepository.delete(id) }
-    fun clearClipboard() = viewModelScope.launch { clipboardRepository.clear() }
+    fun clearClipboard(keepPinned: Boolean = true) = viewModelScope.launch {
+        clipboardRepository.clear(keepPinned)
+    }
     fun setClipboardPinned(id: Long, pinned: Boolean) = viewModelScope.launch {
         clipboardRepository.setPinned(id, pinned)
     }
@@ -273,28 +293,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateTags(ids: Set<Long>, add: Set<String>, remove: Set<String>) = viewModelScope.launch {
         repository.matches.value.filter { it.id in ids }.forEach { match ->
             val removed = match.tags.filterNot { current -> remove.any { it.equals(current, ignoreCase = true) } }
-            repository.save(match.copy(tags = (removed + add).map(String::trim).filter(String::isNotBlank).toSet()))
+            val updated = match.copy(tags = (removed + add).map(String::trim).filter(String::isNotBlank).toSet())
+            if (match.sourceFile != null && match.canEditVisually && match.runsOnAndroid) {
+                runCatching { sourceRepository.saveMatch(updated) }
+                    .onFailure { repository.save(updated) }
+            } else {
+                repository.save(updated)
+            }
         }
     }
 
     fun clearTags(ids: Set<Long>) = viewModelScope.launch {
         repository.matches.value.filter { it.id in ids }.forEach { match ->
-            if (match.tags.isNotEmpty()) repository.save(match.copy(tags = emptySet()))
+            if (match.tags.isNotEmpty()) {
+                val updated = match.copy(tags = emptySet())
+                if (match.sourceFile != null && match.canEditVisually && match.runsOnAndroid) {
+                    runCatching { sourceRepository.saveMatch(updated) }
+                        .onFailure { repository.save(updated) }
+                } else {
+                    repository.save(updated)
+                }
+            }
         }
     }
 
     fun stats(): DashboardStats = repository.stats()
     fun exportBackup(): String = BackupCodec.encode(
-        repository.matches.value,
-        settingsRepository.settings.value,
-        BackupCodec.ActionSnapshot(
+        matches = repository.matches.value,
+        settings = settingsRepository.settings.value,
+        actions = BackupCodec.ActionSnapshot(
             enabledIds = actionSettingsStore.enabledIds.value,
             shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
         ),
-        sourceRepository.files.value,
+        sourceFiles = sourceRepository.files.value,
+        counters = repository.readCounters(),
     )
     fun exportCsv(): String = CsvCodec.encode(repository.matches.value)
-    fun exportEspanso() = sourceRepository.exportAll()
+    fun exportEspanso(strictEspanso: Boolean = settingsRepository.settings.value.strictEspansoExport) =
+        sourceRepository.exportAll(strictEspanso)
 
     fun applySnippetSource(
         document: EspansoSourceFile,
@@ -306,35 +342,108 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onResult(result)
     }
 
-    fun prepareImport(data: String, sourceName: String = "import.yml"): Result<PreparedImport> = runCatching {
-        val normalized = data.removePrefix("\uFEFF")
+    fun createSnippetSourceFile(
+        relativePath: String,
+        onResult: (Result<Int>) -> Unit,
+    ) = viewModelScope.launch {
+        val result = runCatching {
+            sourceRepository.createSourceFile(relativePath).matches
+        }
+        onResult(result)
+    }
+
+    fun prepareImport(data: String, sourceName: String = "import.yml"): Result<PreparedImport> =
+        prepareImportBytes(data.toByteArray(Charsets.UTF_8), sourceName)
+
+    fun prepareImportBytes(bytes: ByteArray, sourceName: String = "import.yml"): Result<PreparedImport> = runCatching {
+        val lowerName = sourceName.lowercase(java.util.Locale.ROOT)
+        if (lowerName.endsWith(".zip") ||
+            (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() &&
+                bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte())
+        ) {
+            val external = dev.diego.expanda.data.ExternalImporters.importBytes(sourceName, bytes)
+            val kind = when (external.format) {
+                dev.diego.expanda.data.ExternalImportFormat.TEXPAND -> ImportKind.TEXPAND
+                dev.diego.expanda.data.ExternalImportFormat.TYPING_HERO -> ImportKind.TYPING_HERO
+                dev.diego.expanda.data.ExternalImportFormat.ESPANSO_HUB -> ImportKind.ESPANSO_HUB
+            }
+            return@runCatching PreparedImport(
+                kind = kind,
+                matches = external.matches,
+                globalVariables = external.globalVariables,
+                issues = external.warnings.map {
+                    CompatibilityIssue(dev.diego.expanda.data.CompatibilitySeverity.WARNING, sourceName, it)
+                },
+                sourceFiles = external.sourceFiles,
+                sourceName = sourceName,
+            )
+        }
+        val normalized = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
         val trimmed = normalized.trimStart()
         when {
-            trimmed.startsWith("{") -> {
-                val decoded = BackupCodec.decodeWithGlobals(normalized)
-                PreparedImport(
-                    kind = if (decoded.isFullBackup) ImportKind.FULL_BACKUP else ImportKind.SNIPPET_BACKUP,
-                    matches = decoded.matches,
-                    globalVariables = decoded.globalVariables,
-                    settings = decoded.settings,
-                    actions = decoded.actions,
-                    sourceFiles = decoded.sourceFiles,
-                )
+            trimmed.startsWith("{") || trimmed.startsWith("[") -> {
+                if (trimmed.startsWith("{") && runCatching {
+                        org.json.JSONObject(trimmed).optString("format") == "expanda-backup"
+                    }.getOrDefault(false)
+                ) {
+                    val decoded = BackupCodec.decodeWithGlobals(normalized)
+                    PreparedImport(
+                        kind = if (decoded.isFullBackup) ImportKind.FULL_BACKUP else ImportKind.SNIPPET_BACKUP,
+                        matches = decoded.matches,
+                        globalVariables = decoded.globalVariables,
+                        settings = decoded.settings,
+                        actions = decoded.actions,
+                        sourceFiles = decoded.sourceFiles,
+                        sourceName = sourceName,
+                        counters = decoded.counters,
+                    )
+                } else {
+                    val external = dev.diego.expanda.data.ExternalImporters.importBytes(sourceName, bytes)
+                    PreparedImport(
+                        kind = if (external.format == dev.diego.expanda.data.ExternalImportFormat.TYPING_HERO) {
+                            ImportKind.TYPING_HERO
+                        } else {
+                            ImportKind.TEXPAND
+                        },
+                        matches = external.matches,
+                        issues = external.warnings.map {
+                            CompatibilityIssue(dev.diego.expanda.data.CompatibilitySeverity.WARNING, sourceName, it)
+                        },
+                        sourceName = sourceName,
+                    )
+                }
             }
             Regex("(?m)^\\s*(matches|global_vars|imports)\\s*:").containsMatchIn(normalized) -> {
                 val yamlName = sourceName.takeIf {
                     it.endsWith(".yml", true) || it.endsWith(".yaml", true)
                 } ?: "import.yml"
-                val decoded = EspansoYamlCodec.decode(normalized.removePrefix("\uFEFF"), yamlName)
+                val decoded = EspansoYamlCodec.decode(normalized, yamlName)
                 PreparedImport(
                     kind = ImportKind.ESPANSO,
                     matches = decoded.matches,
                     globalVariables = decoded.globalVariables,
                     issues = decoded.issues,
-                    sourceFiles = listOf(EspansoSourceFile(yamlName, data)),
+                    sourceFiles = listOf(EspansoSourceFile(yamlName, normalized)),
+                    sourceName = yamlName,
                 )
             }
-            else -> PreparedImport(ImportKind.CSV, CsvCodec.decode(normalized))
+            else -> runCatching {
+                PreparedImport(ImportKind.CSV, CsvCodec.decode(normalized), sourceName = sourceName)
+            }.getOrElse {
+                val external = dev.diego.expanda.data.ExternalImporters.importBytes(sourceName, bytes)
+                PreparedImport(
+                    kind = if (external.format == dev.diego.expanda.data.ExternalImportFormat.TYPING_HERO) {
+                        ImportKind.TYPING_HERO
+                    } else {
+                        ImportKind.TEXPAND
+                    },
+                    matches = external.matches,
+                    issues = external.warnings.map {
+                        CompatibilityIssue(dev.diego.expanda.data.CompatibilitySeverity.WARNING, sourceName, it)
+                    },
+                    sourceName = sourceName,
+                )
+            }
         }
     }
 
@@ -349,6 +458,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 issues = decoded.issues,
                 sourceFiles = sourceFiles,
                 linkedFolderUri = uri.toString(),
+                sourceName = "espanso-folder",
             )
         }
     }
@@ -359,6 +469,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (prepared.sourceFiles.isEmpty()) sourceRepository.reset()
                 else sourceRepository.restoreFiles(prepared.sourceFiles)
                 repository.replace(prepared.matches)
+                if (prepared.counters.isNotEmpty()) repository.replaceCounters(prepared.counters)
                 val restoredSettings = requireNotNull(prepared.settings).copy(
                     globalVariables = prepared.globalVariables,
                 )
@@ -373,14 +484,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     prepared.sourceFiles,
                 )
                 ImportSummary(prepared.matches.size, prepared.issues)
-            } else if (prepared.kind == ImportKind.ESPANSO && prepared.sourceFiles.isNotEmpty()) {
+            } else if (prepared.sourceFiles.isNotEmpty() &&
+                (prepared.kind == ImportKind.ESPANSO || prepared.kind == ImportKind.ESPANSO_HUB)
+            ) {
                 val imported = sourceRepository.importFiles(prepared.sourceFiles, replaceAll = false)
-                ImportSummary(imported.matches, imported.issues)
+                ImportSummary(imported.matches, prepared.issues + imported.issues)
             } else {
                 if (prepared.globalVariables.isNotEmpty()) {
-                    settingsRepository.setGlobalVariables(prepared.globalVariables)
+                    val mergedGlobals = (settingsRepository.settings.value.globalVariables + prepared.globalVariables)
+                        .distinctBy(TemplateVariable::name)
+                    runCatching { sourceRepository.saveGlobalVariables(mergedGlobals) }
+                    settingsRepository.setGlobalVariables(mergedGlobals)
                 }
-                ImportSummary(repository.import(prepared.matches), prepared.issues)
+                val imported = sourceRepository.importMatchesAsSourceFile(
+                    prepared.matches,
+                    baseName = prepared.sourceName,
+                )
+                ImportSummary(prepared.matches.size, prepared.issues + imported.issues)
             }
         }
         onResult(result)
@@ -403,18 +523,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetStatistics() = viewModelScope.launch { repository.resetStatistics() }
 
     fun resetAllData(onComplete: () -> Unit = {}) = viewModelScope.launch {
-        repository.replace(emptyList())
-        sourceRepository.reset()
-        clipboardRepository.clear()
-        settingsRepository.reset()
-        actionSettingsStore.reset()
-        onboardingStore.restart()
+        runCatching {
+            sourceRepository.reset()
+            repository.replace(emptyList())
+            repository.replaceCounters(emptyMap())
+            clipboardRepository.clear(keepPinned = false)
+            settingsRepository.reset()
+            actionSettingsStore.reset()
+            sourceRepository.initialize()
+            onboardingStore.restart()
+        }
         onComplete()
     }
 
     fun diagnostics(serviceEnabled: Boolean, backgroundAllowed: Boolean): String = buildString {
         appendLine("Expanda diagnostics")
-        appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) [${BuildConfig.DISTRIBUTION_FLAVOR}]")
         appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Accessibility service: ${if (serviceEnabled) "enabled" else "disabled"}")

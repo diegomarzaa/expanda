@@ -47,23 +47,38 @@ class EspansoYamlCodecTest {
         assertTrue(result.issues.any { it.message.contains("imports") })
     }
 
-    @Test fun `exports cursor with valid Kotlin escaping and reports desktop-only fields`() {
+    @Test fun `exports cursor with x_expanda losslessly by default and reports issues in strict Espanso mode`() {
         val match = TextMatch(
             triggers = listOf(MatchTrigger(":hello")),
             replacements = listOf("Hello $|$"),
-            options = MatchOptions(activation = TriggerActivation.DELIMITER),
-            excludedPackages = setOf("com.example.desktop"),
+            comment = "Greeting note",
+            options = MatchOptions(activation = TriggerActivation.DELIMITER, caseSensitive = false),
+            includedPackages = setOf("com.example.mail"),
             tags = setOf("personal"),
         )
 
-        val result = EspansoYamlCodec.encode(listOf(match))
-        assertTrue(result.yaml.contains("${'$'}|${'$'}"))
-        assertTrue(result.issues.any { it.message.contains("exclusions") })
-        assertTrue(result.issues.any { it.message.contains("tags") })
-        assertTrue(result.issues.any { it.severity == CompatibilitySeverity.INFO })
+        val lossless = EspansoYamlCodec.encode(listOf(match))
+        assertTrue(lossless.yaml.contains("${'$'}|${'$'}"))
+        assertTrue(lossless.yaml.contains("x_expanda"))
+        assertTrue(lossless.issues.isEmpty())
 
-        val decoded = EspansoYamlCodec.decode(result.yaml).matches.single()
+        val decoded = EspansoYamlCodec.decode(lossless.yaml).matches.single()
         assertEquals("Hello $|$", decoded.replace)
+        assertEquals("Greeting note", decoded.comment)
+        assertEquals(TriggerActivation.DELIMITER, decoded.options.activation)
+        assertEquals(false, decoded.options.caseSensitive)
+        assertEquals(false, decoded.options.propagateCase)
+        assertEquals(setOf("com.example.mail"), decoded.includedPackages)
+        assertEquals(setOf("personal"), decoded.tags)
+
+        val strict = EspansoYamlCodec.encode(
+            listOf(match.copy(includedPackages = emptySet(), excludedPackages = setOf("com.example.desktop"))),
+            strictEspanso = true,
+        )
+        assertTrue(!strict.yaml.contains("x_expanda"))
+        assertTrue(strict.issues.any { it.message.contains("exclusions") })
+        assertTrue(strict.issues.any { it.message.contains("tags") })
+        assertTrue(strict.issues.any { it.severity == CompatibilitySeverity.INFO })
     }
 
     @Test fun `does not execute unsupported shell variables`() {

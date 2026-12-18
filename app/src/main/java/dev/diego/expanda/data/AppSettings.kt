@@ -56,6 +56,16 @@ data class AppSettings(
     val suggestionPositionY: Int = -1,
     /** Bottom edge of the suggestion window, in physical pixels. Keeps the drag handle anchored when its height changes. */
     val suggestionPositionBottom: Int = -1,
+    /** Typing trigger (such as `;;` or `.search`) that opens the inline snippet search popup (#15). */
+    val searchTrigger: String = "",
+    /** Typing trigger for the global Obsidian-style command palette when `core.command_palette` is active. */
+    val commandPaletteTrigger: String = ";;",
+    /** Strip `x_expanda:` extensions during manual YAML export so files stay strictly desktop-Espanso clean. */
+    val strictEspansoExport: Boolean = false,
+    /** Device-local guard so legacy 0.2 token migration runs at most once per workspace. */
+    val legacyMigrationCompleted: Boolean = false,
+    /** Device-local workspace content fingerprint used to skip redundant cold-start rebuilds. */
+    val lastWorkspaceFingerprint: String = "",
     /** Persisted SAF tree grant. Device-local and intentionally excluded from backups. */
     val espansoFolderUri: String? = null,
 ) {
@@ -106,6 +116,11 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             suggestionPositionX = values[Keys.SUGGESTION_POSITION_X] ?: -1,
             suggestionPositionY = values[Keys.SUGGESTION_POSITION_Y] ?: -1,
             suggestionPositionBottom = values[Keys.SUGGESTION_POSITION_BOTTOM] ?: -1,
+            searchTrigger = values[Keys.SEARCH_TRIGGER].orEmpty(),
+            commandPaletteTrigger = values[Keys.COMMAND_PALETTE_TRIGGER] ?: ";;",
+            strictEspansoExport = values[Keys.STRICT_ESPANSO_EXPORT] ?: false,
+            legacyMigrationCompleted = values[Keys.LEGACY_MIGRATION_COMPLETED] ?: false,
+            lastWorkspaceFingerprint = values[Keys.LAST_WORKSPACE_FINGERPRINT].orEmpty(),
             espansoFolderUri = values[Keys.ESPANSO_FOLDER_URI]?.takeIf(String::isNotBlank),
         )
     }.onEach { loaded.value = true }
@@ -164,6 +179,23 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setSuggestionMinChars(minChars: Int) = store.edit {
         it[Keys.SUGGESTION_MIN_CHARS] = minChars.coerceIn(1, 32)
     }
+    suspend fun setSearchTrigger(trigger: String) = store.edit {
+        val cleaned = trigger.trim()
+        if (cleaned.isEmpty()) it.remove(Keys.SEARCH_TRIGGER) else it[Keys.SEARCH_TRIGGER] = cleaned
+    }
+    suspend fun setCommandPaletteTrigger(trigger: String) = store.edit {
+        it[Keys.COMMAND_PALETTE_TRIGGER] = trigger.trim()
+    }
+    suspend fun setStrictEspansoExport(strict: Boolean) = store.edit {
+        it[Keys.STRICT_ESPANSO_EXPORT] = strict
+    }
+    suspend fun markLegacyMigrationCompleted() = store.edit {
+        it[Keys.LEGACY_MIGRATION_COMPLETED] = true
+    }
+    suspend fun setLastWorkspaceFingerprint(fingerprint: String) = store.edit {
+        if (fingerprint.isBlank()) it.remove(Keys.LAST_WORKSPACE_FINGERPRINT)
+        else it[Keys.LAST_WORKSPACE_FINGERPRINT] = fingerprint
+    }
     suspend fun setEspansoFolderUri(uri: String?) = store.edit {
         if (uri.isNullOrBlank()) it.remove(Keys.ESPANSO_FOLDER_URI)
         else it[Keys.ESPANSO_FOLDER_URI] = uri
@@ -219,6 +251,11 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val SUGGESTION_POSITION_X = intPreferencesKey("suggestion_position_x")
         val SUGGESTION_POSITION_Y = intPreferencesKey("suggestion_position_y")
         val SUGGESTION_POSITION_BOTTOM = intPreferencesKey("suggestion_position_bottom")
+        val SEARCH_TRIGGER = stringPreferencesKey("search_trigger")
+        val COMMAND_PALETTE_TRIGGER = stringPreferencesKey("command_palette_trigger")
+        val STRICT_ESPANSO_EXPORT = booleanPreferencesKey("strict_espanso_export")
+        val LEGACY_MIGRATION_COMPLETED = booleanPreferencesKey("legacy_migration_completed")
+        val LAST_WORKSPACE_FINGERPRINT = stringPreferencesKey("last_workspace_fingerprint")
         val ESPANSO_FOLDER_URI = stringPreferencesKey("espanso_folder_uri")
     }
 
@@ -248,7 +285,11 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         values[Keys.SUGGESTION_WIDTH] = snapshot.suggestionWidthFraction
             .coerceIn(MIN_SUGGESTION_WIDTH, MAX_SUGGESTION_WIDTH)
         values[Keys.SUGGESTION_RESIZE_HANDLE] = snapshot.suggestionResizeHandleEnabled
-        // Consent, pause state, battery setup and physical popup coordinates belong to this device.
+        if (snapshot.searchTrigger.isBlank()) values.remove(Keys.SEARCH_TRIGGER)
+        else values[Keys.SEARCH_TRIGGER] = snapshot.searchTrigger.trim()
+        values[Keys.COMMAND_PALETTE_TRIGGER] = snapshot.commandPaletteTrigger.trim()
+        values[Keys.STRICT_ESPANSO_EXPORT] = snapshot.strictEspansoExport
+        // Consent, pause state, battery setup, migration flags and physical popup coordinates belong to this device.
     }
 
     suspend fun reset() = store.edit { it.clear() }

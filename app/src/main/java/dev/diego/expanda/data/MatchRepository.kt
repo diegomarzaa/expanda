@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 class MatchRepository(
@@ -36,6 +37,11 @@ class MatchRepository(
         count
     }
 
+    suspend fun syncWorkspace(filesByPath: Map<String, List<TextMatch>>, deleteUnreferenced: Boolean = true) = withContext(io) {
+        database.syncWorkspaceMatches(filesByPath, deleteUnreferenced)
+        mutableMatches.value = database.readMatches()
+    }
+
     suspend fun import(matches: List<TextMatch>): Int = withContext(io) {
         val count = database.importMatches(matches)
         mutableMatches.value = database.readMatches()
@@ -52,6 +58,22 @@ class MatchRepository(
         mutableMatches.value = database.readMatches()
     }
 
+    suspend fun pruneOldLogs() = withContext(io) {
+        database.pruneOldExpansionLogs()
+    }
+
+    fun peekCounterValue(key: String, defaultStart: Long = 1L): Long =
+        database.peekCounterValue(key, defaultStart)
+
+    fun nextCounterValue(key: String, start: Long = 1L, step: Long = 1L): Long =
+        database.nextCounterValue(key, start, step)
+
+    fun readCounters(): Map<String, Long> = database.readCounters()
+
+    suspend fun replaceCounters(counters: Map<String, Long>) = withContext(io) {
+        database.replaceCounters(counters)
+    }
+
     suspend fun delete(id: Long) = withContext(io) {
         database.delete(id)
         mutableMatches.value = database.readMatches()
@@ -63,14 +85,30 @@ class MatchRepository(
         mutableMatches.value = database.readMatches()
     }
 
-    suspend fun recordExpansion(match: TextMatch, packageName: String, collectStatistics: Boolean = true) = withContext(io) {
-        database.recordExpansion(
-            match.id,
-            packageName,
-            advanceSequence = match.selectionMode == TemplateSelectionMode.SEQUENTIAL,
-            collectStatistics = collectStatistics,
-        )
-        mutableMatches.value = database.readMatches()
+    suspend fun recordExpansion(match: TextMatch, packageName: String, collectStatistics: Boolean = true) {
+        val advance = match.selectionMode == TemplateSelectionMode.SEQUENTIAL
+        if (collectStatistics || advance) {
+            mutableMatches.update { current ->
+                current.map { item ->
+                    if (item.id == match.id) {
+                        item.copy(
+                            usageCount = if (collectStatistics) item.usageCount + 1 else item.usageCount,
+                            templateIndex = if (advance) item.templateIndex + 1 else item.templateIndex,
+                        )
+                    } else {
+                        item
+                    }
+                }
+            }
+        }
+        withContext(io) {
+            database.recordExpansion(
+                match.id,
+                packageName,
+                advanceSequence = advance,
+                collectStatistics = collectStatistics,
+            )
+        }
     }
 
     fun stats(): DashboardStats {

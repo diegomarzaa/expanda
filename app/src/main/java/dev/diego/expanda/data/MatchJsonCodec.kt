@@ -34,6 +34,11 @@ object MatchJsonCodec {
         put("runtimeCompatibility", match.runtimeCompatibility.name)
         put("sourceEditMode", match.sourceEditMode.name)
         put("excludedPackages", JSONArray(match.excludedPackages.sorted()))
+        put("includedPackages", JSONArray(match.includedPackages.sorted()))
+        match.comment?.takeIf(String::isNotBlank)?.let { put("comment", it) }
+        match.imagePath?.takeIf(String::isNotBlank)?.let { put("imagePath", it) }
+        match.captureTargetId?.takeIf(String::isNotBlank)?.let { put("captureTargetId", it) }
+        match.intentAction?.takeIf(String::isNotBlank)?.let { put("intentAction", it) }
         put("selectionMode", match.selectionMode.name)
         put("templateIndex", match.templateIndex)
         put("usageCount", match.usageCount)
@@ -56,6 +61,7 @@ object MatchJsonCodec {
             },
             replacements = json.optJSONArray("replacements").values(),
             label = json.optString("label"),
+            comment = json.optString("comment").takeIf(String::isNotBlank),
             tags = json.optJSONArray("tags").strings().toSet(),
             searchTerms = json.optJSONArray("searchTerms").strings().toSet(),
             enabled = json.optBoolean("enabled", true),
@@ -66,7 +72,7 @@ object MatchJsonCodec {
                 leftWord = options.optBoolean("leftWord"),
                 rightWord = options.optBoolean("rightWord"),
                 propagateCase = options.optBoolean("propagateCase"),
-                uppercaseStyle = enumOrDefault(options.optString("uppercaseStyle"), UppercaseStyle.UPPERCASE),
+                uppercaseStyle = enumOrDefault(options.optString("uppercaseStyle"), UppercaseStyle.CAPITALIZE),
             ),
             vars = TemplateVariableJsonCodec.decode(json.optJSONArray("vars")),
             compatibilityWarnings = json.optJSONArray("compatibilityWarnings").strings(),
@@ -75,6 +81,7 @@ object MatchJsonCodec {
                 RuntimeCompatibility.PORTABLE,
             ),
             sourceEditMode = enumOrDefault(json.optString("sourceEditMode"), SourceEditMode.VISUAL),
+            includedPackages = json.optJSONArray("includedPackages").strings().toSet(),
             excludedPackages = json.optJSONArray("excludedPackages").strings().toSet(),
             selectionMode = enumOrDefault(json.optString("selectionMode"), TemplateSelectionMode.FIRST),
             templateIndex = json.optLong("templateIndex"),
@@ -83,6 +90,9 @@ object MatchJsonCodec {
             updatedAt = json.optLong("updatedAt", System.currentTimeMillis()),
             sourceFile = json.optString("sourceFile").takeIf(String::isNotBlank),
             sourceMatchIndex = if (json.has("sourceMatchIndex")) json.optInt("sourceMatchIndex") else null,
+            imagePath = json.optString("imagePath").takeIf(String::isNotBlank),
+            captureTargetId = json.optString("captureTargetId").takeIf(String::isNotBlank),
+            intentAction = json.optString("intentAction").takeIf(String::isNotBlank),
         ).also {
             require(it.triggers.isNotEmpty()) { "Match needs at least one trigger" }
             require(it.replacements.isNotEmpty()) { "Match needs at least one replacement" }

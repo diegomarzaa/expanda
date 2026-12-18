@@ -5,11 +5,16 @@ import org.json.JSONObject
 
 /** Versioned backup boundary for the canonical [TextMatch] model. */
 object BackupCodec {
-    const val FORMAT_VERSION = 6
+    const val FORMAT_VERSION = 7
 
     data class ActionSnapshot(
         val enabledIds: Set<String> = emptySet(),
         val shortcutOverrides: Map<String, String> = emptyMap(),
+    )
+
+    data class PluginSnapshot(
+        val enabledIds: Set<String> = emptySet(),
+        val disabledBuiltInIds: Set<String> = emptySet(),
     )
 
     data class ImportResult(
@@ -18,6 +23,8 @@ object BackupCodec {
         val settings: AppSettings? = null,
         val actions: ActionSnapshot? = null,
         val sourceFiles: List<EspansoSourceFile> = emptyList(),
+        val plugins: PluginSnapshot? = null,
+        val counters: Map<String, Long> = emptyMap(),
     ) {
         val isFullBackup: Boolean get() = settings != null && actions != null
     }
@@ -27,6 +34,8 @@ object BackupCodec {
         settings: AppSettings,
         actions: ActionSnapshot,
         sourceFiles: List<EspansoSourceFile> = emptyList(),
+        plugins: PluginSnapshot? = null,
+        counters: Map<String, Long> = emptyMap(),
     ): String = JSONObject().apply {
         put("format", "expanda-backup")
         put("version", FORMAT_VERSION)
@@ -42,6 +51,19 @@ object BackupCodec {
                 put(JSONObject().put("path", file.relativePath).put("content", file.content))
             }
         })
+        plugins?.let { snapshot ->
+            put(
+                "plugins",
+                JSONObject()
+                    .put("enabledIds", JSONArray(snapshot.enabledIds.sorted()))
+                    .put("disabledBuiltInIds", JSONArray(snapshot.disabledBuiltInIds.sorted())),
+            )
+        }
+        if (counters.isNotEmpty()) {
+            put("counters", JSONObject().apply {
+                counters.toSortedMap().forEach { (key, value) -> put(key, value) }
+            })
+        }
     }.toString(2)
 
     fun decode(json: String): List<TextMatch> = decodeWithGlobals(json).matches
@@ -52,8 +74,8 @@ object BackupCodec {
         val version = root.optInt("version", -1)
         require(version in 1..FORMAT_VERSION) { "Unsupported backup version" }
 
-        val entries = root.optJSONArray(if (version == FORMAT_VERSION) "matches" else "snippets")
-            ?: root.optJSONArray(if (version == FORMAT_VERSION) "snippets" else "matches")
+        val entries = root.optJSONArray(if (version >= 4) "matches" else "snippets")
+            ?: root.optJSONArray(if (version >= 4) "snippets" else "matches")
             ?: throw IllegalArgumentException("Backup does not contain a matches array")
 
         val matches = buildList(entries.length()) {
@@ -67,12 +89,27 @@ object BackupCodec {
                 })
             }
         }
+        val pluginObj = root.optJSONObject("plugins")
+        val plugins = pluginObj?.let {
+            PluginSnapshot(
+                enabledIds = it.stringList("enabledIds").toSet(),
+                disabledBuiltInIds = it.stringList("disabledBuiltInIds").toSet(),
+            )
+        }
+        val countersObj = root.optJSONObject("counters")
+        val counters = buildMap {
+            countersObj?.keys()?.forEach { key ->
+                put(key, countersObj.optLong(key, 0L))
+            }
+        }
         return ImportResult(
             matches = matches,
             globalVariables = TemplateVariableJsonCodec.decode(root.optJSONArray("globalVariables")),
             settings = root.optJSONObject("settings")?.let(::settingsFromJson),
             actions = root.optJSONObject("actions")?.let(::actionsFromJson),
             sourceFiles = root.optJSONArray("espansoSourceFiles").sourceFiles(),
+            plugins = plugins,
+            counters = counters,
         )
     }
 
@@ -96,6 +133,9 @@ object BackupCodec {
         put("suggestionMinChars", settings.suggestionMinChars)
         put("suggestionWidthFraction", settings.suggestionWidthFraction.toDouble())
         put("suggestionResizeHandleEnabled", settings.suggestionResizeHandleEnabled)
+        put("searchTrigger", settings.searchTrigger)
+        put("commandPaletteTrigger", settings.commandPaletteTrigger)
+        put("strictEspansoExport", settings.strictEspansoExport)
     }
 
     private fun settingsFromJson(json: JSONObject): AppSettings = AppSettings(
@@ -111,7 +151,7 @@ object BackupCodec {
         statisticsEnabled = json.optBoolean("statisticsEnabled", true),
         hapticFeedback = json.optBoolean("hapticFeedback"),
         pasteFallbackEnabled = json.optBoolean("pasteFallbackEnabled"),
-        suggestionEnabled = json.optBoolean("suggestionEnabled"),
+        suggestionEnabled = json.optBoolean("suggestionEnabled", true),
         suggestionShowActions = json.optBoolean("suggestionShowActions", true),
         matchFromBeginning = json.optBoolean("matchFromBeginning", true),
         suggestionCompactList = json.optBoolean("suggestionCompactList", true),
@@ -128,6 +168,13 @@ object BackupCodec {
             SettingsRepository.DEFAULT_SUGGESTION_WIDTH.toDouble(),
         ).toFloat().coerceIn(SettingsRepository.MIN_SUGGESTION_WIDTH, SettingsRepository.MAX_SUGGESTION_WIDTH),
         suggestionResizeHandleEnabled = json.optBoolean("suggestionResizeHandleEnabled", true),
+        searchTrigger = json.optString("searchTrigger"),
+        commandPaletteTrigger = if (json.has("commandPaletteTrigger")) {
+            json.optString("commandPaletteTrigger")
+        } else {
+            ";;"
+        },
+        strictEspansoExport = json.optBoolean("strictEspansoExport", false),
     )
 
     private fun actionsToJson(actions: ActionSnapshot): JSONObject = JSONObject().apply {
@@ -214,7 +261,7 @@ object BackupCodec {
                 propagateCase = options?.optBoolean("propagateCase") ?: json.optBoolean("propagateCase"),
                 uppercaseStyle = enumOrDefault(
                     options?.optString("uppercaseStyle").ifBlankIfNull { json.optString("uppercaseStyle") },
-                    UppercaseStyle.UPPERCASE,
+                    UppercaseStyle.CAPITALIZE,
                 ),
             ),
             vars = variables,

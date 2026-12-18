@@ -78,33 +78,47 @@ class EspansoSourceRepository(
                     }
                     .getOrElse { readInternalFiles() }
             }
-            sourceFiles = migrateLegacySyntaxInFiles(sourceFiles, linked)
-            val legacyMatches = matches.matches.value.filter { it.sourceFile == null }
-            if (sourceFiles.isEmpty() && legacyMatches.isNotEmpty()) {
-                val migration = EspansoSourceFile(
-                    MIGRATION_FILE,
-                    EspansoYamlCodec.encode(
-                        migrateLegacyMatches(legacyMatches),
-                        settings.settings.value.globalVariables,
-                    ).yaml,
-                )
+            if (!settings.settings.value.legacyMigrationCompleted) {
                 if (linked == null) {
-                    sourceFiles = listOf(migration)
-                    replaceInternalDirectory(sourceFiles)
-                } else {
-                    EspansoFolderAccess.writeSafely(context, linked, migration, expectMissing = true)
-                    sourceFiles = normalize(EspansoFolderAccess.read(context, linked))
-                    replaceInternalDirectory(sourceFiles)
+                    sourceFiles = migrateLegacySyntaxInFiles(sourceFiles, null)
                 }
-                mutableWorkspace.value = SourceWorkspaceState(
-                    linked = linked != null,
-                    issue = "Existing snippets were migrated once to '$MIGRATION_FILE'. Their text and triggers are now stored as Espanso YAML.",
-                    lastSyncAt = if (linked != null) System.currentTimeMillis() else null,
-                )
+                val legacyMatches = matches.matches.value.filter { it.sourceFile == null }
+                if (sourceFiles.isEmpty() && legacyMatches.isNotEmpty()) {
+                    val migration = EspansoSourceFile(
+                        MIGRATION_FILE,
+                        EspansoYamlCodec.encode(
+                            migrateLegacyMatches(legacyMatches),
+                            settings.settings.value.globalVariables,
+                        ).yaml,
+                    )
+                    if (linked == null) {
+                        sourceFiles = listOf(migration)
+                        replaceInternalDirectory(sourceFiles)
+                    } else {
+                        EspansoFolderAccess.writeSafely(context, linked, migration, expectMissing = true)
+                        sourceFiles = normalize(EspansoFolderAccess.read(context, linked))
+                        replaceInternalDirectory(sourceFiles)
+                    }
+                    mutableWorkspace.value = SourceWorkspaceState(
+                        linked = linked != null,
+                        issue = "Existing snippets were migrated once to '$MIGRATION_FILE'. Their text and triggers are now stored as Espanso YAML.",
+                        lastSyncAt = if (linked != null) System.currentTimeMillis() else null,
+                    )
+                }
+                settings.markLegacyMigrationCompleted()
             }
-            sourceFiles = ensureBaseFileInWorkspace(sourceFiles, linked)
-            rebuildProjection(sourceFiles)
+            val ensured = ensureBaseFileInWorkspace(sourceFiles, linked)
+            sourceFiles = ensured.first
+            val createdBase = ensured.second
+            val fingerprint = computeFingerprint(sourceFiles)
+            val alreadyFresh = !createdBase &&
+                fingerprint == settings.settings.value.lastWorkspaceFingerprint &&
+                matches.matches.value.isNotEmpty()
+            if (!alreadyFresh) {
+                rebuildProjection(sourceFiles)
+            }
             publish(sourceFiles)
+            runCatching { matches.pruneOldLogs() }
         }
     }
 
@@ -128,11 +142,74 @@ class EspansoSourceRepository(
         }
     }
 
+    /** Persists non-YAML imports (CSV, JSON snippet backup, Texpand, Typing Hero) as managed Espanso YAML (#18). */
+    suspend fun importMatchesAsSourceFile(
+        incoming: List<TextMatch>,
+        baseName: String = "imported",
+    ): EspansoSourceImportResult = withContext(io) {
+        mutation.withLock {
+            require(incoming.isNotEmpty()) { "No snippets to import" }
+            val linked = linkedUri()
+            val current = ensureBaseFileInWorkspace(readAuthoritative(), linked).first
+            val slug = baseName.substringAfterLast('/')
+                .substringBeforeLast('.')
+                .lowercase(java.util.Locale.ROOT)
+                .replace(Regex("[^a-z0-9_-]+"), "-")
+                .trim('-', '_')
+                .ifBlank { "imported" }
+            val targetPath = EspansoFolderAccess.safeRelativePath("imported-$slug.yml")
+            val existingFile = current.firstOrNull { it.relativePath == targetPath }
+            val sanitizedIncoming = incoming.map { match ->
+                match.copy(
+                    id = 0,
+                    sourceFile = targetPath,
+                    sourceMatchIndex = null,
+                    options = match.options.normalizedCase(),
+                )
+            }
+            val mergedMatches = if (existingFile == null) {
+                sanitizedIncoming
+            } else {
+                val existingDecoded = runCatching {
+                    EspansoYamlCodec.decode(existingFile.content.removePrefix("\uFEFF"), targetPath, true).matches
+                }.getOrDefault(emptyList()).toMutableList()
+                sanitizedIncoming.forEach { item ->
+                    val replaceIdx = existingDecoded.indexOfFirst {
+                        it.trigger.equals(item.trigger, ignoreCase = true)
+                    }
+                    if (replaceIdx >= 0) existingDecoded[replaceIdx] = item else existingDecoded += item
+                }
+                existingDecoded
+            }
+            val encoded = EspansoYamlCodec.encodeSpaced(mergedMatches, strictEspanso = false)
+            require(encoded.yaml.isNotBlank()) { "Could not serialize imported snippets as YAML" }
+            val targetFile = EspansoSourceFile(targetPath, encoded.yaml)
+            val candidate = merge(current, listOf(targetFile))
+            commit(current, candidate, listOf(targetFile), emptyList())
+        }
+    }
+
+    suspend fun createSourceFile(
+        relativePath: String,
+        initialContent: String = "matches: []\n",
+    ): EspansoSourceImportResult = withContext(io) {
+        mutation.withLock {
+            val safePath = EspansoFolderAccess.safeRelativePath(relativePath)
+            EspansoYamlCodec.decode(initialContent.removePrefix("\uFEFF"), safePath, true)
+            val current = readAuthoritative()
+            require(current.none { it.relativePath.equals(safePath, ignoreCase = true) }) {
+                "'$safePath' already exists"
+            }
+            val file = EspansoSourceFile(safePath, initialContent)
+            commit(current, merge(current, listOf(file)), listOf(file), emptyList())
+        }
+    }
+
     suspend fun installExampleSnippets(): EspansoSourceImportResult = withContext(io) {
         mutation.withLock {
             val linked = linkedUri()
             var current = readAuthoritative()
-            current = ensureBaseFileInWorkspace(current, linked)
+            current = ensureBaseFileInWorkspace(current, linked).first
             val examples = ExampleSnippets.file
             val base = current.first { it.relativePath == BASE_FILE }
             val updatedBase = base.copy(content = ExampleSnippets.baseWithImport(base.content))
@@ -237,14 +314,9 @@ class EspansoSourceRepository(
             require(match.runtimeCompatibility == RuntimeCompatibility.PORTABLE) {
                 "Desktop-only matches must be edited from Source."
             }
-            require(match.options.activation == TriggerActivation.IMMEDIATE) {
-                "Delimiter activation is Android-only. Use immediate activation for an Espanso-compatible snippet."
-            }
             val normalizedOptions = match.options.normalizedCase()
-            require(match.selectionMode != TemplateSelectionMode.SEQUENTIAL) {
-                "Sequential replacement selection is Android-only. Choose first, random or manual selection."
-            }
-            val encoded = EspansoYamlCodec.encodeMatchItems(match.copy(options = normalizedOptions))
+            val preparedMatch = match.copy(options = normalizedOptions)
+            val encoded = EspansoYamlCodec.encodeMatchItems(preparedMatch, strictEspanso = false)
             require(encoded.yaml.isNotBlank()) { "Could not encode this match as Espanso YAML" }
             require(encoded.issues.none { it.severity == CompatibilitySeverity.ERROR }) {
                 encoded.issues.first { it.severity == CompatibilitySeverity.ERROR }.message
@@ -257,10 +329,9 @@ class EspansoSourceRepository(
             val updated = original.copy(content = updatedText)
             EspansoYamlCodec.decode(updated.content, sourcePath, importsResolved = true)
             val preferredIndex = rawIndex ?: EspansoSourceText.matchSpans(updatedText).lastIndex
-            val preferred = match.copy(
+            val preferred = preparedMatch.copy(
                 sourceFile = sourcePath,
                 sourceMatchIndex = preferredIndex,
-                options = normalizedOptions,
             )
             val result = commit(current, merge(current, listOf(updated)), listOf(updated), emptyList(), preferred)
             matches.matches.value.firstOrNull {
@@ -342,10 +413,12 @@ class EspansoSourceRepository(
     suspend fun unlinkFolder() = withContext(io) {
         mutation.withLock {
             linkedUri()?.let { uri ->
-                val authoritative = normalize(EspansoFolderAccess.read(context, uri))
-                replaceInternalDirectory(authoritative)
-                rebuildProjection(authoritative)
-                publish(authoritative)
+                runCatching {
+                    val authoritative = normalize(EspansoFolderAccess.read(context, uri))
+                    replaceInternalDirectory(authoritative)
+                    rebuildProjection(authoritative)
+                    publish(authoritative)
+                }
             }
             settings.setEspansoFolderUri(null)
             mutableWorkspace.value = SourceWorkspaceState(false)
@@ -379,16 +452,23 @@ class EspansoSourceRepository(
         mutation.withLock {
             root.deleteRecursively()
             root.mkdirs()
+            settings.setLastWorkspaceFingerprint("")
             mutableFiles.value = emptyList()
             mutableWorkspace.value = SourceWorkspaceState(linked = linkedUri() != null)
         }
     }
 
-    fun exportAll(): EspansoExportResult {
+    fun exportAll(strictEspanso: Boolean = settings.settings.value.strictEspansoExport): EspansoExportResult {
         val current = files.value
-        if (current.size == 1) return EspansoExportResult(current.single().content, emptyList())
+        if (!strictEspanso && current.size == 1) {
+            return EspansoExportResult(current.single().content, emptyList())
+        }
         val portable = matches.matches.value.filter(TextMatch::runsOnAndroid)
-        val result = EspansoYamlCodec.encode(portable, settings.settings.value.globalVariables)
+        val result = EspansoYamlCodec.encode(
+            portable,
+            settings.settings.value.globalVariables,
+            strictEspanso = strictEspanso,
+        )
         return if (current.size <= 1) result else result.copy(
             issues = result.issues + CompatibilityIssue(
                 CompatibilitySeverity.INFO,
@@ -595,7 +675,9 @@ class EspansoSourceRepository(
             .toList()
         val unsupportedGlobals = globals.filterNot { it.type.lowercase() in PORTABLE_VARIABLE_TYPES }.map { it.name }.toSet()
 
+        val projectedByFile = linkedMapOf<String, List<TextMatch>>()
         sourceFiles.forEach { file ->
+            val explicitMetaByIndex = decoded.byPath.getValue(file.relativePath).explicitMetadataByIndex
             val safe = annotated.getValue(file.relativePath).map { parsed ->
                 val referencedNames = parsed.replacements
                     .flatMap { replacement -> referencedVariableNames(replacement) }
@@ -610,24 +692,24 @@ class EspansoSourceRepository(
                     ).distinct(),
                 )
             }
-            val projected = reconcileMetadata(
+            projectedByFile[file.relativePath] = reconcileMetadata(
                 parsed = safe,
                 previous = previous,
                 preferred = preferred?.takeIf { it.sourceFile == file.relativePath },
+                explicitMetaByIndex = explicitMetaByIndex,
                 used = usedMetadataIds,
             )
-            matches.replaceSource(file.relativePath, projected)
         }
-        val sourcePaths = sourceFiles.mapTo(mutableSetOf(), EspansoSourceFile::relativePath)
-        previous.filter { it.sourceFile == null || it.sourceFile !in sourcePaths }
-            .forEach { matches.delete(it.id) }
+        matches.syncWorkspace(projectedByFile, deleteUnreferenced = true)
         settings.setGlobalVariables(globals)
+        settings.setLastWorkspaceFingerprint(computeFingerprint(sourceFiles))
     }
 
     private fun reconcileMetadata(
         parsed: List<TextMatch>,
         previous: List<TextMatch>,
         preferred: TextMatch? = null,
+        explicitMetaByIndex: Map<Int, ExplicitMatchMetadata> = emptyMap(),
         used: MutableSet<Long> = mutableSetOf(),
     ): List<TextMatch> = parsed.map { sourceMatch ->
         val exact = previous.firstOrNull {
@@ -640,27 +722,52 @@ class EspansoSourceRepository(
         val legacyTrigger = previous.filter {
             it.id !in used && it.sourceFile == null && it.trigger == sourceMatch.trigger
         }.singleOrNull()
-        val metadata = preferred?.takeIf {
+        val preferredForMatch = preferred?.takeIf {
             it.id !in used && it.sourceMatchIndex == sourceMatch.sourceMatchIndex
-        } ?: exact ?: uniqueTrigger ?: legacyTrigger
+        }
+        val metadata = preferredForMatch ?: exact ?: uniqueTrigger ?: legacyTrigger
         metadata?.id?.takeIf { it != 0L }?.let(used::add)
+        val explicit = sourceMatch.sourceMatchIndex?.let(explicitMetaByIndex::get) ?: ExplicitMatchMetadata()
+        val isVisualSave = preferredForMatch != null
         if (metadata == null) {
-            val tagged = if (sourceMatch.sourceFile == ExampleSnippets.EXAMPLES_FILE) {
+            if (sourceMatch.sourceFile == ExampleSnippets.EXAMPLES_FILE && sourceMatch.tags.isEmpty()) {
                 sourceMatch.copy(tags = setOf(ExampleSnippets.EXAMPLES_TAG))
             } else {
                 sourceMatch
             }
-            tagged
-        } else sourceMatch.copy(
-            id = metadata.id,
-            tags = metadata.tags,
-            enabled = metadata.enabled,
-            excludedPackages = metadata.excludedPackages,
-            templateIndex = metadata.templateIndex,
-            usageCount = metadata.usageCount,
-            createdAt = metadata.createdAt,
-            updatedAt = metadata.updatedAt,
-        )
+        } else {
+            val resolvedTags = when {
+                isVisualSave -> preferredForMatch.tags
+                explicit.hasTags || sourceMatch.tags.isNotEmpty() -> sourceMatch.tags
+                else -> metadata.tags
+            }
+            val resolvedEnabled = when {
+                isVisualSave -> preferredForMatch.enabled
+                explicit.hasEnabled -> sourceMatch.enabled
+                else -> metadata.enabled
+            }
+            val resolvedIncluded = when {
+                isVisualSave -> preferredForMatch.includedPackages
+                explicit.hasIncludedPackages || sourceMatch.includedPackages.isNotEmpty() -> sourceMatch.includedPackages
+                else -> metadata.includedPackages
+            }
+            val resolvedExcluded = when {
+                isVisualSave -> preferredForMatch.excludedPackages
+                explicit.hasExcludedPackages || sourceMatch.excludedPackages.isNotEmpty() -> sourceMatch.excludedPackages
+                else -> metadata.excludedPackages
+            }
+            sourceMatch.copy(
+                id = metadata.id,
+                tags = resolvedTags,
+                enabled = resolvedEnabled,
+                includedPackages = resolvedIncluded,
+                excludedPackages = resolvedExcluded,
+                templateIndex = metadata.templateIndex,
+                usageCount = metadata.usageCount,
+                createdAt = metadata.createdAt,
+                updatedAt = metadata.updatedAt,
+            )
+        }
     }
 
     private fun resolveRelativeImport(ownerPath: String, rawImport: String, available: Set<String>): String? {
@@ -725,28 +832,20 @@ class EspansoSourceRepository(
         .map(LegacyTemplateMigrator::migrateMatch)
         .flatMap { match ->
             val portable = match.copy(
-            options = match.options.copy(
-                caseSensitive = !match.options.propagateCase,
-                activation = TriggerActivation.IMMEDIATE,
-            ),
-            selectionMode = when {
-                match.replacements.size > 1 && match.selectionMode in setOf(
-                    TemplateSelectionMode.FIRST,
-                    TemplateSelectionMode.SEQUENTIAL,
-                ) -> TemplateSelectionMode.MANUAL
-                else -> match.selectionMode
-            },
-            runtimeCompatibility = RuntimeCompatibility.PORTABLE,
-            sourceEditMode = SourceEditMode.VISUAL,
-            sourceFile = null,
-            sourceMatchIndex = null,
-        )
-        val literals = portable.triggers.filter { it.kind == TriggerKind.TEXT }
-        val regex = portable.triggers.filter { it.kind == TriggerKind.REGEX }
-        buildList {
-            if (literals.isNotEmpty()) add(portable.copy(triggers = literals))
-            regex.forEach { trigger -> add(portable.copy(triggers = listOf(trigger))) }
-        }
+                options = match.options.copy(
+                    caseSensitive = !match.options.propagateCase,
+                ),
+                runtimeCompatibility = RuntimeCompatibility.PORTABLE,
+                sourceEditMode = SourceEditMode.VISUAL,
+                sourceFile = null,
+                sourceMatchIndex = null,
+            )
+            val literals = portable.triggers.filter { it.kind == TriggerKind.TEXT }
+            val regex = portable.triggers.filter { it.kind == TriggerKind.REGEX }
+            buildList {
+                if (literals.isNotEmpty()) add(portable.copy(triggers = literals))
+                regex.forEach { trigger -> add(portable.copy(triggers = listOf(trigger))) }
+            }
         }
 
     private fun merge(
@@ -778,29 +877,40 @@ class EspansoSourceRepository(
         mutation.withLock {
             val linked = linkedUri()
             val current = readAuthoritative()
-            val updated = ensureBaseFileInWorkspace(current, linked)
-            if (updated !== current) {
+            val (updated, created) = ensureBaseFileInWorkspace(current, linked)
+            if (created) {
                 rebuildProjection(updated)
                 publish(updated)
             }
         }
     }
 
-    private suspend fun ensureBaseFileInWorkspace(
+    private fun ensureBaseFileInWorkspace(
         current: List<EspansoSourceFile>,
         linked: Uri?,
-    ): List<EspansoSourceFile> {
-        if (current.any { it.relativePath == BASE_FILE }) return current
+    ): Pair<List<EspansoSourceFile>, Boolean> {
+        if (current.any { it.relativePath == BASE_FILE }) return current to false
         val starter = EspansoSourceFile(BASE_FILE, ExampleSnippets.emptyBaseContent())
         if (linked != null) {
             EspansoFolderAccess.writeSafely(context, linked, starter, expectMissing = true)
             val authoritative = normalize(EspansoFolderAccess.read(context, linked))
             replaceInternalDirectory(authoritative)
-            return authoritative
+            return authoritative to true
         }
         val candidate = merge(current, listOf(starter))
         replaceInternalDirectory(candidate)
-        return candidate
+        return candidate to true
+    }
+
+    private fun computeFingerprint(sourceFiles: List<EspansoSourceFile>): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        sourceFiles.sortedBy(EspansoSourceFile::relativePath).forEach { file ->
+            digest.update(file.relativePath.toByteArray(Charsets.UTF_8))
+            digest.update(0)
+            digest.update(file.content.toByteArray(Charsets.UTF_8))
+            digest.update(1)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun publish(sourceFiles: List<EspansoSourceFile>) {
@@ -831,6 +941,9 @@ class EspansoSourceRepository(
     companion object {
         const val BASE_FILE = "base.yml"
         const val MIGRATION_FILE = "expanda-migrated.yml"
-        private val PORTABLE_VARIABLE_TYPES = setOf("echo", "date", "choice", "random", "clipboard", "form", "match")
+        private val PORTABLE_VARIABLE_TYPES = setOf(
+            "echo", "date", "choice", "random", "clipboard", "form", "match",
+            "counter", "uuid", "contact", "plugin",
+        )
     }
 }

@@ -9,9 +9,9 @@ object CsvCodec {
     private const val FIELD_SEPARATOR = "\u001F"
 
     private val header = listOf(
-        "trigger", "replace", "triggerKinds", "label", "tags", "searchTerms",
+        "trigger", "replace", "triggerKinds", "label", "comment", "tags", "searchTerms",
         "enabled", "caseSensitive", "activation", "delimiters", "leftWord", "rightWord",
-        "propagateCase", "uppercaseStyle", "excludedPackages", "vars", "selectionMode",
+        "propagateCase", "uppercaseStyle", "includedPackages", "excludedPackages", "vars", "selectionMode",
         "templateIndex", "usageCount", "createdAt", "updatedAt",
     )
 
@@ -23,6 +23,7 @@ object CsvCodec {
                 encodeList(match.replacements),
                 encodeList(match.triggers.map { it.kind.name }),
                 match.label,
+                match.comment.orEmpty(),
                 encodeList(match.tags.sortedWith(String.CASE_INSENSITIVE_ORDER)),
                 encodeList(match.searchTerms.sortedWith(String.CASE_INSENSITIVE_ORDER)),
                 match.enabled.toString(),
@@ -33,6 +34,7 @@ object CsvCodec {
                 match.options.rightWord.toString(),
                 match.options.propagateCase.toString(),
                 match.options.uppercaseStyle.name,
+                encodeList(match.includedPackages.sorted()),
                 encodeList(match.excludedPackages.sorted()),
                 MatchJsonCodec.toJson(match).optJSONArray("vars")?.toString() ?: "[]",
                 match.selectionMode.name,
@@ -64,11 +66,11 @@ object CsvCodec {
         }
         val legacyColumns = triggerColumn == "shortcut" || replacementColumn == "content"
 
-        fun raw(row: List<String>, name: String): String? =
-            indexes[name.lowercase(Locale.ROOT)]?.let { row.getOrNull(it).orEmpty() }
+        fun raw(row: List<String>, vararg names: String): String? =
+            names.firstNotNullOfOrNull { name -> indexes[name.lowercase(Locale.ROOT)]?.let { row.getOrNull(it).orEmpty() } }
 
-        fun text(row: List<String>, name: String, fallback: String = ""): String =
-            raw(row, name)?.takeIf(String::isNotEmpty) ?: fallback
+        fun text(row: List<String>, name: String, fallback: String = "", vararg aliases: String): String =
+            raw(row, name, *aliases)?.takeIf(String::isNotEmpty) ?: fallback
 
         return rows.drop(1)
             .filter { it.any(String::isNotBlank) }
@@ -77,7 +79,7 @@ object CsvCodec {
                 val triggers = when {
                     "triggers" in indexes && raw(row, "triggers").orEmpty().isNotBlank() ->
                         decodeTriggers(raw(row, "triggers").orEmpty())
-                    else -> decodeTriggers(triggerValue, raw(row, "triggerKinds"))
+                    else -> decodeTriggers(triggerValue, raw(row, "triggerKinds", "trigger_kinds"))
                 }
                 require(triggers.isNotEmpty() && triggers.all { it.pattern.isNotBlank() }) {
                     "CSV row ${rowIndex + 2} needs a non-empty trigger"
@@ -98,40 +100,57 @@ object CsvCodec {
                 }
                 require(replacements.isNotEmpty()) { "CSV row ${rowIndex + 2} needs a replacement" }
 
+                val defaultActivation = if (legacyColumns) "DELIMITER" else "IMMEDIATE"
+                val activationRaw = text(row, "activation", "", "triggerMode", "trigger_mode")
+                    .ifBlank { defaultActivation }
+
+                val tagsRaw = text(row, "tags").ifBlank { text(row, "folder") }
+                val searchTermsRaw = text(row, "searchTerms", "", "search_terms")
+                val propagateCase = parseBoolean(text(row, "propagateCase", "false", "propagate_case"))
+                val caseSensitiveDefault = if (propagateCase) "false" else if (legacyColumns) "false" else "true"
+                val caseSensitive = parseBoolean(
+                    text(row, "caseSensitive", caseSensitiveDefault, "case_sensitive"),
+                    default = !propagateCase && !legacyColumns,
+                )
+
                 TextMatch(
                     triggers = triggers,
                     replacements = replacements,
                     label = text(row, "label"),
-                    tags = decodeStringList(text(row, "tags").ifBlank { text(row, "folder") }).toSet(),
-                    searchTerms = decodeStringList(text(row, "searchTerms")).toSet(),
+                    comment = text(row, "comment").takeIf(String::isNotBlank),
+                    tags = decodeTagOrPackageList(tagsRaw).toSet(),
+                    searchTerms = decodeStringList(searchTermsRaw).toSet(),
                     enabled = parseBoolean(text(row, "enabled", "true"), true),
                     options = MatchOptions(
-                        caseSensitive = parseBoolean(text(row, "caseSensitive", "false")),
-                        activation = parseActivation(text(row, "activation").ifBlank {
-                            text(row, "triggerMode", "DELIMITER")
-                        }),
+                        caseSensitive = caseSensitive,
+                        activation = parseActivation(activationRaw),
                         delimiters = text(row, "delimiters", MatchOptions().delimiters),
-                        leftWord = parseBoolean(text(row, "leftWord")),
-                        rightWord = parseBoolean(text(row, "rightWord")),
-                        propagateCase = parseBoolean(text(row, "propagateCase")),
+                        leftWord = parseBoolean(text(row, "leftWord", "false", "left_word")),
+                        rightWord = parseBoolean(text(row, "rightWord", "false", "right_word")),
+                        propagateCase = propagateCase,
                         uppercaseStyle = enumOrDefault(
-                            text(row, "uppercaseStyle"),
-                            UppercaseStyle.UPPERCASE,
+                            text(row, "uppercaseStyle", "", "uppercase_style").uppercase(Locale.ROOT),
+                            UppercaseStyle.CAPITALIZE,
                         ),
                     ),
                     vars = decodeVariables(
                         text(row, "vars").ifBlank { text(row, "espansoVariables") },
                     ),
-                    excludedPackages = decodeStringList(text(row, "excludedPackages")).toSet(),
+                    includedPackages = decodeTagOrPackageList(
+                        text(row, "only_apps", "", "includedPackages", "included_packages"),
+                    ).toSet(),
+                    excludedPackages = decodeTagOrPackageList(
+                        text(row, "excludedPackages", "", "excluded_apps", "excluded_packages"),
+                    ).toSet(),
                     selectionMode = enumOrDefault(
-                        text(row, "selectionMode"),
+                        text(row, "selectionMode", "", "selection_mode").uppercase(Locale.ROOT),
                         TemplateSelectionMode.FIRST,
                     ),
-                    templateIndex = text(row, "templateIndex", "0").toLongOrNull() ?: 0,
-                    usageCount = text(row, "usageCount", "0").toLongOrNull() ?: 0,
-                    createdAt = text(row, "createdAt", System.currentTimeMillis().toString()).toLongOrNull()
+                    templateIndex = text(row, "templateIndex", "0", "template_index").toLongOrNull() ?: 0,
+                    usageCount = text(row, "usageCount", "0", "usage_count").toLongOrNull() ?: 0,
+                    createdAt = text(row, "createdAt", System.currentTimeMillis().toString(), "created_at").toLongOrNull()
                         ?: System.currentTimeMillis(),
-                    updatedAt = text(row, "updatedAt", System.currentTimeMillis().toString()).toLongOrNull()
+                    updatedAt = text(row, "updatedAt", System.currentTimeMillis().toString(), "updated_at").toLongOrNull()
                         ?: System.currentTimeMillis(),
                 )
             }
@@ -159,6 +178,17 @@ object CsvCodec {
         }
         return patterns.mapIndexed { index, pattern ->
             MatchTrigger(pattern, enumOrDefault(jsonKinds.getOrNull(index).orEmpty(), TriggerKind.TEXT))
+        }
+    }
+
+    private fun decodeTagOrPackageList(value: String): List<String> {
+        if (value.isBlank()) return emptyList()
+        val json = runCatching { JSONArray(value) }.getOrNull()
+        if (json != null) return decodeStringList(value)
+        return if (FIELD_SEPARATOR in value) {
+            value.split(FIELD_SEPARATOR).map(String::trim).filter(String::isNotBlank)
+        } else {
+            value.split(',', ';', '|').map(String::trim).filter(String::isNotBlank)
         }
     }
 
@@ -221,8 +251,9 @@ object CsvCodec {
     }
 
     private fun parseActivation(value: String): TriggerActivation = when (value.uppercase(Locale.ROOT)) {
+        "DELIMITER" -> TriggerActivation.DELIMITER
         "IMMEDIATE", "INSTANT" -> TriggerActivation.IMMEDIATE
-        else -> TriggerActivation.DELIMITER
+        else -> TriggerActivation.IMMEDIATE
     }
 
     private fun parseBoolean(value: String, default: Boolean = false): Boolean = when (value.lowercase(Locale.ROOT)) {
@@ -239,6 +270,17 @@ object CsvCodec {
         }
 
     private fun parseRows(csv: String): List<List<String>> {
+        val strict = runCatching { parseRowsInternal(csv, allowBackslashQuoteEscape = false) }
+        if (strict.isSuccess) {
+            val rows = strict.getOrThrow()
+            val expectedCols = rows.firstOrNull()?.size ?: 0
+            val consistent = expectedCols > 0 && rows.drop(1).all { it.size == expectedCols || (it.size == 1 && it[0].isBlank()) }
+            if (consistent) return rows
+        }
+        return parseRowsInternal(csv, allowBackslashQuoteEscape = true)
+    }
+
+    private fun parseRowsInternal(csv: String, allowBackslashQuoteEscape: Boolean): List<List<String>> {
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
         val field = StringBuilder()
@@ -247,7 +289,7 @@ object CsvCodec {
         while (index < csv.length) {
             val char = csv[index]
             when {
-                quoted && char == '\\' && csv.getOrNull(index + 1) == '"' -> {
+                quoted && allowBackslashQuoteEscape && char == '\\' && csv.getOrNull(index + 1) == '"' -> {
                     field.append('"')
                     index++
                 }

@@ -98,10 +98,6 @@ class MainActivity : ComponentActivity() {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             val app = application as ExpandaApplication
             app.clipboardMonitor.capture(clipboard)
-            if (state.settings.clipboardHistoryEnabled) {
-                clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
-                    ?.toString()?.takeIf(String::isNotBlank)?.let(viewModel::captureClipboard)
-            }
         }
 
         val exportLauncher = rememberLauncherForActivityResult(
@@ -110,16 +106,19 @@ class MainActivity : ComponentActivity() {
             if (uri != null) scope.launch {
                 var exportIssues = 0
                 runCatching {
-                    val output = when (exportKind) {
-                        ExportKind.BACKUP -> viewModel.exportBackup()
-                        ExportKind.CSV -> viewModel.exportCsv()
-                        ExportKind.ESPANSO -> exactEspansoExport?.content ?: viewModel.exportEspanso().also {
-                            exportIssues = it.issues.size
-                        }.yaml
+                    val output = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val content = when (exportKind) {
+                            ExportKind.BACKUP -> viewModel.exportBackup()
+                            ExportKind.CSV -> viewModel.exportCsv()
+                            ExportKind.ESPANSO -> exactEspansoExport?.content ?: viewModel.exportEspanso().also {
+                                exportIssues = it.issues.size
+                            }.yaml
+                        }
+                        contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use {
+                            it.write(content)
+                        }
                     }
-                    contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use {
-                        it.write(output)
-                    }
+                    output
                 }.onSuccess {
                     snackbar.showSnackbar(
                         if (exportIssues == 0) "Exported successfully"
@@ -133,23 +132,33 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument(),
         ) { uri ->
             if (uri != null) scope.launch {
-                val sourceName = contentResolver.query(
-                    uri,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
-                    null,
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
-                } ?: "import.yml"
                 runCatching {
-                    contentResolver.openInputStream(uri)!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val sourceName = contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "import.yml"
+                        val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+                            val buffer = ByteArray(8192)
+                            val out = java.io.ByteArrayOutputStream()
+                            while (true) {
+                                val n = stream.read(buffer)
+                                if (n <= 0) break
+                                out.write(buffer, 0, n)
+                                require(out.size() <= 16 * 1024 * 1024) { "File exceeds 16 MB import limit" }
+                            }
+                            out.toByteArray()
+                        } ?: throw IllegalStateException("Could not open selected file")
+                        viewModel.prepareImportBytes(bytes, sourceName).getOrThrow()
+                    }
                 }
-                    .onSuccess { data ->
-                        viewModel.prepareImport(data, sourceName)
-                            .onSuccess { pendingImport = it }
-                            .onFailure { scope.launch { snackbar.showSnackbar("Import failed: ${it.message}") } }
-                    }.onFailure { snackbar.showSnackbar("Import failed: ${it.message}") }
+                    .onSuccess { pendingImport = it }
+                    .onFailure { snackbar.showSnackbar("Import failed: ${it.message}") }
             }
         }
         val folderLauncher = rememberLauncherForActivityResult(

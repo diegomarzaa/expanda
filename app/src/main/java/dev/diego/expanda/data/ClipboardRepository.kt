@@ -23,8 +23,8 @@ class ClipboardRepository(
         database.deleteClipboardEntry(id)
         mutableEntries.value = database.readClipboardHistory()
     }
-    suspend fun clear() = withContext(io) {
-        database.clearClipboardHistory()
+    suspend fun clear(keepPinned: Boolean = false) = withContext(io) {
+        database.clearClipboardHistory(keepPinned)
         mutableEntries.value = database.readClipboardHistory()
     }
     suspend fun setPinned(id: Long, pinned: Boolean) = withContext(io) {

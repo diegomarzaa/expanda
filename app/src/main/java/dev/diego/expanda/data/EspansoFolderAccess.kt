@@ -146,9 +146,12 @@ object EspansoFolderAccess {
         }
         val hiddenName = ".${file.relativePath.substringAfterLast('/')}.expanda-deleted-${System.nanoTime().toString(36)}"
         val hidden = renameDocument(resolver, uri, hiddenName)
-            ?: throw IllegalStateException("The storage provider cannot safely delete '${file.relativePath}'")
-        if (!DocumentsContract.deleteDocument(resolver, hidden)) {
-            throw IllegalStateException("Could not remove '${file.relativePath}'")
+        if (hidden != null) {
+            if (!DocumentsContract.deleteDocument(resolver, hidden)) {
+                throw IllegalStateException("Could not remove '${file.relativePath}'")
+            }
+        } else if (!runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)) {
+            throw IllegalStateException("The storage provider cannot safely delete '${file.relativePath}'")
         }
     }
 
@@ -158,12 +161,17 @@ object EspansoFolderAccess {
         directory: Uri,
         prefix: String,
         destination: MutableList<EspansoSourceFile>,
+        depth: Int = 0,
     ) {
+        if (depth > MAX_SCAN_DEPTH || destination.size >= MAX_SCAN_FILES) return
         children(resolver, treeUri, directory).forEach { child ->
+            if (destination.size >= MAX_SCAN_FILES) return@forEach
+            if (child.name in IGNORED_NAMES) return@forEach
             val relative = if (prefix.isBlank()) child.name else "$prefix/${child.name}"
             if (child.mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                readDirectory(resolver, treeUri, child.uri, relative, destination)
-            } else if (child.name.endsWith(".yml", true) || child.name.endsWith(".yaml", true)) {
+                if (child.name.startsWith('.')) return@forEach
+                readDirectory(resolver, treeUri, child.uri, relative, destination, depth + 1)
+            } else if (!child.name.startsWith('.') && (child.name.endsWith(".yml", true) || child.name.endsWith(".yaml", true))) {
                 val content = resolver.openInputStream(child.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                     ?: throw IllegalStateException("Could not read '$relative'")
                 destination += EspansoSourceFile(relative, content)
@@ -232,4 +240,15 @@ object EspansoFolderAccess {
     }
 
     private const val YAML_MIME = "application/x-yaml"
+    private const val MAX_SCAN_DEPTH = 8
+    private const val MAX_SCAN_FILES = 500
+    private val IGNORED_NAMES = setOf(
+        ".git",
+        ".stversions",
+        ".stfolder",
+        ".obsidian",
+        ".trash",
+        ".DS_Store",
+        "node_modules",
+    )
 }
