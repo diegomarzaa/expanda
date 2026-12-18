@@ -2,4 +2,8 @@
     <string name="app_name">Expanda</string>
     <string name="accessibility_service_label">Expanda text expansion</string>
     <string name="accessibility_service_description">Detects abbreviations typed into editable fields and replaces them with snippets stored only on this device. Password fields are ignored.</string>
+    <string name="process_text_label">Expanda actions</string>
+    <string name="qs_tile_label">Expanda on/off</string>
+    <string name="helper_ime_label">Expanda Helper Keyboard</string>
+    <string name="helper_ime_subtype_label">Snippets &amp; Clipboard</string>
 </resources>

@@ -4,12 +4,28 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="dev.diego.expanda.action.PLUGIN_PROVIDER" />
+        </intent>
+        <intent>
+            <action android:name="dev.diego.expanda.action.PLUGIN_ACTIVITY" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ExpandaApplication"
         android:allowBackup="false"
-        android:icon="@drawable/ic_app_panda"
-        android:label="Expanda"
-        android:roundIcon="@drawable/ic_app_panda"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Expanda">
 
@@ -25,9 +41,9 @@
         <activity
             android:name=".ui.ProcessTextActivity"
             android:exported="true"
-            android:label="Expanda actions"
+            android:label="@string/process_text_label"
             android:noHistory="true"
-            android:theme="@style/Theme.Expanda">
+            android:theme="@style/Theme.Expanda.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -60,12 +76,36 @@
         <service
             android:name=".service.ExpansionTileService"
             android:exported="true"
-            android:icon="@drawable/ic_app_panda"
-            android:label="Expanda on/off"
+            android:icon="@drawable/ic_qs_tile"
+            android:label="@string/qs_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".service.ExpandaHelperImeService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/helper_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/helper_ime_method" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.pluginimages"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

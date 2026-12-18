@@ -18,11 +18,36 @@ android {
         applicationId = "dev.diego.expanda"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.2"
+        versionCode = 8
+        versionName = "0.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    androidResources {
+        generateLocaleConfig = false
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION_FLAVOR", "\"foss\"")
+            buildConfigField("boolean", "ALLOW_DIRECT_BATTERY_EXEMPTION", "true")
+            buildConfigField("boolean", "SHOW_SIDELOAD_GUIDANCE", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION_FLAVOR", "\"play\"")
+            buildConfigField("boolean", "ALLOW_DIRECT_BATTERY_EXEMPTION", "false")
+            buildConfigField("boolean", "SHOW_SIDELOAD_GUIDANCE", "false")
+        }
     }
 
     buildFeatures {
@@ -33,6 +58,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -53,9 +82,16 @@ android {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo {
+                include = false
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+}
+
+base {
+    archivesName.set("Expanda-v${android.defaultConfig.versionName}")
 }
 
 dependencies {
@@ -81,4 +117,6 @@ dependencies {
     // Android exposes org.json at runtime; the JVM test runner needs its real implementation.
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
