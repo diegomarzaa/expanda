@@ -38,6 +38,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    constraints {
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+        androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+        androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    }
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("junit:junit:4.13.2")

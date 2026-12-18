@@ -56,13 +56,16 @@ import dev.diego.expanda.engine.RenderedTemplate
 import dev.diego.expanda.engine.TemplateFieldInputType
 import dev.diego.expanda.engine.TemplateFieldRequest
 import dev.diego.expanda.data.AppSettings
+import dev.diego.expanda.data.SettingsRepository
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.TemplateSelectionMode
 import dev.diego.expanda.plugin.AutomationBridgeExecutor
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.service.overlay.OverlayViews
+import dev.diego.expanda.ui.theme.NativeThemeTokens
 import dev.diego.expanda.ui.theme.resolveNativeTheme
 import dev.diego.expanda.ui.suggestion.SuggestionOverlaySpec
+import dev.diego.expanda.ui.suggestion.SuggestionResizePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -2277,7 +2280,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             return
         }
         try {
-            if (!node.isEditable || node.isPassword || isPasswordInput(node.inputType)) return
+            if (!node.isEditable || node.isPassword || coordinator.isPasswordField(node.inputType)) return
             runCatching { node.refresh() }
             val currentSettings = settingsRepository.settings.value
             val enabledActions = actionSettingsStore.enabledIds.value
@@ -2390,7 +2393,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     val candidate = createSuggestionAnchor(focused, packageName)
                     val valid = focused.isEditable &&
                         !focused.isPassword &&
-                        !isPasswordInput(focused.inputType) &&
+                        !coordinator.isPasswordField(focused.inputType) &&
                         SuggestionAnchorPolicy.shouldKeep(anchor, candidate)
                     if (valid) matched = focused else focused.recycle()
                 }

@@ -209,8 +209,8 @@ class TemplateFeaturesTest {
             }
         }
         val rendered = support.renderer(matchResolver = resolver).render(
-            alpha.replacement,
-            alpha.variables,
+            alpha.replace,
+            alpha.vars,
         )
 
         assertTrue(rendered.text.isNotEmpty() && rendered.text.length < 256)

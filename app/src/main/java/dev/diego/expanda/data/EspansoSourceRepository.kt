@@ -182,8 +182,8 @@ class EspansoSourceRepository(
             if (existing != null) {
                 conflicts += ImportConflictItem(
                     trigger = primary,
-                    existingReplacement = existing.replacement,
-                    incomingReplacement = match.replacement,
+                    existingReplacement = existing.replace,
+                    incomingReplacement = match.replace,
                     existingSourceFile = existing.sourceFile,
                 )
             }

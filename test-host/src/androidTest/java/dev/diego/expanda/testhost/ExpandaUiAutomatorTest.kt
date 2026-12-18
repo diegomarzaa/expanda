@@ -56,7 +56,7 @@ class ExpandaUiAutomatorTest {
         typeViaShell(";hello")
         assertTrue(
             "Expected ;hello to expand inside plain EditText, was: '${field.text}'",
-            device.wait(Until.textContains("Hello! Thanks for getting in touch."), TIMEOUT_MS) != null,
+            device.wait(Until.hasObject(By.textContains("Hello! Thanks for getting in touch.")), TIMEOUT_MS) == true,
         )
 
         // Immediate backspace must revert expansion back to ";hello"
@@ -134,7 +134,7 @@ class ExpandaUiAutomatorTest {
                 device.waitForIdle()
                 assertTrue(
                     "WebView contenteditable should accept expansion",
-                    device.wait(Until.textContains("Hello! Thanks"), TIMEOUT_MS) != null,
+                    device.wait(Until.hasObject(By.textContains("Hello! Thanks")), TIMEOUT_MS) == true,
                 )
             }
         }

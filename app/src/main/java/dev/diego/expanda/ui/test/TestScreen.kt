@@ -103,7 +103,7 @@ fun TestScreen(
 
     val coordinator = remember(app) {
         ExpansionCoordinator(
-            counterProvider = app?.matchRepository?.let { repo -> repo::peekCounterValue },
+            counterProvider = app?.matchRepository?.let { repo -> { key, start, _ -> repo.peekCounterValue(key, start) } },
             pluginVariableResolver = app?.pluginRegistry?.let { reg -> reg::resolveVariable } ?: { _, _, _ -> null },
         )
     }

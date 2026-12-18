@@ -3,7 +3,8 @@ package dev.diego.expanda.plugin
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import java.io.File
 import java.time.Clock
 import java.time.LocalDate
@@ -77,21 +78,43 @@ class QuickCaptureExecutor(
     }
 
     private fun appendToSafFolder(treeUri: Uri, fileName: String, line: String): Boolean {
-        val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-            ?: throw IllegalStateException("Cannot access linked capture folder")
-        val existingDoc = rootDoc.findFile(fileName)
-            ?: rootDoc.createFile("text/markdown", fileName)
-            ?: throw IllegalStateException("Could not create '$fileName' in linked folder")
+        val resolver = context.contentResolver
+        val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
 
+        var targetDocUri: Uri? = null
+        resolver.query(
+            childrenUri,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIdx) == fileName) {
+                    targetDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idIdx))
+                    break
+                }
+            }
+        }
+        if (targetDocUri == null) {
+            targetDocUri = DocumentsContract.createDocument(resolver, rootDocUri, "text/markdown", fileName)
+                ?: throw IllegalStateException("Could not create '$fileName' in linked folder")
+        }
+
+        val docUri = targetDocUri ?: throw IllegalStateException("Could not resolve '$fileName'")
         val existingText = runCatching {
-            context.contentResolver.openInputStream(existingDoc.uri)?.use { stream ->
+            resolver.openInputStream(docUri)?.use { stream ->
                 stream.readBytes().toString(Charsets.UTF_8)
             }
         }.getOrNull().orEmpty()
 
         val separator = if (existingText.isEmpty() || existingText.endsWith("\n")) "" else "\n"
         val updated = existingText + separator + line
-        context.contentResolver.openOutputStream(existingDoc.uri, "wt")?.use { stream ->
+        resolver.openOutputStream(docUri, "wt")?.use { stream ->
             stream.write(updated.toByteArray(Charsets.UTF_8))
         } ?: throw IllegalStateException("Could not write to '$fileName'")
         return true
