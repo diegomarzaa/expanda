@@ -24,4 +24,19 @@ class ExampleSnippetsTest {
         assertTrue(updated.contains(ExampleSnippets.IMPORT_PATH))
         assertEquals(updated, ExampleSnippets.baseWithImport(updated))
     }
+
+    @Test
+    fun `tutorial expands the actual bundled greeting at the cursor`() {
+        val example = EspansoYamlCodec.decode(ExampleSnippets.file.content, importsResolved = true)
+            .matches.single { it.trigger == ExampleSnippets.TRIAL_TRIGGER }
+        assertEquals("Hi " + example.replace, ExampleSnippets.expandTrial("Hi " + example.trigger))
+        assertEquals(";hell", ExampleSnippets.expandTrial(";hell"))
+    }
+
+    @Test
+    fun `an existing empty imports list never creates a duplicate key`() {
+        val updated = ExampleSnippets.baseWithImport("imports: []\nmatches: []\n")
+        assertEquals(1, updated.lineSequence().count { it.startsWith("imports:") })
+        assertEquals(listOf(ExampleSnippets.IMPORT_PATH), EspansoYamlCodec.importPaths(updated))
+    }
 }

@@ -80,11 +80,11 @@
     <string name="onboarding_restricted_hint">Sideload-Hinweis: Falls ausgegraut, App-Info (⋮) öffnen und Eingeschränkte Einstellungen zulassen aktivieren.</string>
     <string name="onboarding_service_active">Bedienungshilfe ist aktiv und bereit!</string>
     <string name="onboarding_open_accessibility">Bedienungshilfen öffnen</string>
-    <string name="onboarding_step3_title">Erste echte Ersetzung testen</string>
-    <string name="onboarding_step3_body">Tippe :hi in das Feld (oder nutze den Button), um Expanda live auszuprobieren.</string>
-    <string name="onboarding_try_hint">:hi hier eingeben…</string>
-    <string name="onboarding_fill_trigger_btn">:hi Beispiel einfügen</string>
-    <string name="onboarding_first_expansion_done">Erweitert! Dein erster Baustein funktioniert live.</string>
+    <string name="onboarding_step3_title">Textbaustein ausprobieren</string>
+    <string name="onboarding_step3_body">Tippe %1$s ins Feld oder nutze die Schaltfläche zum Ausprobieren.</string>
+    <string name="onboarding_try_hint">%1$s hier eingeben…</string>
+    <string name="onboarding_fill_trigger_btn">%1$s Beispiel einfügen</string>
+    <string name="onboarding_first_expansion_done">Textbaustein eingefügt. Du kannst es erneut versuchen.</string>
     <string name="onboarding_step4_title">Vorschläge, Ablage &amp; Plugins</string>
     <string name="onboarding_step4_body">Passe die schwebende Leiste an, aktiviere Testmodule oder installiere Vorlagen-Pakete.</string>
     <string name="onboarding_get_started">Loslegen</string>

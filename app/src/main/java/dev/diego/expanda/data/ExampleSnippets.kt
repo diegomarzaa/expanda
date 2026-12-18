@@ -12,38 +12,41 @@ object ExampleSnippets {
     fun emptyBaseContent(): String = "matches: []\n"
 
     fun baseWithImport(existing: String): String {
-        val imports = runCatching { EspansoYamlCodec.importPaths(existing) }.getOrDefault(emptyList())
+        val imports = EspansoYamlCodec.importPaths(existing)
         if (imports.any { it.removePrefix("./") == EXAMPLES_FILE }) return existing
-        if (EspansoSourceText.rootSectionVisualEditMode(existing, "imports") == SourceEditMode.VISUAL &&
-            imports.isNotEmpty()
-        ) {
-            val mergedSection = buildString {
-                appendLine("imports:")
-                (imports + IMPORT_PATH).forEach { appendLine("  - $it") }
-            }.trimEnd('\r', '\n')
-            return EspansoSourceText.replaceRootSection(existing, "imports", mergedSection)
+        val emptyListLine = Regex("""(?m)^imports:[ \t]*\[[ \t]*][ \t]*(?=\r?$)""")
+        if (imports.isEmpty() && emptyListLine.containsMatchIn(existing)) {
+            val eol = if ("\r\n" in existing) "\r\n" else "\n"
+            return emptyListLine.replaceFirst(existing, "imports:$eol  - $IMPORT_PATH")
         }
-        return if (imports.isEmpty() && !Regex("(?m)^imports\\s*:").containsMatchIn(existing)) {
-            EspansoSourceText.replaceRootSection(
-                existing,
-                "imports",
-                "imports:\n  - $IMPORT_PATH",
-            )
-        } else {
-            buildString {
-                appendLine("imports:")
-                (imports + IMPORT_PATH).forEach { appendLine("  - $it") }
-                appendLine()
-                append(existing.trimStart('\n', '\r'))
-            }
+        require(EspansoSourceText.rootSectionVisualEditMode(existing, "imports") == SourceEditMode.VISUAL) {
+            "The imports section uses advanced YAML. Add $IMPORT_PATH manually to preserve formatting."
         }
+        val paths = imports + IMPORT_PATH
+        val section = paths.joinToString("\n", prefix = "imports:\n") {
+            "  - '" + it.replace("'", "''") + "'"
+        }
+        val result = EspansoSourceText.replaceRootSection(existing, "imports", section)
+        require(EspansoYamlCodec.importPaths(result) == paths) { "Could not safely update imports" }
+        return result
+    }
+
+    const val TRIAL_TRIGGER = ";hello"
+    private val trial = match(TRIAL_TRIGGER, "Hello! Thanks for getting in touch.", "Simple replacement")
+
+    fun expandTrial(text: String): String {
+        if (!text.endsWith(TRIAL_TRIGGER)) return text
+        val engine = dev.diego.expanda.engine.ExpansionEngine()
+        val found = engine.findMatch(text, text.length, listOf(trial)) ?: return text
+        val rendered = dev.diego.expanda.engine.TemplateRenderer().render(trial.replace)
+        return engine.applyMatch(text, found, rendered).text
     }
 
     val file: EspansoSourceFile
         get() = EspansoSourceFile(EXAMPLES_FILE, EspansoYamlCodec.encodeSpaced(matches).yaml)
 
     private val matches = listOf(
-        match(";hello", "Hello! Thanks for getting in touch.", "Simple replacement"),
+        trial,
         match(";address", "Street and number\nCity, postcode\nCountry", "Multiline text"),
         TextMatch(
             triggers = listOf(MatchTrigger(";bye"), MatchTrigger(";goodbye")),

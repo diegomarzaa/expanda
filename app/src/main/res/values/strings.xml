@@ -86,11 +86,11 @@
     <string name="onboarding_restricted_hint">Sideloaded APK note: if the toggle is greyed out, open App info (⋮) and enable Allow restricted settings.</string>
     <string name="onboarding_service_active">Accessibility service is active and ready!</string>
     <string name="onboarding_open_accessibility">Open Accessibility settings</string>
-    <string name="onboarding_step3_title">Try your first real expansion</string>
-    <string name="onboarding_step3_body">Type :hi into the box below (or tap the helper button) to test Expanda live before finishing setup.</string>
-    <string name="onboarding_try_hint">Type :hi here…</string>
-    <string name="onboarding_fill_trigger_btn">Insert :hi example</string>
-    <string name="onboarding_first_expansion_done">It expanded! Your first live snippet works.</string>
+    <string name="onboarding_step3_title">Try a sample snippet</string>
+    <string name="onboarding_step3_body">Type %1$s below or tap the button to try it here.</string>
+    <string name="onboarding_try_hint">Type %1$s here…</string>
+    <string name="onboarding_fill_trigger_btn">Insert %1$s example</string>
+    <string name="onboarding_first_expansion_done">Example expanded. You can try it again.</string>
     <string name="onboarding_step4_title">Suggestions, Clipboard &amp; Plugins</string>
     <string name="onboarding_step4_body">Tune the floating suggestion bar, explore built-in modules, or install recipe packs anytime.</string>
     <string name="onboarding_get_started">Get started</string>

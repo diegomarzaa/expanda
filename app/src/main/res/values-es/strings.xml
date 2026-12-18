@@ -80,11 +80,11 @@
     <string name="onboarding_restricted_hint">Si la opción aparece bloqueada en instalaciones externas, abre Info. de la app (⋮) y activa Permitir ajustes restringidos.</string>
     <string name="onboarding_service_active">¡El servicio de accesibilidad ya está activo!</string>
     <string name="onboarding_open_accessibility">Abrir ajustes de accesibilidad</string>
-    <string name="onboarding_step3_title">Haz tu primera expansión real</string>
-    <string name="onboarding_step3_body">Escribe :hi en el cuadro inferior (o pulsa el botón de ejemplo) para verificar Expanda en directo.</string>
-    <string name="onboarding_try_hint">Escribe :hi aquí…</string>
-    <string name="onboarding_fill_trigger_btn">Insertar ejemplo :hi</string>
-    <string name="onboarding_first_expansion_done">¡Expandido! Tu primer snippet ya funciona en vivo.</string>
+    <string name="onboarding_step3_title">Prueba un snippet de ejemplo</string>
+    <string name="onboarding_step3_body">Escribe %1$s en el campo o pulsa el botón para probarlo aquí.</string>
+    <string name="onboarding_try_hint">Escribe %1$s aquí…</string>
+    <string name="onboarding_fill_trigger_btn">Insertar ejemplo %1$s</string>
+    <string name="onboarding_first_expansion_done">¡Funciona! Puedes volver a probarlo.</string>
     <string name="onboarding_step4_title">Sugerencias, Portapapeles y Plugins</string>
     <string name="onboarding_step4_body">Ajusta la barra flotante de sugerencias, activa módulos experimentales o instala recetas cuando quieras.</string>
     <string name="onboarding_get_started">Empezar</string>

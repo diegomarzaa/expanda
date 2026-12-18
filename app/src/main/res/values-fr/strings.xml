@@ -80,11 +80,11 @@
     <string name="onboarding_restricted_hint">Note APK externe : si l\'option est grisée, ouvrez Infos de l\'appli (⋮) puis Autoriser les paramètres restreints.</string>
     <string name="onboarding_service_active">Le service d\'accessibilité est actif et prêt !</string>
     <string name="onboarding_open_accessibility">Paramètres d\'accessibilité</string>
-    <string name="onboarding_step3_title">Première expansion en direct</string>
-    <string name="onboarding_step3_body">Tapez :hi dans le champ ci-dessous (ou utilisez le bouton d\'aide) pour tester en conditions réelles.</string>
-    <string name="onboarding_try_hint">Tapez :hi ici…</string>
-    <string name="onboarding_fill_trigger_btn">Insérer l\'exemple :hi</string>
-    <string name="onboarding_first_expansion_done">Expansé ! Votre premier extrait fonctionne en direct.</string>
+    <string name="onboarding_step3_title">Essayez un extrait</string>
+    <string name="onboarding_step3_body">Tapez %1$s dans le champ ou appuyez sur le bouton pour essayer ici.</string>
+    <string name="onboarding_try_hint">Tapez %1$s ici…</string>
+    <string name="onboarding_fill_trigger_btn">Insérer l\'exemple %1$s</string>
+    <string name="onboarding_first_expansion_done">Extrait développé. Vous pouvez réessayer.</string>
     <string name="onboarding_step4_title">Suggestions, Presse-papiers et Plugins</string>
     <string name="onboarding_step4_body">Ajustez la barre flottante, explorez les modules expérimentaux ou ajoutez des recettes à tout moment.</string>
     <string name="onboarding_get_started">Commencer</string>

@@ -1,5 +1,6 @@
 package dev.diego.expanda.ui.tutorial
 
+import dev.diego.expanda.data.ExampleSnippets
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,7 @@ fun TutorialScreen(
     var firstExpansionCompleted by remember { mutableStateOf(false) }
 
     fun handleTrialInput(next: String) {
-        val expanded = next.replace(";hello", "Hello! Thanks for reaching out.")
+        val expanded = ExampleSnippets.expandTrial(next)
         if (expanded != next) {
             firstExpansionCompleted = true
         }
@@ -214,7 +215,7 @@ fun TutorialScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                stringResource(R.string.onboarding_step3_body),
+                                stringResource(R.string.onboarding_step3_body, ExampleSnippets.TRIAL_TRIGGER),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -222,11 +223,11 @@ fun TutorialScreen(
                                 value = trialText,
                                 onValueChange = ::handleTrialInput,
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text(stringResource(R.string.onboarding_try_hint)) },
-                                placeholder = { Text(";hello") },
+                                label = { Text(stringResource(R.string.onboarding_try_hint, ExampleSnippets.TRIAL_TRIGGER)) },
+                                placeholder = { Text(ExampleSnippets.TRIAL_TRIGGER) },
                             )
-                            OutlinedButton(onClick = { handleTrialInput(";hello") }) {
-                                Text(stringResource(R.string.onboarding_fill_trigger_btn))
+                            OutlinedButton(onClick = { handleTrialInput(ExampleSnippets.TRIAL_TRIGGER) }) {
+                                Text(stringResource(R.string.onboarding_fill_trigger_btn, ExampleSnippets.TRIAL_TRIGGER))
                             }
                             if (firstExpansionCompleted) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

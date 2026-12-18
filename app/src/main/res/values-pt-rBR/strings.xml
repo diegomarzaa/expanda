@@ -80,11 +80,11 @@
     <string name="onboarding_restricted_hint">Se a chave estiver bloqueada em APKs externos, abra Informações do app (⋮) e permita configurações restritas.</string>
     <string name="onboarding_service_active">Serviço de acessibilidade ativo e pronto!</string>
     <string name="onboarding_open_accessibility">Abrir Acessibilidade</string>
-    <string name="onboarding_step3_title">Teste sua primeira expansão real</string>
-    <string name="onboarding_step3_body">Digite :hi no campo abaixo (ou toque no botão de exemplo) para testar ao vivo antes de concluir.</string>
-    <string name="onboarding_try_hint">Digite :hi aqui…</string>
-    <string name="onboarding_fill_trigger_btn">Inserir exemplo :hi</string>
-    <string name="onboarding_first_expansion_done">Expandiu! Seu primeiro snippet está funcionando.</string>
+    <string name="onboarding_step3_title">Teste um trecho de exemplo</string>
+    <string name="onboarding_step3_body">Digite %1$s no campo ou toque no botão para testar aqui.</string>
+    <string name="onboarding_try_hint">Digite %1$s aqui…</string>
+    <string name="onboarding_fill_trigger_btn">Inserir exemplo %1$s</string>
+    <string name="onboarding_first_expansion_done">Trecho expandido. Você pode testar de novo.</string>
     <string name="onboarding_step4_title">Sugestões, Transferência e Plugins</string>
     <string name="onboarding_step4_body">Personalize o painel flutuante, ative módulos experimentais ou instale receitas quando quiser.</string>
     <string name="onboarding_get_started">Começar</string>
