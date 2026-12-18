@@ -349,7 +349,7 @@ class TemplateRenderer(
                 "date" -> dateOutput(
                     pattern = params.string("format").ifBlank { "yyyy-MM-dd" },
                     context = context,
-                    offsetSeconds = DateFormatMapper.parseOffsetSeconds(params.string("offset")),
+                    spec = DateSpec.fromParams(params),
                     locale = params.locale(),
                     timezone = params.timezone(context.now.zone),
                 )
@@ -575,11 +575,11 @@ class TemplateRenderer(
     private fun dateOutput(
         pattern: String,
         context: RenderContext,
-        offsetSeconds: Long = 0,
+        spec: DateSpec = DateSpec(),
         locale: Locale = Locale.getDefault(),
         timezone: ZoneId = context.now.zone,
     ): TokenOutput {
-        val value = context.now.plusSeconds(offsetSeconds).withZoneSameInstant(timezone)
+        val value = spec.resolve(context.now.withZoneSameInstant(timezone))
         return TokenOutput(format(value, pattern.ifBlank { "yyyy-MM-dd" }, locale))
     }
 

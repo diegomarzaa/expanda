@@ -1,5 +1,8 @@
 package dev.diego.expanda.service
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import androidx.annotation.StringRes
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
@@ -24,6 +27,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.BackgroundColorSpan
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Gravity
 import android.view.View
@@ -58,7 +62,6 @@ import dev.diego.expanda.data.AppSettings
 import dev.diego.expanda.data.SettingsRepository
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.TemplateSelectionMode
-import dev.diego.expanda.plugin.AutomationBridgeExecutor
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.service.overlay.OverlayViews
 import dev.diego.expanda.ui.theme.NativeThemeTokens
@@ -127,6 +130,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
     private var pendingFormNode: AccessibilityNodeInfo? = null
     private var pendingFormApply: Runnable? = null
     private var activeFieldDialog: Dialog? = null
+    /** Re-docks the open palette when the keyboard window appears, moves or closes. */
+    private var overlayKeyboardWatcher: (() -> Unit)? = null
+    /** Field and token the user dismissed with the live palette's cancel button. */
+    private var liveDismissed: Pair<SuggestionAnchor, String>? = null
 
     /** Context saved while clipboard overlay / capture reads the clipboard. */
     private var pendingClipboardRetry: PendingClipboardRetry? = null
@@ -142,7 +149,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         activeService = WeakReference(this)
+        connected.value = true
         clipboardMonitor.start()
+        // The system keeps a hidden-keyboard mode across service restarts; never inherit it.
+        restorePaletteKeyboard()
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -150,6 +160,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         android.accessibilityservice.InputMethod(this).also { accessibilityIme = it }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) overlayKeyboardWatcher?.invoke()
         try {
             when (event?.eventType) {
                 AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
@@ -260,7 +271,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     replaceTo = cursor,
                     packageName = packageName,
                     settings = settings,
-                    titleText = if (matchedOverlayTrigger == paletteTrigger) "Command Palette" else "Search Snippets",
+                    titleText = if (matchedOverlayTrigger == paletteTrigger) getString(R.string.svc_title_palette)
+                    else getString(R.string.svc_title_search),
                 )
                 return
             }
@@ -298,8 +310,11 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 }
             }
             if (candidates.isEmpty()) {
-                if (settings.suggestionEnabled) showSuggestions(node, text, cursor, packageName, settings)
-                else hideSuggestions()
+                if (settings.suggestionEnabled) {
+                    showSuggestions(node, text, cursor, packageName, settings)
+                } else {
+                    hideSuggestions()
+                }
                 return
             }
             if (candidates.size > 1) {
@@ -326,15 +341,20 @@ class ExpansionAccessibilityService : AccessibilityService() {
         clearExpansionUndo()
         hideSuggestions()
         hideFormOverlay()
+        restorePaletteKeyboard()
     }
 
     override fun onDestroy() {
         clearExpansionUndo()
         hideSuggestions()
         hideFormOverlay()
+        restorePaletteKeyboard()
         removeClipboardOverlay()
         accessibilityIme = null
-        if (activeService?.get() === this) activeService = null
+        if (activeService?.get() === this) {
+            activeService = null
+            connected.value = false
+        }
         scope.cancel()
         super.onDestroy()
     }
@@ -468,21 +488,24 @@ class ExpansionAccessibilityService : AccessibilityService() {
         // Optional experimental Image Snippet attachment on clipboard
         val imagePath = match.match.imagePath?.takeIf(String::isNotBlank)
         if (imagePath != null && pluginRegistry.isEnabled(BuiltInPlugins.IMAGE_SNIPPETS)) {
-            pluginRegistry.imageStore.copyImageToClipboard(imagePath, match.match.label.ifBlank { match.match.trigger })?.let { uri ->
+            val uri = pluginRegistry.imageStore.copyImageToClipboard(imagePath, match.match.label.ifBlank { match.match.trigger })
+            if (uri != null) {
                 clipboardMonitor.markSelfWrite(uri.toString())
+                showNotice(R.string.svc_image_copied)
+            } else {
+                showNotice(R.string.svc_image_missing)
             }
         }
-        // Optional Quick Capture & Automation Bridge hooks attached to match
+        // Optional Quick Capture hook attached to match
         val captureTargetId = match.match.captureTargetId?.takeIf(String::isNotBlank)
         if (captureTargetId != null && pluginRegistry.isEnabled(BuiltInPlugins.QUICK_CAPTURE)) {
             val target = pluginRegistry.captureTargets.value.firstOrNull { it.id == captureTargetId }
             if (target != null && replacement.isNotBlank()) {
-                scope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.appendNote(replacement, target) }
+                scope.launch(Dispatchers.IO) {
+                    pluginRegistry.quickCapture.appendNote(replacement, target)
+                        .onFailure { showNotice(R.string.svc_capture_failed) }
+                }
             }
-        }
-        val intentSpec = match.match.intentAction?.takeIf(String::isNotBlank)
-        if (intentSpec != null && pluginRegistry.isEnabled(BuiltInPlugins.AUTOMATION_BRIDGE)) {
-            AutomationBridgeExecutor.execute(this, intentSpec)
         }
 
         // ── book-keeping ────────────────────────────────────────────────
@@ -509,7 +532,9 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     val editor = findAnchoredEditor(anchor) ?: return@postDelayed
                     try {
                         if (editableText(editor) == finalText) {
-                            editor.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                            runCatching {
+                                editor.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                            }
                         }
                     } finally {
                         editor.safeRecycle()
@@ -674,7 +699,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(8))
-            addView(ui.title("Choose snippet").apply {
+            addView(ui.title(getString(R.string.svc_choose_snippet)).apply {
                 setPadding(dp(6), dp(2), dp(6), dp(8))
             })
         }
@@ -692,7 +717,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 background = ui.surface()
                 isClickable = true
                 isFocusable = true
-                contentDescription = "Use $title"
+                contentDescription = getString(R.string.svc_use_item_cd, title)
                 setOnClickListener {
                     formOverlay?.let { overlay -> runCatching { windowManager.removeView(overlay) } }
                     formOverlay = null
@@ -762,7 +787,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(8))
-            addView(ui.title("Choose replacement").apply {
+            addView(ui.title(getString(R.string.svc_choose_replacement)).apply {
                 setPadding(dp(6), dp(2), dp(6), dp(8))
             })
         }
@@ -773,7 +798,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 background = ui.surface()
                 isClickable = true
                 isFocusable = true
-                contentDescription = "Use replacement ${index + 1}"
+                contentDescription = getString(R.string.svc_use_replacement_cd, index + 1)
                 setOnClickListener {
                     val rendered = renderMatch(match, index)
                     formOverlay?.let { overlay -> runCatching { windowManager.removeView(overlay) } }
@@ -802,6 +827,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         runCatching {
             windowManager.addView(root, params)
             formOverlay = root
+            pendingFormNode = node
         }.onFailure {
             pendingFormNode = null
             @Suppress("DEPRECATION")
@@ -832,7 +858,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(12))
-            addView(ui.title("Complete snippet").apply {
+            addView(ui.title(getString(R.string.svc_complete_snippet)).apply {
                 setPadding(0, 0, 0, dp(12))
             })
         }
@@ -929,7 +955,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(8))
-            addView(ui.title("Choose ${field.label}").apply {
+            addView(ui.title(getString(R.string.svc_choose_field, field.label)).apply {
                 setPadding(0, 0, 0, dp(8))
             })
             val preview = rendered.text.substring(0, field.start) + "[…]" +
@@ -991,7 +1017,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         setPadding(dp(16), dp(12), dp(16), dp(12))
         minimumHeight = dp(56)
         addView(
-            ui.footerButton("Cancel", primary = false, onCancel),
+            ui.footerButton(getString(R.string.action_cancel), primary = false, onCancel),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 dp(48),
@@ -1001,7 +1027,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
 
     private fun overlayActionFooter(
         ui: OverlayViews,
-        primaryLabel: String = "Insert",
+        primaryLabel: String = getString(R.string.svc_insert),
         onCancel: () -> Unit,
         onPrimary: () -> Unit,
     ): LinearLayout = LinearLayout(this).apply {
@@ -1010,7 +1036,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         setPadding(dp(16), dp(12), dp(16), dp(12))
         minimumHeight = dp(56)
         addView(
-            ui.footerButton("Cancel", primary = false, onCancel),
+            ui.footerButton(getString(R.string.action_cancel), primary = false, onCancel),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 dp(48),
@@ -1119,12 +1145,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
         maxContentHeightPx: Int,
         background: android.graphics.drawable.Drawable,
         ui: OverlayViews,
+        fixedHeight: Boolean = false,
     ): LinearLayout {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             this.background = background
         }
-        val scroll = BoundedScrollView(this, maxContentHeightPx).apply { addView(content) }
+        val scroll = BoundedScrollView(this, maxContentHeightPx, exactHeight = fixedHeight).apply { addView(content) }
         attachKeyboardScrollAssist(scroll, content)
         root.addView(
             scroll,
@@ -1269,6 +1296,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     private fun hideFormOverlay() {
+        overlayKeyboardWatcher = null
         pendingFormApply?.let(mainHandler::removeCallbacks)
         pendingFormApply = null
         activeFieldDialog?.dismiss()
@@ -1281,6 +1309,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             it.recycle()
         }
         pendingFormNode = null
+        restorePaletteKeyboard()
     }
 
     private fun vibrate() {
@@ -1293,7 +1322,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         vibrator.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
-    private fun setSelection(node: AccessibilityNodeInfo, start: Int, end: Int): Boolean =
+    private fun setSelection(node: AccessibilityNodeInfo, start: Int, end: Int): Boolean = runCatching {
         node.performAction(
             AccessibilityNodeInfo.ACTION_SET_SELECTION,
             Bundle().apply {
@@ -1301,6 +1330,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
             },
         )
+    }.getOrDefault(false)
 
     /**
      * Positions the caret / selection after an [AccessibilityNodeInfo.ACTION_SET_TEXT] call.
@@ -1491,11 +1521,6 @@ class ExpansionAccessibilityService : AccessibilityService() {
             ActionRequest.OpenQuickCapture -> {
                 showQuickCaptureOverlay("", settingsRepository.settings.value)
             }
-            is ActionRequest.TriggerAutomation -> {
-                if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.AUTOMATION_BRIDGE)) {
-                    dev.diego.expanda.plugin.AutomationBridgeExecutor.execute(this, request.spec)
-                }
-            }
         }
     }
 
@@ -1512,7 +1537,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         }
         runCatching {
             startActivity(
-                Intent.createChooser(send, "Share text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent.createChooser(send, getString(R.string.svc_share_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
     }
@@ -1581,7 +1606,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             mainHandler.postDelayed({ restore() }, CLIPBOARD_RESTORE_DELAY_MS)
         }) {
             if (!setSelection(node, start, end)) return@withTemporaryClipboard false
-            val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            val pasted = runCatching { node.performAction(AccessibilityNodeInfo.ACTION_PASTE) }.getOrDefault(false)
             if (pasted) setSelection(node, cursor, cursor)
             pasted
         }
@@ -1602,9 +1627,9 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(8))
-            addView(ui.title("Clipboard History").apply { setPadding(dp(6), dp(2), dp(6), dp(8)) })
+            addView(ui.title(getString(R.string.svc_clipboard_title)).apply { setPadding(dp(6), dp(2), dp(6), dp(8)) })
             if (entries.isEmpty()) {
-                addView(ui.body("Clipboard history is empty.", secondary = true).apply {
+                addView(ui.body(getString(R.string.svc_clipboard_empty), secondary = true).apply {
                     setPadding(dp(8), dp(12), dp(8), dp(12))
                 })
             }
@@ -1645,13 +1670,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
         replaceTo: Int,
         packageName: String,
         settings: AppSettings,
-        titleText: String = "Search & Commands",
+        titleText: String = getString(R.string.svc_search_commands_title),
     ) {
         hideFormOverlay()
         pendingFormNode = node
         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val ui = OverlayViews(this, resolveNativeTheme(this, settings))
-        val searchBox = ui.input("Filter snippets or commands", "").apply { setSingleLine(true) }
+        val searchBox = ui.input(getString(R.string.svc_filter_hint), "").apply { setSingleLine(true) }
         val listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val pkg = packageName.takeIf(String::isNotEmpty)
         val portableMatches = repository.matches.value.filter {
@@ -1665,7 +1690,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             listLayout.removeAllViews()
             val q = query.trim()
             if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.QUICK_CAPTURE) && q.isNotBlank()) {
-                listLayout.addView(ui.choiceOption("Capture note: \"${q.take(60)}\"") {
+                listLayout.addView(ui.choiceOption(getString(R.string.svc_capture_option, q.take(60))) {
                     hideFormOverlay()
                     val clean = originalText.removeRange(replaceFrom, replaceTo)
                     setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
@@ -1692,6 +1717,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     formOverlay?.let { overlay -> runCatching { windowManager.removeView(overlay) } }
                     formOverlay = null
                     pendingFormNode = null
+                    restorePaletteKeyboard()
                     if (rendered.requiresInput) {
                         showFormOverlay(node, originalText, expMatch, rendered, packageName, settings)
                     } else {
@@ -1716,6 +1742,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                         setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
                         showQuickCaptureOverlay("", settings)
                     } else {
+                        restorePaletteKeyboard()
                         scheduleFormApply(node, 80L) {
                             val resultText = pluginRegistry.runCommand(cmd).getOrDefault(cmd.payload)
                             val updated = originalText.replaceRange(replaceFrom, replaceTo, resultText)
@@ -1734,29 +1761,154 @@ class ExpansionAccessibilityService : AccessibilityService() {
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: android.text.Editable?) { populate(s?.toString().orEmpty()) }
         })
-
-        val headerPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(8))
-            addView(ui.title(titleText).apply { setPadding(0, 0, 0, dp(8)) })
-            addView(searchBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
-            })
-            addView(listLayout)
+        // The palette window takes focus, so the app's keyboard closes. The filter field gets the
+        // focus right away and reopens the keyboard for itself.
+        searchBox.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                searchBox.postDelayed({
+                    runCatching {
+                        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                            .showSoftInput(searchBox, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }, 120L)
+            }
         }
+
         val footer = overlayCancelFooter(ui) { hideFormOverlay() }
         val bounds = displayBounds(windowManager)
         val maxContentHeight = (bounds.height() * 0.55f).toInt().coerceAtLeast(dp(200))
-        val root = buildScrollableOverlayRoot(headerPanel, footer, maxContentHeight, ui.panel(22), ui)
-        val params = overlayDialogParams(windowManager, softInput = true)
+        val root = buildPalettePanel(ui, titleText, searchBox, listLayout, footer, maxContentHeight, fixedHeight = false)
+        val closeOnBack = View.OnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP) hideFormOverlay()
+                true
+            } else {
+                false
+            }
+        }
+        root.setOnKeyListener(closeOnBack)
+        searchBox.setOnKeyListener(closeOnBack)
+        // Tapping outside the panel closes it, like a cancelable dialog.
+        val params = overlayDialogParams(windowManager, softInput = true).apply {
+            flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            @Suppress("DEPRECATION")
+            // We place the panel ourselves; letting the system resize it as well clips the footer.
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        }
+        root.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                hideFormOverlay()
+                true
+            } else {
+                false
+            }
+        }
+        restorePaletteKeyboard()
         runCatching {
             windowManager.addView(root, params)
             formOverlay = root
+            keepAboveKeyboard(root, params, windowManager, maxContentHeight)
             searchBox.requestFocus()
         }.onFailure {
+            restorePaletteKeyboard()
             pendingFormNode = null
             node.safeRecycle()
         }
+    }
+
+    /**
+     * Shared panel for the command palette and the live palette: title, optional filter field,
+     * a bounded list and a footer. [fixedHeight] keeps the list at its maximum height so the
+     * panel never resizes while its rows change.
+     */
+    private fun buildPalettePanel(
+        ui: OverlayViews,
+        titleText: String,
+        searchBox: View?,
+        list: View,
+        footer: LinearLayout,
+        maxContentHeight: Int,
+        fixedHeight: Boolean,
+    ): LinearLayout {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(8))
+            addView(ui.title(titleText).apply { setPadding(0, 0, 0, dp(8)) })
+            if (searchBox != null) {
+                addView(searchBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(10)
+                })
+            }
+            addView(list)
+        }
+        return buildScrollableOverlayRoot(header, footer, maxContentHeight, ui.panel(22), ui, fixedHeight)
+    }
+
+    private fun restorePaletteKeyboard() {
+        runCatching { softKeyboardController.setShowMode(AccessibilityService.SHOW_MODE_AUTO) }
+    }
+
+    /**
+     * Docks an overlay panel just above the keyboard while it is open, so the footer (Cancel)
+     * stays reachable, and centers it again when the keyboard closes. The keyboard is measured
+     * from its own window on screen: the panel's insets stop reporting it once the panel sits
+     * above it, which would bounce the panel back down.
+     */
+    private fun keepAboveKeyboard(
+        root: LinearLayout,
+        params: WindowManager.LayoutParams,
+        windowManager: WindowManager,
+        maxContentHeight: Int,
+    ) {
+        val scroll = root.getChildAt(0) as? BoundedScrollView
+        val margin = dp(12)
+        var lastKeyboard = -1
+        fun keyboardHeight(): Int {
+            val screen = displayBounds(windowManager)
+            val imeWindow = runCatching {
+                windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            }.getOrNull()
+            if (imeWindow != null) {
+                val bounds = Rect()
+                imeWindow.getBoundsInScreen(bounds)
+                return (screen.bottom - bounds.top).coerceIn(0, screen.height())
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val insets = root.rootWindowInsets ?: return 0
+                if (!insets.isVisible(android.view.WindowInsets.Type.ime())) return 0
+                val bottom = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+                return if (bottom > 0) bottom else lastKeyboard.coerceAtLeast(0)
+            }
+            return 0
+        }
+        fun update() {
+            if (formOverlay !== root || !root.isAttachedToWindow) return
+            val keyboard = keyboardHeight()
+            if (keyboard == lastKeyboard) return
+            lastKeyboard = keyboard
+            val screen = displayBounds(windowManager).height()
+            if (keyboard > 0) {
+                params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                params.y = keyboard + margin
+                // Everything but the list (title, filter, divider, Cancel) keeps its height.
+                val chrome = if (root.height > 0 && scroll != null) root.height - scroll.height else dp(200)
+                val available = screen - keyboard - margin - dp(40) - chrome
+                scroll?.setMaxHeight(available.coerceIn(dp(72), maxContentHeight))
+            } else {
+                params.gravity = Gravity.CENTER
+                params.y = 0
+                scroll?.setMaxHeight(maxContentHeight)
+            }
+            runCatching { windowManager.updateViewLayout(root, params) }
+        }
+        overlayKeyboardWatcher = { root.post { update() } }
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.post { update() }
+            insets
+        }
+        // The keyboard animates in; check again once it has settled.
+        listOf(150L, 400L, 800L).forEach { delay -> root.postDelayed({ update() }, delay) }
     }
 
     private fun showQuickCaptureOverlay(initialText: String, settings: AppSettings) {
@@ -1765,17 +1917,17 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val ui = OverlayViews(this, resolveNativeTheme(this, settings))
         val targets = pluginRegistry.captureTargets.value
         val spinner = ui.spinner(targets.map { it.name })
-        val noteInput = ui.input("Note to capture", initialText)
+        val noteInput = ui.input(getString(R.string.svc_note_hint), initialText)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(10))
-            addView(ui.title("Quick Capture").apply { setPadding(0, 0, 0, dp(8)) })
-            addView(ui.fieldGroup("Target note", spinner))
-            addView(ui.fieldGroup("Content", noteInput))
+            addView(ui.title(getString(R.string.svc_quick_capture_title)).apply { setPadding(0, 0, 0, dp(8)) })
+            addView(ui.fieldGroup(getString(R.string.svc_target_note), spinner))
+            addView(ui.fieldGroup(getString(R.string.svc_content), noteInput))
         }
         val footer = overlayActionFooter(
             ui = ui,
-            primaryLabel = "Save note",
+            primaryLabel = getString(R.string.svc_save_note),
             onCancel = { hideFormOverlay() },
             onPrimary = {
                 val text = noteInput.text.toString()
@@ -1785,8 +1937,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     val res = pluginRegistry.quickCapture.appendNote(text, target)
                     mainHandler.post {
                         val msg = res.fold(
-                            onSuccess = { "Saved to ${it.resolvedFileName}" },
-                            onFailure = { it.message ?: "Capture failed" },
+                            onSuccess = { getString(R.string.svc_saved_to, it.resolvedFileName) },
+                            onFailure = { it.message ?: getString(R.string.svc_capture_failed) },
                         )
                         android.widget.Toast.makeText(this@ExpansionAccessibilityService, msg, android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -1861,7 +2013,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 ).take(MAX_SUGGESTIONS)
             }
         }
-        if (suggestions.isEmpty()) {
+        if (!showAll && (suggestions.isEmpty() || !settings.suggestionEnabled)) {
             hideSuggestions()
             return
         }
@@ -1916,7 +2068,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             textSize = ui.scaled(19f)
             includeFontPadding = false
             setPadding(0, dp(1), 0, dp(3))
-            contentDescription = "Move suggestion popup"
+            contentDescription = getString(R.string.svc_move_popup)
         }
         val close = TextView(this).apply {
             this.text = "×"
@@ -1926,7 +2078,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             includeFontPadding = false
             isClickable = true
             isFocusable = true
-            contentDescription = "Close suggestion popup"
+            contentDescription = getString(R.string.svc_close_popup)
             background = ui.surface(9)
             setOnClickListener { hideSuggestions() }
         }
@@ -1943,7 +2095,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             includeFontPadding = false
             isClickable = true
             isFocusable = true
-            contentDescription = "Resize suggestion popup width and height"
+            contentDescription = getString(R.string.svc_resize_popup)
             background = ui.surface(9)
         }
         val list = LinearLayout(this).apply {
@@ -2096,7 +2248,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         isClickable = true
         isFocusable = true
         background = ui.surface(SuggestionOverlaySpec.ROW_RADIUS_DP)
-        contentDescription = "Text match $trigger: ${matchPreview(match)}"
+        contentDescription = getString(R.string.svc_match_cd, trigger, matchPreview(match))
         setOnClickListener { applySuggestion(match, trigger, packageName, browseMode) }
         addView(TextView(this@ExpansionAccessibilityService).apply {
             text = highlightedShortcut(trigger, typed, settings.matchFromBeginning, ui.theme)
@@ -2137,7 +2289,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         isClickable = true
         isFocusable = true
         background = ui.surface(SuggestionOverlaySpec.ROW_RADIUS_DP, emphasized = true)
-        contentDescription = "${definition.category.name.lowercase()} action ${definition.shortcut}: ${definition.title}"
+        contentDescription = "${getString(definition.titleRes)}, ${definition.shortcut}"
         setOnClickListener { applyActionSuggestion(definition) }
 
         addView(TextView(this@ExpansionAccessibilityService).apply {
@@ -2158,14 +2310,14 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
             addView(TextView(this@ExpansionAccessibilityService).apply {
-                text = definition.title
+                text = getString(definition.titleRes)
                 setTextColor(ui.theme.onSecondaryContainer)
                 textSize = ui.scaled(12f)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
             if (!settings.suggestionCompactList) addView(TextView(this@ExpansionAccessibilityService).apply {
-                text = definition.description
+                text = getString(definition.descriptionRes)
                 setTextColor(ui.theme.onSurfaceVariant)
                 textSize = ui.scaled(12f)
                 maxLines = 2
@@ -2260,7 +2412,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             return
         }
         try {
-            if (!node.isEditable || node.isPassword || coordinator.isPasswordField(node.inputType)) return
+            if (!node.isEditable || coordinator.isPasswordField(node.inputType, node.isPassword)) return
             runCatching { node.refresh() }
             val currentSettings = settingsRepository.settings.value
             val enabledActions = actionSettingsStore.enabledIds.value
@@ -2372,8 +2524,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     val packageName = focused.packageName?.toString().orEmpty()
                     val candidate = createSuggestionAnchor(focused, packageName)
                     val valid = focused.isEditable &&
-                        !focused.isPassword &&
-                        !coordinator.isPasswordField(focused.inputType) &&
+                        !coordinator.isPasswordField(focused.inputType, focused.isPassword) &&
                         SuggestionAnchorPolicy.shouldKeep(anchor, candidate)
                     if (valid) matched = focused else focused.recycle()
                 }
@@ -2421,6 +2572,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** Short toast that is safe to call from background coroutines. */
+    private fun showNotice(@StringRes messageRes: Int, vararg args: Any) {
+        mainHandler.post {
+            android.widget.Toast.makeText(this, getString(messageRes, *args), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun highlightedShortcut(
         shortcut: String,
@@ -2659,7 +2817,11 @@ class ExpansionAccessibilityService : AccessibilityService() {
         }
     }
 
-    private class BoundedScrollView(context: android.content.Context, maxHeight: Int) : ScrollView(context) {
+    private class BoundedScrollView(
+        context: android.content.Context,
+        maxHeight: Int,
+        private val exactHeight: Boolean = false,
+    ) : ScrollView(context) {
         var maxHeightPx: Int = maxHeight
             private set
 
@@ -2670,12 +2832,18 @@ class ExpansionAccessibilityService : AccessibilityService() {
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val boundedHeight = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+            val boundedHeight = MeasureSpec.makeMeasureSpec(
+                maxHeightPx,
+                if (exactHeight) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST,
+            )
             super.onMeasure(widthMeasureSpec, boundedHeight)
         }
     }
 
     companion object {
+        private val connected = MutableStateFlow(false)
+        val isConnected = connected.asStateFlow()
+
         @Volatile private var activeService: WeakReference<ExpansionAccessibilityService>? = null
 
         /** Opens the real overlay for the currently focused editor, without requiring typed characters. */

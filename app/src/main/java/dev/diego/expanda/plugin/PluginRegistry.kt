@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * - Official built-in & experimental toggleable modules ([BuiltInPlugins])
  * - Local zero-code `.zip` packs ([DeclarativePluginLoader])
  * - External v1 ContentProvider APKs with consent + SHA-256 pinning ([ExternalPluginClient])
- * - Safe Mode circuit isolation and offline [RecipeGallery] installations.
+ * - Safe Mode circuit isolation.
  */
 class PluginRegistry(
     private val context: Context,
@@ -48,8 +48,13 @@ class PluginRegistry(
         mutableSafeMode.value = safe
 
         val builtIns = BuiltInPlugins.all.map { descriptor ->
-            val prefEnabled = stateStore.isBuiltInEnabled(descriptor)
-            val isolatedBySafeMode = safe && (descriptor.isExperimental || descriptor.id != BuiltInPlugins.COMMAND_PALETTE)
+            // Settings-backed modules are overwritten by the ViewModel with their real setting.
+            val prefEnabled = when (descriptor.id) {
+                in BuiltInPlugins.ALWAYS_ON -> true
+                in BuiltInPlugins.SETTINGS_BACKED -> false
+                else -> stateStore.isBuiltInEnabled(descriptor)
+            }
+            val isolatedBySafeMode = safe && descriptor.id !in BuiltInPlugins.SAFE_MODE_EXEMPT
             val effectiveEnabled = prefEnabled && !isolatedBySafeMode
             PluginRuntimeState(
                 descriptor = descriptor,
@@ -100,7 +105,10 @@ class PluginRegistry(
 
     fun setPluginEnabled(pluginId: String, enabled: Boolean) {
         if (BuiltInPlugins.get(pluginId) != null) {
-            stateStore.setBuiltInEnabled(pluginId, enabled)
+            // Settings-backed and always-on modules are switched through their own settings (see MainViewModel).
+            if (pluginId !in BuiltInPlugins.SETTINGS_BACKED && pluginId !in BuiltInPlugins.ALWAYS_ON) {
+                stateStore.setBuiltInEnabled(pluginId, enabled)
+            }
         } else if (installedPacks.value.any { it.descriptor.id == pluginId }) {
             stateStore.setPackEnabled(pluginId, enabled)
         } else {
@@ -156,22 +164,6 @@ class PluginRegistry(
         val removed = declarativeLoader.uninstall(pluginId)
         if (removed) refresh()
         return removed
-    }
-
-    suspend fun installRecipe(
-        recipe: RecipePack,
-        sourceRepository: EspansoSourceRepository,
-        conflictStrategy: ImportConflictStrategy = ImportConflictStrategy.OVERWRITE_EXISTING,
-    ): EspansoSourceImportResult {
-        EspansoYamlCodec.decode(recipe.yamlContent, "${recipe.id}.yml", importsResolved = true)
-        return sourceRepository.importFiles(
-            incoming = listOf(EspansoSourceFile("recipes/${recipe.id.removePrefix("recipe.")}.yml", recipe.yamlContent)),
-            replaceAll = false,
-            conflictStrategy = conflictStrategy,
-            sourceName = recipe.title,
-        ).also {
-            refresh()
-        }
     }
 
     fun saveCaptureTargets(targets: List<CaptureTargetConfig>) {

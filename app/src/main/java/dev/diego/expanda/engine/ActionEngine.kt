@@ -1,5 +1,7 @@
 package dev.diego.expanda.engine
 
+import androidx.annotation.StringRes
+import dev.diego.expanda.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -13,12 +15,25 @@ import java.util.UUID
 
 enum class ActionCategory { NUMBER, TEXT, SELECTION, DELETION, CURSOR, CLIPBOARD, ANDROID, EXPANDA }
 
+/**
+ * A small, verifiable demo of an action shown in the catalog and checked by tests.
+ * [input] is the text before the shortcut; "|" marks where the shortcut is typed.
+ * [output] is what [ActionEngine.preview] prints after running the action.
+ * Selections are shown as "[...]" and the caret of cursor actions as "|".
+ */
+data class ActionExample(
+    val input: String,
+    val output: String,
+    val clipboard: String = "",
+)
+
 data class ActionDefinition(
     val id: String,
     val shortcut: String,
-    val title: String,
+    @param:StringRes val titleRes: Int,
     val category: ActionCategory,
-    val description: String,
+    @param:StringRes val descriptionRes: Int,
+    val example: ActionExample,
     val enabledByDefault: Boolean = false,
     /** Can run from Android's PROCESS_TEXT menu with only the selected text. */
     val supportsSelectedText: Boolean = false,
@@ -40,7 +55,6 @@ sealed interface ActionRequest {
     data object OpenClipboardPicker : ActionRequest
     data object OpenCommandPalette : ActionRequest
     data object OpenQuickCapture : ActionRequest
-    data class TriggerAutomation(val spec: String) : ActionRequest
 }
 
 data class ActionOutcome(
@@ -69,6 +83,8 @@ class ActionEngine {
         "space_dash" -> text.replace(' ', '-')
         "underscore_space" -> text.replace('_', ' ')
         "dash_space" -> text.replace('-', ' ')
+        "underscore_dash" -> text.replace('_', '-')
+        "dash_underscore" -> text.replace('-', '_')
         "uuid" -> UUID.randomUUID().toString()
         "trim_spaces" -> text.trim()
         "delete_blank_lines" -> text.lineSequence().filterNot(String::isBlank).joinToString("\n")
@@ -134,6 +150,7 @@ class ActionEngine {
             "number_space", "number_period", "number_comma", "remove_diacritics",
             "uppercase", "lowercase", "sentence_case", "title_case",
             "space_underscore", "space_dash", "underscore_space", "dash_space",
+            "underscore_dash", "dash_underscore",
             "trim_spaces", "delete_blank_lines", "url_decode", "url_encode",
             "base64_encode", "base64_decode", "sort_lines", "unique_lines",
             "reverse_lines", "json_pretty", "slugify", "word_count" ->
@@ -210,28 +227,17 @@ class ActionEngine {
         val lastComma = raw.lastIndexOf(',')
         val lastDot = raw.lastIndexOf('.')
 
+        // A single separator is the decimal mark, except a lone US thousands group like "1,234".
+        // Repeated identical separators are always thousands grouping.
         val decimalIndex: Int? = when {
             commaCount > 0 && dotCount > 0 -> maxOf(lastComma, lastDot)
-            commaCount > 1 || dotCount > 1 -> null // repeated identical separator is thousands grouping
+            commaCount > 1 || dotCount > 1 -> null
             commaCount == 1 -> {
                 val fracDigits = raw.length - lastComma - 1
                 val integerDigits = raw.substring(0, lastComma).count(Char::isDigit)
-                if (fracDigits == 3 && integerDigits in 1..3 && US_THOUSANDS_COMMA.matches(raw)) {
-                    null
-                } else {
-                    lastComma
-                }
+                if (fracDigits == 3 && integerDigits in 1..3 && US_THOUSANDS_COMMA.matches(raw)) null else lastComma
             }
-            dotCount == 1 -> {
-                val fracDigits = raw.length - lastDot - 1
-                val integerDigits = raw.substring(0, lastDot).count(Char::isDigit)
-                if (fracDigits == 3 && integerDigits in 1..3 && EU_THOUSANDS_DOT.matches(raw) && raw.startsWith("0.").not()) {
-                    // Preserve ambiguity conservatively unless leading 0.: 1.234 could be thousands; keep '.' as decimal when single dot like 1234.567 or wait: 12.345 -> decimal only if dot isn't thousands. For single dot `1.25` -> decimal, `12345.67` -> decimal.
-                    lastDot
-                } else {
-                    lastDot
-                }
-            }
+            dotCount == 1 -> lastDot
             else -> null
         }
 
@@ -248,59 +254,208 @@ class ActionEngine {
 
     companion object {
         val definitions: List<ActionDefinition> = listOf(
-            ActionDefinition("math_append", ",==", "Append calculation result", ActionCategory.NUMBER, "Keep the expression and append its result", supportsSelectedText = true),
-            ActionDefinition("math_replace", "==", "Calculate expression", ActionCategory.NUMBER, "Replace the last math expression with its result", supportsSelectedText = true),
-            ActionDefinition("number_space", ",nfs", "Space thousands", ActionCategory.NUMBER, "12 345,67", supportsSelectedText = true),
-            ActionDefinition("number_period", ",nfp", "Period thousands", ActionCategory.NUMBER, "12.345,67", supportsSelectedText = true),
-            ActionDefinition("number_comma", ",nfc", "Comma thousands", ActionCategory.NUMBER, "12,345.67", supportsSelectedText = true),
-            ActionDefinition("remove_diacritics", ",rd", "Remove diacritics", ActionCategory.TEXT, "Convert áéñ to aen", supportsSelectedText = true),
-            ActionDefinition("uppercase", ",uu", "Uppercase", ActionCategory.TEXT, "Convert all text to uppercase", supportsSelectedText = true),
-            ActionDefinition("lowercase", ",ll", "Lowercase", ActionCategory.TEXT, "Convert all text to lowercase", supportsSelectedText = true),
-            ActionDefinition("sentence_case", ",ss", "Sentence case", ActionCategory.TEXT, "Capitalize each sentence", supportsSelectedText = true),
-            ActionDefinition("title_case", ",ww", "Capitalize words", ActionCategory.TEXT, "Capitalize the first letter of every word", supportsSelectedText = true),
-            ActionDefinition("space_underscore", ",su", "Spaces to underscores", ActionCategory.TEXT, "Replace spaces with underscores", supportsSelectedText = true),
-            ActionDefinition("space_dash", ",sd", "Spaces to dashes", ActionCategory.TEXT, "Replace spaces with dashes", supportsSelectedText = true),
-            ActionDefinition("underscore_space", ",us", "Underscores to spaces", ActionCategory.TEXT, "Replace underscores with spaces", supportsSelectedText = true),
-            ActionDefinition("dash_space", ",ds", "Dashes to spaces", ActionCategory.TEXT, "Replace dashes with spaces", supportsSelectedText = true),
-            ActionDefinition("url_decode", ",ud", "URL decode", ActionCategory.TEXT, "Decode percent-encoded URL text (%20, %3A, ...)", supportsSelectedText = true),
-            ActionDefinition("url_encode", ",ue", "URL encode", ActionCategory.TEXT, "Percent-encode text for URLs", supportsSelectedText = true),
-            ActionDefinition("base64_encode", ",b64e", "Base64 encode", ActionCategory.TEXT, "Encode text as Base64", supportsSelectedText = true),
-            ActionDefinition("base64_decode", ",b64d", "Base64 decode", ActionCategory.TEXT, "Decode Base64 back to UTF-8 text", supportsSelectedText = true),
-            ActionDefinition("sort_lines", ",sl", "Sort lines", ActionCategory.TEXT, "Sort non-empty or all lines alphabetically", supportsSelectedText = true),
-            ActionDefinition("unique_lines", ",ul", "Unique lines", ActionCategory.TEXT, "Deduplicate repeated lines", supportsSelectedText = true),
-            ActionDefinition("reverse_lines", ",rl", "Reverse lines", ActionCategory.TEXT, "Reverse line order", supportsSelectedText = true),
-            ActionDefinition("json_pretty", ",jp", "Format JSON", ActionCategory.TEXT, "Pretty-print valid JSON objects or arrays", supportsSelectedText = true),
-            ActionDefinition("slugify", ",sgf", "Slugify", ActionCategory.TEXT, "Convert text to lowercase URL-friendly slug", supportsSelectedText = true),
-            ActionDefinition("word_count", ",wc", "Word count", ActionCategory.TEXT, "Replace with word and character count", supportsSelectedText = true),
-            ActionDefinition("uuid", ",uuid", "Generate UUID", ActionCategory.TEXT, "Insert a fresh UUID at the cursor", supportsSelectedText = true),
-            ActionDefinition("select_all", ",aa", "Select all", ActionCategory.SELECTION, "Select all remaining text"),
-            ActionDefinition("select_before", ",sb", "Select before cursor", ActionCategory.SELECTION, "Select from the start to the cursor"),
-            ActionDefinition("select_after", ",sa", "Select after cursor", ActionCategory.SELECTION, "Select from the cursor to the end"),
-            ActionDefinition("delete_all", ",dd", "Delete all", ActionCategory.DELETION, "Delete all text"),
-            ActionDefinition("delete_before", ",db", "Delete before cursor", ActionCategory.DELETION, "Delete from the start to the cursor"),
-            ActionDefinition("delete_after", ",da", "Delete after cursor", ActionCategory.DELETION, "Delete from the cursor to the end"),
-            ActionDefinition("trim_spaces", ",ts", "Trim spaces", ActionCategory.DELETION, "Delete leading and trailing spaces", supportsSelectedText = true),
-            ActionDefinition("delete_blank_lines", ",ka", "Delete blank lines", ActionCategory.DELETION, "Remove empty lines", supportsSelectedText = true),
-            ActionDefinition("cursor_start", ",cs", "Cursor to start", ActionCategory.CURSOR, "Place the cursor at the start"),
-            ActionDefinition("cursor_end", ",ce", "Cursor to end", ActionCategory.CURSOR, "Place the cursor at the end"),
-            ActionDefinition("copy_all", ",cc", "Copy all", ActionCategory.CLIPBOARD, "Copy all text"),
-            ActionDefinition("paste", ",pp", "Paste", ActionCategory.CLIPBOARD, "Paste clipboard text"),
-            ActionDefinition("copy_before", ",cb", "Copy before cursor", ActionCategory.CLIPBOARD, "Copy from start to cursor"),
-            ActionDefinition("copy_after", ",ca", "Copy after cursor", ActionCategory.CLIPBOARD, "Copy from cursor to end"),
-            ActionDefinition("paste_numbers", ",pn", "Paste numbers", ActionCategory.CLIPBOARD, "Paste only numeric characters"),
-            ActionDefinition("cut_all", ",xx", "Cut all", ActionCategory.CLIPBOARD, "Cut all text"),
-            ActionDefinition("cut_before", ",xb", "Cut before cursor", ActionCategory.CLIPBOARD, "Cut from start to cursor"),
-            ActionDefinition("cut_after", ",xa", "Cut after cursor", ActionCategory.CLIPBOARD, "Cut from cursor to end"),
-            ActionDefinition("share", ",sh", "Share", ActionCategory.ANDROID, "Open Android's share sheet"),
-            ActionDefinition("new_snippet", ",ns", "New snippet", ActionCategory.EXPANDA, "Open Expanda's new snippet editor"),
-            ActionDefinition("clipboard_history", ",ch", "Clipboard picker", ActionCategory.EXPANDA, "Pick and paste from clipboard history"),
-            ActionDefinition("toggle_suggestions", ",sg", "Toggle suggestions", ActionCategory.EXPANDA, "Enable or disable the suggestion overlay"),
+            action("math_append", ",==", ActionCategory.NUMBER,
+                R.string.act_title_math_append, R.string.act_desc_math_append,
+                example = "2+3|", output = "2+3 = 5", selectedText = true),
+            action("math_replace", "==", ActionCategory.NUMBER,
+                R.string.act_title_math_replace, R.string.act_desc_math_replace,
+                example = "2+3*4|", output = "14", selectedText = true),
+            action("number_space", ",nfs", ActionCategory.NUMBER,
+                R.string.act_title_number_space, R.string.act_desc_number_space,
+                example = "12345.67|", output = "12 345,67", selectedText = true),
+            action("number_period", ",nfp", ActionCategory.NUMBER,
+                R.string.act_title_number_period, R.string.act_desc_number_period,
+                example = "12345.67|", output = "12.345,67", selectedText = true),
+            action("number_comma", ",nfc", ActionCategory.NUMBER,
+                R.string.act_title_number_comma, R.string.act_desc_number_comma,
+                example = "12345.67|", output = "12,345.67", selectedText = true),
+            action("remove_diacritics", ",rd", ActionCategory.TEXT,
+                R.string.act_title_remove_diacritics, R.string.act_desc_remove_diacritics,
+                example = "Árbol ñandú|", output = "Arbol nandu", selectedText = true),
+            action("uppercase", ",uu", ActionCategory.TEXT,
+                R.string.act_title_uppercase, R.string.act_desc_uppercase,
+                example = "hola mundo|", output = "HOLA MUNDO", selectedText = true),
+            action("lowercase", ",ll", ActionCategory.TEXT,
+                R.string.act_title_lowercase, R.string.act_desc_lowercase,
+                example = "Hola MUNDO|", output = "hola mundo", selectedText = true),
+            action("sentence_case", ",ss", ActionCategory.TEXT,
+                R.string.act_title_sentence_case, R.string.act_desc_sentence_case,
+                example = "Hello Hello. Bye|", output = "Hello hello. Bye", selectedText = true),
+            action("title_case", ",ww", ActionCategory.TEXT,
+                R.string.act_title_title_case, R.string.act_desc_title_case,
+                example = "hola mundo|", output = "Hola Mundo", selectedText = true),
+            action("space_underscore", ",su", ActionCategory.TEXT,
+                R.string.act_title_space_underscore, R.string.act_desc_space_underscore,
+                example = "hola mundo|", output = "hola_mundo", selectedText = true),
+            action("space_dash", ",sd", ActionCategory.TEXT,
+                R.string.act_title_space_dash, R.string.act_desc_space_dash,
+                example = "hola mundo|", output = "hola-mundo", selectedText = true),
+            action("underscore_space", ",us", ActionCategory.TEXT,
+                R.string.act_title_underscore_space, R.string.act_desc_underscore_space,
+                example = "hola_mundo|", output = "hola mundo", selectedText = true),
+            action("dash_space", ",ds", ActionCategory.TEXT,
+                R.string.act_title_dash_space, R.string.act_desc_dash_space,
+                example = "hola-mundo|", output = "hola mundo", selectedText = true),
+            action("underscore_dash", ",u-", ActionCategory.TEXT,
+                R.string.act_title_underscore_dash, R.string.act_desc_underscore_dash,
+                example = "hola_mundo|", output = "hola-mundo", selectedText = true),
+            action("dash_underscore", ",-u", ActionCategory.TEXT,
+                R.string.act_title_dash_underscore, R.string.act_desc_dash_underscore,
+                example = "hola-mundo|", output = "hola_mundo", selectedText = true),
+            action("url_decode", ",ud", ActionCategory.TEXT,
+                R.string.act_title_url_decode, R.string.act_desc_url_decode,
+                example = "hola%20mundo|", output = "hola mundo", selectedText = true),
+            action("url_encode", ",ue", ActionCategory.TEXT,
+                R.string.act_title_url_encode, R.string.act_desc_url_encode,
+                example = "hola mundo|", output = "hola%20mundo", selectedText = true),
+            action("base64_encode", ",b64e", ActionCategory.TEXT,
+                R.string.act_title_base64_encode, R.string.act_desc_base64_encode,
+                example = "hola|", output = "aG9sYQ==", selectedText = true),
+            action("base64_decode", ",b64d", ActionCategory.TEXT,
+                R.string.act_title_base64_decode, R.string.act_desc_base64_decode,
+                example = "aG9sYQ==|", output = "hola", selectedText = true),
+            action("sort_lines", ",sl", ActionCategory.TEXT,
+                R.string.act_title_sort_lines, R.string.act_desc_sort_lines,
+                example = "c\na\nb|", output = "a\nb\nc", selectedText = true),
+            action("unique_lines", ",ul", ActionCategory.TEXT,
+                R.string.act_title_unique_lines, R.string.act_desc_unique_lines,
+                example = "a\nb\na|", output = "a\nb", selectedText = true),
+            action("reverse_lines", ",rl", ActionCategory.TEXT,
+                R.string.act_title_reverse_lines, R.string.act_desc_reverse_lines,
+                example = "1\n2\n3|", output = "3\n2\n1", selectedText = true),
+            action("json_pretty", ",jp", ActionCategory.TEXT,
+                R.string.act_title_json_pretty, R.string.act_desc_json_pretty,
+                example = "[1,2]|", output = "[\n  1,\n  2\n]", selectedText = true),
+            action("slugify", ",sgf", ActionCategory.TEXT,
+                R.string.act_title_slugify, R.string.act_desc_slugify,
+                example = "Hola Mundo!|", output = "hola-mundo", selectedText = true),
+            action("word_count", ",wc", ActionCategory.TEXT,
+                R.string.act_title_word_count, R.string.act_desc_word_count,
+                example = "hola mundo|", output = "2 words, 10 chars", selectedText = true),
+            action("uuid", ",uuid", ActionCategory.TEXT,
+                R.string.act_title_uuid, R.string.act_desc_uuid,
+                example = "|", output = "3f2a0c9e-8b1d-4c7a-9e2f-6a5b4c3d2e1f", selectedText = true),
+            action("select_all", ",aa", ActionCategory.SELECTION,
+                R.string.act_title_select_all, R.string.act_desc_select_all,
+                example = "hola| mundo", output = "[hola mundo]"),
+            action("select_before", ",sb", ActionCategory.SELECTION,
+                R.string.act_title_select_before, R.string.act_desc_select_before,
+                example = "hola| mundo", output = "[hola] mundo"),
+            action("select_after", ",sa", ActionCategory.SELECTION,
+                R.string.act_title_select_after, R.string.act_desc_select_after,
+                example = "hola| mundo", output = "hola[ mundo]"),
+            action("delete_all", ",dd", ActionCategory.DELETION,
+                R.string.act_title_delete_all, R.string.act_desc_delete_all,
+                example = "hola mundo|", output = ""),
+            action("delete_before", ",db", ActionCategory.DELETION,
+                R.string.act_title_delete_before, R.string.act_desc_delete_before,
+                example = "hola| mundo", output = " mundo"),
+            action("delete_after", ",da", ActionCategory.DELETION,
+                R.string.act_title_delete_after, R.string.act_desc_delete_after,
+                example = "hola| mundo", output = "hola"),
+            action("trim_spaces", ",ts", ActionCategory.DELETION,
+                R.string.act_title_trim_spaces, R.string.act_desc_trim_spaces,
+                example = "  hola  |", output = "hola", selectedText = true),
+            action("delete_blank_lines", ",ka", ActionCategory.DELETION,
+                R.string.act_title_delete_blank_lines, R.string.act_desc_delete_blank_lines,
+                example = "a\n\nb|", output = "a\nb", selectedText = true),
+            action("cursor_start", ",cs", ActionCategory.CURSOR,
+                R.string.act_title_cursor_start, R.string.act_desc_cursor_start,
+                example = "hola mundo|", output = "|hola mundo"),
+            action("cursor_end", ",ce", ActionCategory.CURSOR,
+                R.string.act_title_cursor_end, R.string.act_desc_cursor_end,
+                example = "hola| mundo", output = "hola mundo|"),
+            action("copy_all", ",cc", ActionCategory.CLIPBOARD,
+                R.string.act_title_copy_all, R.string.act_desc_copy_all,
+                example = "hola mundo|", output = "hola mundo"),
+            action("paste", ",pp", ActionCategory.CLIPBOARD,
+                R.string.act_title_paste, R.string.act_desc_paste,
+                example = "Hola |", output = "Hola mundo", clipboard = "mundo"),
+            action("copy_before", ",cb", ActionCategory.CLIPBOARD,
+                R.string.act_title_copy_before, R.string.act_desc_copy_before,
+                example = "hola| mundo", output = "hola mundo"),
+            action("copy_after", ",ca", ActionCategory.CLIPBOARD,
+                R.string.act_title_copy_after, R.string.act_desc_copy_after,
+                example = "hola| mundo", output = "hola mundo"),
+            action("paste_numbers", ",pn", ActionCategory.CLIPBOARD,
+                R.string.act_title_paste_numbers, R.string.act_desc_paste_numbers,
+                example = "Tel: |", output = "Tel: 346001234", clipboard = "+34 600-12-34"),
+            action("cut_all", ",xx", ActionCategory.CLIPBOARD,
+                R.string.act_title_cut_all, R.string.act_desc_cut_all,
+                example = "hola mundo|", output = ""),
+            action("cut_before", ",xb", ActionCategory.CLIPBOARD,
+                R.string.act_title_cut_before, R.string.act_desc_cut_before,
+                example = "hola| mundo", output = " mundo"),
+            action("cut_after", ",xa", ActionCategory.CLIPBOARD,
+                R.string.act_title_cut_after, R.string.act_desc_cut_after,
+                example = "hola| mundo", output = "hola"),
+            action("share", ",sh", ActionCategory.ANDROID,
+                R.string.act_title_share, R.string.act_desc_share,
+                example = "hola|", output = "hola"),
+            action("new_snippet", ",ns", ActionCategory.EXPANDA,
+                R.string.act_title_new_snippet, R.string.act_desc_new_snippet,
+                example = "hola|", output = "hola"),
+            action("clipboard_history", ",ch", ActionCategory.EXPANDA,
+                R.string.act_title_clipboard_history, R.string.act_desc_clipboard_history,
+                example = "hola|", output = "hola"),
+            action("toggle_suggestions", ",sg", ActionCategory.EXPANDA,
+                R.string.act_title_toggle_suggestions, R.string.act_desc_toggle_suggestions,
+                example = "hola|", output = "hola"),
         )
+
+        private fun action(
+            id: String,
+            shortcut: String,
+            category: ActionCategory,
+            @StringRes title: Int,
+            @StringRes description: Int,
+            example: String,
+            output: String,
+            clipboard: String = "",
+            selectedText: Boolean = false,
+        ) = ActionDefinition(
+            id = id,
+            shortcut = shortcut,
+            titleRes = title,
+            category = category,
+            descriptionRes = description,
+            example = ActionExample(input = example, output = output, clipboard = clipboard),
+            supportsSelectedText = selectedText,
+        )
+
+        /**
+         * Builds the text and caret that the example's typed input produces, so the catalog
+         * and the tests run exactly the same path as a real keyboard expansion.
+         */
+        fun exampleContext(definition: ActionDefinition): ActionContext {
+            val before = definition.example.input.substringBefore('|')
+            val after = definition.example.input.substringAfter('|')
+            return ActionContext(
+                text = before + definition.shortcut + after,
+                cursor = before.length + definition.shortcut.length,
+                clipboard = definition.example.clipboard,
+            )
+        }
+
+        /**
+         * Text as the user would read it after an outcome: selections are wrapped in brackets and
+         * cursor-only actions show the caret as "|".
+         */
+        fun preview(outcome: ActionOutcome): String {
+            val text = outcome.text
+            val start = outcome.selectionStart
+            val end = outcome.selectionEnd
+            return when {
+                start != end -> text.substring(0, start) + "[" + text.substring(start, end) + "]" + text.substring(end)
+                outcome.definition.category == ActionCategory.CURSOR ->
+                    text.substring(0, start) + "|" + text.substring(start)
+                else -> text
+            }
+        }
 
         private val MATH_AT_END = Regex("""[-+]?\s*(?:\d+(?:\.\d+)?|\([^\n]+\))(?:\s*[-+*/%^]\s*(?:\d+(?:\.\d+)?|\([^\n]+\)))+\s*$""")
         private val NUMBER = Regex("""(?<![\p{L}\d])[-+]?\d[\d.,]*(?![\p{L}\d])""")
         private val US_THOUSANDS_COMMA = Regex("""^-?\d{1,3},\d{3}$""")
-        private val EU_THOUSANDS_DOT = Regex("""^-?\d{1,3}\.\d{3}$""")
 
         private fun formatResult(value: BigDecimal): String =
             value.stripTrailingZeros().toPlainString()
@@ -331,7 +486,7 @@ class ActionEngine {
                     boundary = false
                 } else {
                     append(char)
-                    val isApostrophe = (char == '\'' || char == '\u2019') &&
+                    val isApostrophe = (char == '\'' || char == '’') &&
                         index > 0 && value[index - 1].isLetter() &&
                         value.getOrNull(index + 1)?.isLetter() == true
                     boundary = !char.isDigit() && !isApostrophe

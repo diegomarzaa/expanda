@@ -1,5 +1,6 @@
 package dev.diego.expanda
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -44,11 +45,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.service.AccessibilityStatus
 import dev.diego.expanda.ui.ExpandaApp
-import dev.diego.expanda.ui.AccessibilitySetupHelpDialog
+import androidx.compose.ui.res.stringResource
+import dev.diego.expanda.ui.onboarding.AccessibilitySetupHelpDialog
+import dev.diego.expanda.ui.settings.AppLocale
 import dev.diego.expanda.ui.ImportKind
 import dev.diego.expanda.ui.MainViewModel
 import dev.diego.expanda.ui.PreparedImport
 import dev.diego.expanda.ui.theme.ExpandaTheme
+import dev.diego.expanda.R
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +60,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private val openNewSnippetRequest = mutableStateOf(false)
+
+    // API 26-32 apply the per-app language here; API 33+ uses LocaleManager instead.
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,44 +142,39 @@ class MainActivity : ComponentActivity() {
                     output
                 }.onSuccess {
                     snackbar.showSnackbar(
-                        if (exportIssues == 0) "Exported successfully"
-                        else "Exported with $exportIssues compatibility warnings",
+                        if (exportIssues == 0) getString(R.string.ui_export_ok)
+                        else getString(R.string.ui_export_warnings, exportIssues),
                     )
                 }
-                    .onFailure { snackbar.showSnackbar("Export failed: ${it.message}") }
+                    .onFailure { snackbar.showSnackbar(getString(R.string.ui_export_failed, it.message.orEmpty())) }
             }
         }
         val importLauncher = rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri != null) scope.launch {
+            ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            if (uris.isNotEmpty()) scope.launch {
                 runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val sourceName = contentResolver.query(
-                            uri,
-                            arrayOf(OpenableColumns.DISPLAY_NAME),
-                            null,
-                            null,
-                            null,
-                        )?.use { cursor ->
-                            if (cursor.moveToFirst()) cursor.getString(0) else null
-                        } ?: "import.yml"
-                        val bytes = contentResolver.openInputStream(uri)?.use { stream ->
-                            val buffer = ByteArray(8192)
-                            val out = java.io.ByteArrayOutputStream()
-                            while (true) {
-                                val n = stream.read(buffer)
-                                if (n <= 0) break
-                                out.write(buffer, 0, n)
-                                require(out.size() <= 16 * 1024 * 1024) { "File exceeds 16 MB import limit" }
+                        // Snippet packs install straight away; every other file joins one review.
+                        val prepared = mutableListOf<PreparedImport>()
+                        var packSnippets = 0
+                        uris.forEach { uri ->
+                            val (sourceName, bytes) = readImportFile(uri)
+                            if (sourceName.lowercase().endsWith(".zip") && isDeclarativeSnippetPack(bytes)) {
+                                packSnippets += viewModel.installSnippetPackZip(bytes)
+                            } else {
+                                prepared += viewModel.prepareImportBytes(bytes, sourceName)
+                                    .getOrElse { error -> throw IllegalStateException("$sourceName: ${error.message}", error) }
                             }
-                            out.toByteArray()
-                        } ?: throw IllegalStateException("Could not open selected file")
-                        viewModel.prepareImportBytes(bytes, sourceName).getOrThrow()
+                        }
+                        if (packSnippets > 0) {
+                            scope.launch { snackbar.showSnackbar(getString(R.string.ui_imported_snippets, packSnippets)) }
+                        }
+                        prepared.takeIf { it.isNotEmpty() }?.let(viewModel::combineImports)
                     }
                 }
-                    .onSuccess { pendingImport = it }
-                    .onFailure { snackbar.showSnackbar("Import failed: ${it.message}") }
+                    .onSuccess { prepared -> if (prepared != null) pendingImport = prepared }
+                    .onFailure { snackbar.showSnackbar(getString(R.string.ui_import_failed, it.message.orEmpty())) }
             }
         }
         val folderLauncher = rememberLauncherForActivityResult(
@@ -184,12 +188,12 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 if (permission.isFailure) {
-                    snackbar.showSnackbar("Expanda needs lasting read and write access to this folder.")
+                    snackbar.showSnackbar(getString(R.string.ui_folder_permission))
                     return@launch
                 }
                 viewModel.prepareEspansoFolder(uri)
                     .onSuccess { pendingImport = it }
-                    .onFailure { snackbar.showSnackbar("Folder scan failed: ${it.message}") }
+                    .onFailure { snackbar.showSnackbar(getString(R.string.ui_folder_scan_failed, it.message.orEmpty())) }
             }
         }
 
@@ -251,10 +255,10 @@ class MainActivity : ComponentActivity() {
                 if (chooseEspansoExport) {
                     AlertDialog(
                         onDismissRequest = { chooseEspansoExport = false },
-                        title = { Text("Export Espanso source") },
+                        title = { Text(stringResource(R.string.ui_export_source_title)) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Choose an exact source file. Combined export is portable but cannot preserve comments from several files.")
+                                Text(stringResource(R.string.ui_export_choose_body))
                                 espansoSourceFiles.forEach { file ->
                                     TextButton(
                                         onClick = {
@@ -270,12 +274,12 @@ class MainActivity : ComponentActivity() {
                                         exactEspansoExport = null
                                         exportLauncher.launch("expanda-combined.yml")
                                     },
-                                ) { Text("Combined file") }
+                                ) { Text(stringResource(R.string.ui_export_combined)) }
                             }
                         },
                         confirmButton = {},
                         dismissButton = {
-                            TextButton(onClick = { chooseEspansoExport = false }) { Text("Cancel") }
+                            TextButton(onClick = { chooseEspansoExport = false }) { Text(stringResource(R.string.action_cancel)) }
                         },
                     )
                 }
@@ -302,10 +306,10 @@ class MainActivity : ComponentActivity() {
                                     scope.launch {
                                         val action = snackbar.showSnackbar(
                                             message = result.fold(
-                                                onSuccess = { "Imported ${it.imported} matches" },
-                                                onFailure = { "Import failed: ${it.message}" },
+                                                onSuccess = { getString(R.string.ui_imported_snippets, it.imported) },
+                                                onFailure = { getString(R.string.ui_import_failed, it.message.orEmpty()) },
                                             ),
-                                            actionLabel = if (result.isSuccess && viewModel.canUndoLastImport.value) "Undo" else null,
+                                            actionLabel = if (result.isSuccess && viewModel.canUndoLastImport.value) getString(R.string.ui_undo) else null,
                                             duration = SnackbarDuration.Long,
                                         )
                                         if (action == SnackbarResult.ActionPerformed) {
@@ -313,8 +317,8 @@ class MainActivity : ComponentActivity() {
                                                 scope.launch {
                                                     snackbar.showSnackbar(
                                                         undoRes.fold(
-                                                            onSuccess = { "Undid import ($it matches restored)" },
-                                                            onFailure = { "Undo failed: ${it.message}" },
+                                                            onSuccess = { getString(R.string.ui_undid, it) },
+                                                            onFailure = { getString(R.string.ui_undo_failed, it.message.orEmpty()) },
                                                         ),
                                                     )
                                                 }
@@ -330,19 +334,22 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     val msg = result.fold(
                                         onSuccess = {
-                                            val verb = if (prepared.replacesExistingData) "Restored" else "Imported"
-                                            "$verb ${it.imported} matches" +
-                                                if (it.issues.isEmpty()) "" else
-                                                    " with ${it.issues.size} warnings: ${it.issues.first().message}"
+                                            val base = if (prepared.replacesExistingData) {
+                                                getString(R.string.ui_restored_snippets, it.imported)
+                                            } else {
+                                                getString(R.string.ui_imported_snippets, it.imported)
+                                            }
+                                            if (it.issues.isEmpty()) base else
+                                                base + " " + getString(R.string.ui_import_warnings_inline, it.issues.size, it.issues.first().message)
                                         },
-                                        onFailure = { "Import failed: ${it.message}" },
+                                        onFailure = { getString(R.string.ui_import_failed, it.message.orEmpty()) },
                                     )
                                     val showUndo = result.isSuccess &&
                                         prepared.kind != ImportKind.ESPANSO_FOLDER &&
                                         viewModel.canUndoLastImport.value
                                     val action = snackbar.showSnackbar(
                                         message = msg,
-                                        actionLabel = if (showUndo) "Undo" else null,
+                                        actionLabel = if (showUndo) getString(R.string.ui_undo) else null,
                                         duration = SnackbarDuration.Long,
                                     )
                                     if (action == SnackbarResult.ActionPerformed) {
@@ -350,8 +357,8 @@ class MainActivity : ComponentActivity() {
                                             scope.launch {
                                                 snackbar.showSnackbar(
                                                     undoRes.fold(
-                                                        onSuccess = { "Undid import ($it matches restored)" },
-                                                        onFailure = { "Undo failed: ${it.message}" },
+                                                        onSuccess = { getString(R.string.ui_undid, it) },
+                                                        onFailure = { getString(R.string.ui_undo_failed, it.message.orEmpty()) },
                                                     ),
                                                 )
                                             }
@@ -363,6 +370,25 @@ class MainActivity : ComponentActivity() {
                     )
                 }
         }
+    }
+
+    /** Reads a picked file with a size cap, returning its display name and bytes. */
+    private fun readImportFile(uri: android.net.Uri): Pair<String, ByteArray> {
+        val sourceName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ?: "import.yml"
+        val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+            val buffer = ByteArray(8192)
+            val out = java.io.ByteArrayOutputStream()
+            while (true) {
+                val n = stream.read(buffer)
+                if (n <= 0) break
+                out.write(buffer, 0, n)
+                require(out.size() <= 16 * 1024 * 1024) { getString(R.string.ui_file_too_big) }
+            }
+            out.toByteArray()
+        } ?: throw IllegalStateException(getString(R.string.ui_file_open_failed))
+        return sourceName to bytes
     }
 
     @Composable
@@ -378,26 +404,34 @@ class MainActivity : ComponentActivity() {
         val allWarnings = (prepared.issues + conflictReport.compatibilityIssues).distinctBy { it.message }
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(prepared.kind.label) },
+            title = {
+                Text(
+                    if (prepared.kind == ImportKind.MULTIPLE) {
+                        stringResource(R.string.ui_import_several_title, prepared.parts.size)
+                    } else {
+                        prepared.kind.label
+                    },
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${prepared.matches.size} matches found")
+                    Text(stringResource(R.string.ui_import_matches_found, prepared.matches.size))
                     if (prepared.globalVariables.isNotEmpty()) {
-                        Text("${prepared.globalVariables.size} global variables")
+                        Text(stringResource(R.string.ui_import_globals, prepared.globalVariables.size))
                     }
                     when {
                         prepared.kind == ImportKind.ESPANSO_FOLDER && prepared.sourceFiles.isEmpty() -> {
-                            Text("No YAML files were found. This folder will become the source; existing Expanda YAML will be copied into it.")
+                            Text(stringResource(R.string.ui_import_no_yaml))
                         }
                         prepared.kind == ImportKind.ESPANSO_FOLDER -> {
-                            Text("${prepared.sourceFiles.size} source files found. Expanda will read and edit them in this folder.")
+                            Text(stringResource(R.string.ui_import_source_files, prepared.sourceFiles.size))
                         }
                         prepared.replacesExistingData -> {
-                            Text("This restores snippets, settings, exclusions and actions. Current restorable data will be replaced (an undo snapshot is saved automatically).")
+                            Text(stringResource(R.string.ui_import_restore_body))
                         }
                         else -> {
                             Text(
-                                "${conflictReport.newCount} new · ${conflictReport.conflicting.size} trigger conflicts",
+                                stringResource(R.string.ui_import_conflicts, conflictReport.newCount, conflictReport.conflicting.size),
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (conflictReport.conflicting.isNotEmpty()) {
@@ -410,28 +444,28 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (conflictReport.conflicting.size > 4) {
                                     Text(
-                                        "…and ${conflictReport.conflicting.size - 4} more conflicts",
+                                        stringResource(R.string.ui_import_more_conflicts, conflictReport.conflicting.size - 4),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("When triggers collide:", style = MaterialTheme.typography.labelMedium)
+                                    Text(stringResource(R.string.ui_conflict_title), style = MaterialTheme.typography.labelMedium)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         FilterChip(
                                             selected = strategy == ImportConflictStrategy.OVERWRITE_EXISTING,
                                             onClick = { onStrategyChange(ImportConflictStrategy.OVERWRITE_EXISTING) },
-                                            label = { Text("Overwrite") },
+                                            label = { Text(stringResource(R.string.ui_conflict_overwrite)) },
                                         )
                                         FilterChip(
                                             selected = strategy == ImportConflictStrategy.SKIP_EXISTING,
                                             onClick = { onStrategyChange(ImportConflictStrategy.SKIP_EXISTING) },
-                                            label = { Text("Skip") },
+                                            label = { Text(stringResource(R.string.ui_conflict_skip)) },
                                         )
                                         FilterChip(
                                             selected = strategy == ImportConflictStrategy.KEEP_BOTH,
                                             onClick = { onStrategyChange(ImportConflictStrategy.KEEP_BOTH) },
-                                            label = { Text("Keep both") },
+                                            label = { Text(stringResource(R.string.ui_conflict_keep)) },
                                         )
                                     }
                                 }
@@ -440,7 +474,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (allWarnings.isNotEmpty()) {
                         Text(
-                            "${allWarnings.size} compatibility warning(s):",
+                            stringResource(R.string.ui_import_warnings_count, allWarnings.size),
                             color = MaterialTheme.colorScheme.tertiary,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -458,9 +492,9 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = onConfirm) {
                     Text(
                         when {
-                            prepared.replacesExistingData -> "Restore"
-                            prepared.kind == ImportKind.ESPANSO_FOLDER -> "Link folder"
-                            else -> "Import"
+                            prepared.replacesExistingData -> getString(R.string.ui_restore_action)
+                            prepared.kind == ImportKind.ESPANSO_FOLDER -> getString(R.string.ui_link_folder_action)
+                            else -> getString(R.string.ui_import_action)
                         },
                     )
                 }
@@ -468,9 +502,9 @@ class MainActivity : ComponentActivity() {
             dismissButton = {
                 Row {
                     if (onImportSnippetsOnly != null) {
-                        TextButton(onClick = onImportSnippetsOnly) { Text("Snippets only") }
+                        TextButton(onClick = onImportSnippetsOnly) { Text(stringResource(R.string.ui_import_snippets_only)) }
                     }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                 }
             },
         )
@@ -492,10 +526,26 @@ class MainActivity : ComponentActivity() {
 
     private fun openBackgroundSettings() {
         val packageUri = Uri.parse("package:$packageName")
-        val directRequest = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
         val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+        if (!BuildConfig.ALLOW_DIRECT_BATTERY_EXEMPTION) {
+            // Store builds only point the user at the system list; they never ask for the exemption.
+            runCatching { startActivity(fallback) }.onFailure { startActivity(details) }
+            return
+        }
+        val directRequest = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
         runCatching { startActivity(directRequest) }
             .recoverCatching { startActivity(fallback) }
-            .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)) }
+            .onFailure { startActivity(details) }
     }
 }
+
+/** True when [bytes] is a zip that carries a declarative Expanda pack manifest. */
+private fun isDeclarativeSnippetPack(bytes: ByteArray): Boolean = runCatching {
+    java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.any { entry ->
+            val name = entry.name.substringAfterLast('/')
+            name == dev.diego.expanda.plugin.DeclarativePluginLoader.MANIFEST_FILE
+        }
+    }
+}.getOrDefault(false)

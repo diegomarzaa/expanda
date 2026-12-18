@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Snippets screen copy (prefix snp_). Keep keys identical across all locales. -->
+<resources>
+    <string name="snp_back">Atrás</string>
+    <string name="snp_cancel">Cancelar</string>
+    <string name="snp_cat_dates">Fechas y horas</string>
+    <string name="snp_cat_dev">Desarrollo y Markdown</string>
+    <string name="snp_cat_installed">Instalados antes</string>
+    <string name="snp_cat_integration">Integraciones</string>
+    <string name="snp_cat_personal">Datos personales</string>
+    <string name="snp_cat_replies">Respuestas rápidas</string>
+    <string name="snp_cat_start">Primeros pasos</string>
+    <string name="snp_cat_work">Correo y trabajo</string>
+    <string name="snp_conflict_confirm">Continuar</string>
+    <string name="snp_conflict_keep_both">Conservar ambos</string>
+    <string name="snp_conflict_keep_new">Añadir solo los nuevos</string>
+    <string name="snp_conflict_replace">Reemplazar los míos</string>
+    <string name="snp_conflict_text">%1$d de tus snippets usan los mismos disparadores, por ejemplo %2$s. ¿Qué quieres hacer?</string>
+    <string name="snp_conflict_title">Ya existen algunos disparadores</string>
+    <string name="snp_legacy_examples">Ejemplos anteriores</string>
+    <string name="snp_more_options">Más opciones</string>
+    <string name="snp_pack_add_n">Añadir (%1$d)</string>
+    <string name="snp_pack_added">Añadido</string>
+    <string name="snp_pack_dates_times_desc">Hoy, mañana, la hora actual y fechas ISO en varios formatos.</string>
+    <string name="snp_pack_dates_times_title">Fechas y horas</string>
+    <string name="snp_pack_development_markdown_desc">Bloques de código, checklist de PR, reporte de bug, UUID y avisos en Markdown.</string>
+    <string name="snp_pack_development_markdown_title">Desarrollo y Markdown</string>
+    <string name="snp_pack_failed">No se pudo añadir el paquete.</string>
+    <string name="snp_pack_getting_started_desc">Un ejemplo real de cada función: fechas, contadores, cursor, portapapeles, formularios y más.</string>
+    <string name="snp_pack_getting_started_title">Primeros pasos</string>
+    <string name="snp_pack_personal_data_desc">Rellena nombre, contacto y dirección con un formulario.</string>
+    <string name="snp_pack_personal_data_title">Datos personales</string>
+    <string name="snp_pack_quick_capture_notes_desc">Cada snippet guarda también lo que escribes en tu destino de captura.</string>
+    <string name="snp_pack_quick_capture_notes_title">Captura rápida a notas</string>
+    <string name="snp_pack_remove">Quitar</string>
+    <string name="snp_pack_remove_failed">No se pudo quitar el paquete.</string>
+    <string name="snp_pack_replies_en_desc">Agradecimientos, confirmaciones, fuera de la oficina y seguimientos en inglés.</string>
+    <string name="snp_pack_replies_en_title">Respuestas en inglés</string>
+    <string name="snp_pack_replies_es_desc">Saludos, despedidas y mensajes cortos para el día a día.</string>
+    <string name="snp_pack_replies_es_title">Respuestas en español</string>
+    <string name="snp_pack_select">Seleccionar %1$s</string>
+    <string name="snp_pack_target">Destino: %1$s</string>
+    <string name="snp_pack_work_email_desc">Firma con formulario, propuesta de reunión, seguimiento y respuesta de soporte.</string>
+    <string name="snp_pack_work_email_title">Correo y reuniones</string>
+    <string name="snp_pack_yaml_desc">YAML del paquete</string>
+    <string name="snp_packs_empty">No hay paquetes disponibles.</string>
+    <string name="snp_packs_entry">Paquetes de snippets</string>
+    <string name="snp_packs_import">Importar paquete (.zip o .yml)</string>
+    <string name="snp_packs_title">Paquetes de snippets</string>
+    <string name="snp_service_off_restricted">Expansión desactivada: permite los ajustes restringidos</string>
+    <string name="snp_sort_desc">Ordenar</string>
+    <string name="snp_status_off">Desactivado</string>
+    <plurals name="snp_packs_count">
+        <item quantity="one">%1$d snippet</item>
+        <item quantity="other">%1$d snippets</item>
+    </plurals>
+    <plurals name="snp_packs_installed">
+        <item quantity="one">Se ha añadido %1$d snippet</item>
+        <item quantity="other">Se han añadido %1$d snippets</item>
+    </plurals>
+</resources>

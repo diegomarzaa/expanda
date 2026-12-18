@@ -13,11 +13,11 @@ Expanda uses two Gradle product flavors under `distribution` so both F-Droid/Git
 | Reproducible dependency block (`dependenciesInfo`) & `vcsInfo` | Stripped in `app/build.gradle.kts` | Stripped |
 | Accessibility Service & Prominent Disclosure | Shown interactively prior to Android settings | Compliant in-app disclosure (`AccessibilityDisclosure`) |
 
-## 2. Google Play AccessibilityService & Termux-Style Companion Strategy
+## 2. Google Play AccessibilityService & Companion Strategy
 
 Google Play closely scrutinizes two areas relevant to Expanda:
 1. **`AccessibilityService` Policy:** Expanda strictly uses Accessibility events on-device for user-initiated shortcut detection and insertion across fields (`isPasswordField` skips passwords), shows a prominent in-app explanation before opening Settings, and omits battery-exemption intents or sideload instructions in the `play` flavor.
-2. **Restricted / Privileged Capabilities (Companion Model):** Following the precedent of apps like Termux, privileged automation tools, network AI helpers, or scripts that require extra permissions are intentionally excluded from `:app` and delegated to optional user-installed External Plugins implementing `PluginProtocol` v1 (`dev.diego.expanda.action.PLUGIN_PROVIDER`).
+2. **Restricted / Privileged Capabilities (Companion Model):** Privileged tools, network AI helpers, or scripts that require extra permissions are intentionally excluded from `:app` and delegated to optional user-installed External Plugins implementing `PluginProtocol` v1 (`dev.diego.expanda.action.PLUGIN_PROVIDER`).
 
 ## 3. Verification Commands for Release Maintainers
 

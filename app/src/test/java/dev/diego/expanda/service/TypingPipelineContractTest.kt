@@ -128,7 +128,7 @@ class TypingPipelineContractTest {
             anchor = anchor,
             appliedText = "Hello Bob! ",
             appliedCursor = 11,
-            restoredText = "greet(Bob) ",
+            restoredText = "greet(Bob)",
             restoredCursor = 10,
             matchId = 7L,
             matchedText = "greet(Bob)",

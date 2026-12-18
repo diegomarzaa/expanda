@@ -36,7 +36,32 @@ class DeclarativePluginLoader(private val context: Context) {
             .orEmpty()
     }
 
-    fun installZip(archiveBytes: ByteArray): LoadedDeclarativePack {
+    /**
+     * Snippet YAML files of a declarative `.zip` imported from Snippet packs. Nothing is installed as a
+     * plugin; paths are `packs/<manifest id>/<file>` so they never collide with user files.
+     */
+    fun readSnippetFiles(archiveBytes: ByteArray): List<EspansoSourceFile> {
+        val entries = readArchiveEntries(archiveBytes)
+        val manifestEntry = entries.entries.firstOrNull {
+            it.key == MANIFEST_FILE || it.key.endsWith("/$MANIFEST_FILE")
+        } ?: throw IllegalArgumentException("Missing $MANIFEST_FILE inside plugin pack")
+        val manifestPrefix = manifestEntry.key.removeSuffix(MANIFEST_FILE)
+        val id = JSONObject(manifestEntry.value.toString(Charsets.UTF_8)).getString("id").trim()
+        require(VALID_ID.matches(id)) { "Invalid pack id '$id'" }
+        val files = entries.mapNotNull { (rawPath, content) ->
+            if (!rawPath.startsWith(manifestPrefix)) return@mapNotNull null
+            val rel = rawPath.removePrefix(manifestPrefix)
+            val lower = rel.lowercase(Locale.ROOT)
+            if (!lower.endsWith(".yml") && !lower.endsWith(".yaml")) return@mapNotNull null
+            val text = content.toString(Charsets.UTF_8)
+            EspansoYamlCodec.decode(text, rel, importsResolved = true)
+            EspansoSourceFile("packs/$id/$rel", text)
+        }.sortedBy(EspansoSourceFile::relativePath)
+        require(files.isNotEmpty()) { "The pack has no Espanso YAML files" }
+        return files
+    }
+
+    private fun readArchiveEntries(archiveBytes: ByteArray): Map<String, ByteArray> {
         val entries = linkedMapOf<String, ByteArray>()
         var totalSize = 0L
         ZipInputStream(ByteArrayInputStream(archiveBytes)).use { zis ->
@@ -68,6 +93,11 @@ class DeclarativePluginLoader(private val context: Context) {
                 zis.closeEntry()
             }
         }
+        return entries
+    }
+
+    fun installZip(archiveBytes: ByteArray): LoadedDeclarativePack {
+        val entries = readArchiveEntries(archiveBytes)
         val manifestEntry = entries.entries.firstOrNull {
             it.key == MANIFEST_FILE || it.key.endsWith("/$MANIFEST_FILE")
         } ?: throw IllegalArgumentException("Missing $MANIFEST_FILE inside plugin pack")

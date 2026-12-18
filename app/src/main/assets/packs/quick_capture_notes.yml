@@ -1,0 +1,55 @@
+# Quick capture: the expanded text is also saved to the capture target.
+matches:
+  - trigger: ":note"
+    label: "Quick note"
+    replace: "{{n.text}}"
+    vars:
+      - name: n
+        type: form
+        params:
+          layout: "[[text]]"
+          fields:
+            text:
+              multiline: true
+    x_expanda:
+      capture_target: "__CAPTURE_TARGET__"
+
+  - trigger: ":idea"
+    label: "Idea"
+    replace: "Idea: {{n.text}}"
+    vars:
+      - name: n
+        type: form
+        params:
+          layout: "[[text]]"
+          fields:
+            text:
+              multiline: true
+    x_expanda:
+      capture_target: "__CAPTURE_TARGET__"
+
+  - trigger: ":task"
+    label: "Task"
+    replace: "- [ ] {{n.text}}"
+    vars:
+      - name: n
+        type: form
+        params:
+          layout: "[[text]]"
+    x_expanda:
+      capture_target: "__CAPTURE_TARGET__"
+
+  - trigger: ":log"
+    label: "Timestamped entry"
+    replace: "{{time}} {{n.text}}"
+    vars:
+      - name: time
+        type: date
+        params:
+          format: "%H:%M"
+      - name: n
+        type: form
+        params:
+          layout: "[[text]]"
+    x_expanda:
+      capture_target: "__CAPTURE_TARGET__"

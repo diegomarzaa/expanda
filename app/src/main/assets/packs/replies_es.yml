@@ -1,0 +1,28 @@
+# Respuestas rápidas en español.
+matches:
+  - trigger: ":hola"
+    label: "Saludo"
+    replace: |
+      ¡Hola! $|$
+
+  - trigger: ":gracias"
+    label: "Agradecimiento"
+    replace: "Muchas gracias por tu tiempo y tu ayuda."
+
+  - trigger: ":luego"
+    label: "Estoy en una reunión"
+    replace: "Ahora mismo estoy en una reunión. Te escribo en cuanto salga."
+
+  - trigger: ":ocupado"
+    label: "Ocupado"
+    replace: "Estoy liado hoy. ¿Podemos hablarlo mañana?"
+
+  - trigger: ":recordatorio"
+    label: "Recordatorio amable"
+    replace: |
+      Hola, solo quería recordarte lo que quedamos. ¿Cómo lo ves?
+
+  - trigger: ":despedida"
+    label: "Despedida"
+    replace: |
+      Un abrazo y hasta pronto.

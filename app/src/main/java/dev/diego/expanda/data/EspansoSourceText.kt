@@ -66,12 +66,16 @@ object EspansoSourceText {
             lineIndentAt(source, span.start),
             eol(source),
         )
-        val suffixNeedsBreak = span.endExclusive < source.length &&
+        val original = source.substring(span.start, span.endExclusive)
+        // Keep the line breaks the original item ended with: a trailing `|` block scalar at the
+        // end of the file needs its final newline, or the replacement loses it on every save.
+        val originalBreaks = original.substring(original.trimEnd('\r', '\n').length)
+        val suffixNeedsBreak = originalBreaks.isEmpty() && span.endExclusive < source.length &&
             source[span.endExclusive] != '\r' && source[span.endExclusive] != '\n'
         return source.replaceRange(
             span.start,
             span.endExclusive,
-            prepared + if (suffixNeedsBreak) eol(source) else "",
+            prepared + originalBreaks + if (suffixNeedsBreak) eol(source) else "",
         )
     }
 
@@ -266,7 +270,10 @@ object EspansoSourceText {
             if (trimmed.startsWith('#') || COMMENT_AFTER_VALUE.containsMatchIn(unquoted)) {
                 return true
             }
-            if (YAML_ANCHOR_OR_ALIAS.containsMatchIn(unquoted) || FLOW_COLLECTION.containsMatchIn(unquoted)) {
+            if (YAML_ANCHOR_OR_ALIAS.containsMatchIn(unquoted)) return true
+            // Flow lists of plain or quoted scalars (`triggers: [":br", ";br"]`) are regenerated
+            // safely by the visual exporter; any other flow collection needs Source editing.
+            if (FLOW_COLLECTION.containsMatchIn(unquoted) && !SAFE_FLOW_SCALAR_LIST.matches(unquoted)) {
                 return true
             }
             if (BLOCK_SCALAR.containsMatchIn(unquoted)) {
@@ -353,4 +360,16 @@ object EspansoSourceText {
     private val YAML_ANCHOR_OR_ALIAS = Regex("""(?:^|\s)[&*][A-Za-z0-9_-]+""")
     private val FLOW_COLLECTION =
     Regex("""^\s*(?:-\s*)?[A-Za-z_][A-Za-z0-9_-]*\s*:\s*[\[{]""")
+
+    /**
+     * Flow sequence of scalars under a match key that the visual exporter owns. The line must be
+     * checked after [stripQuotedScalars], so quoted items appear as `""` or `''`.
+     */
+    private val SAFE_FLOW_SCALAR_LIST: Regex = run {
+        val plainBody = """(?:[^\[\]{},#'":]|:(?=\S))*"""
+        val scalar = """(?:""|''|(?::(?=\S)|[^\[\]{},#&*!|>'"\s:])$plainBody)"""
+        Regex(
+            """^\s*(?:-\s*)?(?:triggers|trigger|search_terms|tags)\s*:\s*\[\s*(?:$scalar(?:\s*,\s*$scalar)*\s*,?\s*)?]\s*$""",
+        )
+    }
 }

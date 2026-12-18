@@ -1,0 +1,69 @@
+# Email and meetings.
+matches:
+  - trigger: ":signature"
+    label: "Signature with form"
+    replace: |
+      Kind regards,
+      {{s.name}}
+      {{s.role}}
+    vars:
+      - name: s
+        type: form
+        params:
+          layout: |
+            Name: [[name]]
+            Role: [[role]]
+
+  - trigger: ":meeting"
+    label: "Meeting proposal"
+    replace: |
+      Hi,
+
+      Would a meeting about {{m.topic}} on {{m.date}} at {{m.time}} work for you?
+    vars:
+      - name: m
+        type: form
+        params:
+          layout: |
+            Topic: [[topic]]
+            Date: [[date]]
+            Time: [[time]]
+
+  - trigger: ":followup"
+    label: "Follow-up"
+    replace: |
+      Hi {{f.name}},
+
+      Just following up on {{f.topic}}. Any updates?
+
+      Thanks.
+    vars:
+      - name: f
+        type: form
+        params:
+          layout: |
+            Name: [[name]]
+            Topic: [[topic]]
+
+  - trigger: ":support"
+    label: "Support reply"
+    replace: |
+      Hi,
+
+      Regarding ticket {{s.ticket}}, its status is: {{s.status}}.
+
+      Kind regards.
+    vars:
+      - name: s
+        type: form
+        params:
+          layout: |
+            Ticket: [[ticket]]
+            Status: [[status]]
+          fields:
+            status:
+              type: choice
+              values:
+                - Resolved
+                - In progress
+                - Needs more info

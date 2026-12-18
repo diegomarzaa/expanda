@@ -4,15 +4,11 @@
     <string name="accessibility_service_description">Detecta abreviaturas escritas en campos editables y las reemplaza con fragmentos guardados únicamente en este dispositivo. Ignora campos de contraseña.</string>
     <string name="process_text_label">Acciones de Expanda</string>
     <string name="qs_tile_label">Activar/desactivar Expanda</string>
-    <string name="helper_ime_label">Teclado auxiliar de Expanda</string>
-    <string name="helper_ime_subtype_label">Snippets y Portapapeles</string>
 
     <string name="nav_snippets">Snippets</string>
-    <string name="nav_clipboard">Portapapeles</string>
-    <string name="nav_actions">Acciones</string>
     <string name="nav_plugins">Plugins</string>
     <string name="nav_settings">Ajustes</string>
-    <string name="source_open_action">Abrir código fuente YAML de Espanso</string>
+    <string name="source_open_action">Abrir archivos de Espanso</string>
 
     <string name="action_back">Atrás</string>
     <string name="action_cancel">Cancelar</string>
@@ -24,15 +20,9 @@
     <string name="action_preview">Vista previa</string>
     <string name="action_reset">Restablecer</string>
 
-    <string name="clipboard_history_title">Historial local del portapapeles</string>
-    <string name="clipboard_history_subtitle">Guarda el texto copiado solo en el dispositivo. Los textos sensibles y contraseñas se ignoran automáticamente.</string>
     <string name="clipboard_clear_unpinned">Limpiar no fijados</string>
     <string name="clipboard_search_hint">Buscar en el portapapeles</string>
-    <string name="clipboard_disabled_empty">El historial está desactivado. Activa el interruptor superior para guardar lo que copies.</string>
     <string name="clipboard_no_search_matches">No hay entradas que coincidan con tu búsqueda.</string>
-    <string name="clipboard_empty_state">El texto que copies aparecerá aquí. Fija elementos clave para conservarlos.</string>
-    <string name="clipboard_pinned_header">Fijados</string>
-    <string name="clipboard_recent_header">Recientes</string>
     <string name="clipboard_clear_unpinned_confirm_title">¿Eliminar entradas no fijadas?</string>
     <string name="clipboard_clear_unpinned_confirm_body">Se borrarán las entradas recientes. Los elementos fijados seguirán guardados.</string>
     <string name="clipboard_copied_toast">Copiado al portapapeles</string>
@@ -45,8 +35,6 @@
     <string name="plugins_quick_capture_internal_hint">Las notas se guardan ahora en almacenamiento interno. Vincula una carpeta de bóveda Obsidian o Markdown abajo.</string>
     <string name="plugins_quick_capture_linked_hint">Carpeta vinculada. Quick Capture añade notas Markdown con marca temporal en esa carpeta.</string>
     <string name="plugins_quick_capture_pick_folder">Elegir carpeta de bóveda</string>
-    <string name="plugins_helper_ime_title">Teclado auxiliar (Helper IME)</string>
-    <string name="plugins_helper_ime_desc">Activa el teclado auxiliar de Expanda en Ajustes de idioma del sistema para pegar imágenes PNG directamente.</string>
     <string name="plugins_section_builtin">Módulos oficiales incluidos</string>
     <string name="plugins_section_packs">Paquetes declarativos (.zip)</string>
     <string name="plugins_install_zip">Instalar paquete .zip</string>
@@ -61,11 +49,12 @@
     <string name="plugins_open_catalog_docs">Ver guía</string>
     <string name="plugins_catalog_offline_note">Expanda nunca solicita permiso INTERNET. Consulta docs/plugins-registry.json o importa paquetes por SAF.</string>
 
-    <string name="playground_title">Zona de diagnóstico</string>
-    <string name="playground_open_action">Abrir zona de diagnóstico</string>
+    <string name="playground_title">Zona de pruebas</string>
+    <string name="playground_open_action">Abrir zona de pruebas</string>
     <string name="playground_diagnostics_title">Traza de expansión</string>
     <string name="playground_editor_hint">Escribe un trigger aquí (ej. :hi o ,dt)…</string>
     <string name="playground_open_overlay">Abrir panel flotante</string>
+    <string name="playground_service_disconnected">Servicio desconectado. Desactiva y reactiva Expanda en Accesibilidad. Hasta entonces solo funciona la vista previa.</string>
     <string name="playground_service_disabled">El servicio de accesibilidad está apagado; el diagnóstico simula el motor igualmente.</string>
     <string name="playground_service_ready">Servicio de accesibilidad activo; escribe abajo para probar expansiones y su traza.</string>
     <string name="playground_simulated_app_label">App simulada</string>
@@ -74,9 +63,9 @@
     <string name="onboarding_skip">Saltar</string>
     <string name="onboarding_step1_title">Escribe menos, todo en tu móvil</string>
     <string name="onboarding_step1_body">Expanda convierte atajos en plantillas, fechas, formularios, acciones y notas Markdown para cualquier app.</string>
-    <string name="onboarding_step1_privacy_note">100% sin conexión: sin permiso de red, sin telemetría e ignora automáticamente las contraseñas.</string>
+    <string name="onboarding_step1_privacy_note" formatted="false">100% sin conexión: sin permiso de red, sin telemetría e ignora automáticamente las contraseñas.</string>
     <string name="onboarding_step2_title">Activa el servicio de accesibilidad</string>
-    <string name="onboarding_step2_body">Expanda necesita el permiso de accesibilidad para detectar abreviaturas y sustituirlas al escribir.</string>
+    <string name="onboarding_step2_body">Activa Expanda en Accesibilidad para que pueda expandir tus atajos en otras apps.</string>
     <string name="onboarding_restricted_hint">Si la opción aparece bloqueada en instalaciones externas, abre Info. de la app (⋮) y activa Permitir ajustes restringidos.</string>
     <string name="onboarding_service_active">¡El servicio de accesibilidad ya está activo!</string>
     <string name="onboarding_open_accessibility">Abrir ajustes de accesibilidad</string>
@@ -85,19 +74,16 @@
     <string name="onboarding_try_hint">Escribe %1$s aquí…</string>
     <string name="onboarding_fill_trigger_btn">Insertar ejemplo %1$s</string>
     <string name="onboarding_first_expansion_done">¡Funciona! Puedes volver a probarlo.</string>
-    <string name="onboarding_step4_title">Sugerencias, Portapapeles y Plugins</string>
-    <string name="onboarding_step4_body">Ajusta la barra flotante de sugerencias, activa módulos experimentales o instala recetas cuando quieras.</string>
+    <string name="onboarding_step4_title">Qué más puedes hacer</string>
+    <string name="onboarding_step4_body">Algunas cosas útiles para explorar. Puedes abrir cualquiera ahora o más tarde.</string>
     <string name="onboarding_get_started">Empezar</string>
 
-    <string name="settings_capabilities_title">Capacidades del dispositivo y ciclo de vida</string>
+    <string name="settings_capabilities_title">Compatibilidad del dispositivo</string>
     <string name="settings_playground_subtitle">Prueba atajos y comprueba por qué expanden o fallan</string>
-    <string name="settings_triggers_title">Atajos de búsqueda y paleta de comandos</string>
-    <string name="settings_search_trigger_label">Atajo de búsqueda rápida (#15, opcional)</string>
-    <string name="settings_palette_trigger_label">Atajo de paleta de comandos</string>
     <string name="settings_folder_permission_lost">Permiso de carpeta vinculada revocado</string>
     <string name="settings_relink_folder">Volver a vincular carpeta</string>
     <string name="settings_undo_import_title">Deshacer última importación</string>
-    <string name="settings_undo_import_subtitle">Restaura la instantánea guardada justo antes de la importación anterior</string>
-    <string name="settings_strict_espanso_title">Exportación estricta para Espanso</string>
-    <string name="settings_strict_espanso_subtitle">Oculta los campos x_expanda: al exportar YAML para máxima compatibilidad en escritorio</string>
+    <string name="settings_undo_import_subtitle">Vuelve a cómo estaban tus snippets antes de la última importación.</string>
+    <string name="settings_strict_espanso_title">Exportar solo Espanso estándar</string>
+    <string name="settings_strict_espanso_subtitle">Quita los datos exclusivos de Expanda para que el YAML exportado funcione en Espanso de escritorio.</string>
 </resources>

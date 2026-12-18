@@ -1,5 +1,6 @@
 package dev.diego.expanda.ui
 
+import dev.diego.expanda.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -57,7 +59,7 @@ internal fun regexCaptureCatalog(pattern: String): RegexCaptureCatalog {
             .map { source ->
                 RegexCaptureOption(
                     reference = source.name,
-                    label = "Named · ${source.name}",
+                    label = source.name,
                     sourceRange = source.range,
                     source = pattern.substring(source.range),
                 )
@@ -83,11 +85,17 @@ internal fun RegexCaptureEditorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialReference == null) "Insert regex capture" else "Edit regex capture") },
+        title = {
+            Text(
+                stringResource(
+                    if (initialReference == null) R.string.editor_capture_title_new else R.string.editor_capture_title_edit,
+                ),
+            )
+        },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    "Parentheses capture the changing parts of a regex. Choose which part to reuse.",
+                    stringResource(R.string.editor_capture_help),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -97,7 +105,7 @@ internal fun RegexCaptureEditorDialog(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Trigger preview", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.editor_capture_preview), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             highlightedRegexPattern(
@@ -109,11 +117,11 @@ internal fun RegexCaptureEditorDialog(
                     }
                 }
                 catalog.error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.editor_capture_invalid), color = MaterialTheme.colorScheme.error)
                 }
                 if (catalog.error == null && catalog.options.isEmpty()) {
                     Text(
-                        "Espanso exposes only named regex captures. Add one such as (?P<number>\\d+), then insert {{number}}.",
+                        stringResource(R.string.editor_capture_none),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -122,7 +130,7 @@ internal fun RegexCaptureEditorDialog(
                         headlineContent = { Text(option.label) },
                         supportingContent = {
                             Text(
-                                "${option.source.ifBlank { "Captured part" }} → {{${option.reference}}}",
+                                "${option.source.ifBlank { stringResource(R.string.editor_capture_part) }} → {{${option.reference}}}",
                                 fontFamily = FontFamily.Monospace,
                             )
                         },
@@ -143,18 +151,18 @@ internal fun RegexCaptureEditorDialog(
                     TextButton(
                         onClick = onDelete,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.editor_delete)) }
                 }
                 TextButton(
                     onClick = onDismiss,
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.editor_cancel)) }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { selected?.let(onSave) },
                 enabled = selected != null,
-            ) { Text(if (initialReference == null) "Insert" else "Save") }
+            ) { Text(stringResource(if (initialReference == null) R.string.editor_insert else R.string.editor_save)) }
         },
     )
 }

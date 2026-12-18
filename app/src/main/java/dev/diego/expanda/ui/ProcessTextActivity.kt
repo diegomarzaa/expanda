@@ -1,6 +1,7 @@
 package dev.diego.expanda.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,13 +20,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.ExpandaApplication
+import dev.diego.expanda.R
 import dev.diego.expanda.engine.ActionDefinition
 import dev.diego.expanda.engine.ActionEngine
+import dev.diego.expanda.ui.settings.AppLocale
 import dev.diego.expanda.ui.theme.ExpandaTheme
 
 class ProcessTextActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     private val selectedText: String by lazy {
         intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
     }
@@ -48,7 +56,7 @@ class ProcessTextActivity : ComponentActivity() {
                             val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             (application as ExpandaApplication).clipboardMonitor.markSelfWrite(value)
                             cb.setPrimaryClip(android.content.ClipData.newPlainText("Expanda text", value))
-                            android.widget.Toast.makeText(this, "Copied transformed text", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(this, getString(R.string.act_process_copied), android.widget.Toast.LENGTH_SHORT).show()
                             finish()
                         } else {
                             returnText(value)
@@ -85,27 +93,27 @@ private fun ActionChooser(
     }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Expanda actions") },
+        title = { Text(stringResource(R.string.act_process_title)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                if (results.isEmpty()) Text("No transformation changes this selection.")
+                if (results.isEmpty()) Text(stringResource(R.string.act_process_no_change))
                 results.forEach { (action, result) ->
                     ListItem(
-                        headlineContent = { Text(action.title) },
-                        supportingContent = { Text(action.description) },
+                        headlineContent = { Text(stringResource(action.titleRes)) },
+                        supportingContent = { Text(stringResource(action.descriptionRes)) },
                         modifier = Modifier.fillMaxWidth(),
                         trailingContent = {
                             TextButton(onClick = { select(result) }) {
-                                Text(if (readOnly) "Copy" else "Use")
+                                Text(stringResource(if (readOnly) R.string.act_copy else R.string.act_use))
                             }
                         },
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

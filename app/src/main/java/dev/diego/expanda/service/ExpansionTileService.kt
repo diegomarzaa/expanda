@@ -1,5 +1,6 @@
 package dev.diego.expanda.service
 
+import dev.diego.expanda.R
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -53,6 +54,7 @@ class ExpansionTileService : TileService() {
                 startActivityAndCollapse(pending)
             } else {
                 @Suppress("DEPRECATION")
+                @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
                 startActivityAndCollapse(intent)
             }
             return
@@ -84,9 +86,9 @@ class ExpansionTileService : TileService() {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = when {
-                    !serviceEnabled -> "Enable service"
-                    active -> "On"
-                    else -> "Off"
+                    !serviceEnabled -> getString(R.string.svc_tile_enable)
+                    active -> getString(R.string.svc_tile_on)
+                    else -> getString(R.string.svc_tile_off)
                 }
             }
             updateTile()

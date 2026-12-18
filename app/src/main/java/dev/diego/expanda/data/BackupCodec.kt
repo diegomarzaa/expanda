@@ -187,7 +187,8 @@ object BackupCodec {
         commandPaletteTrigger = if (json.has("commandPaletteTrigger")) {
             json.optString("commandPaletteTrigger")
         } else {
-            ";;"
+            // Backups older than the palette setting: the value they had was the default at the time.
+            SettingsRepository.DEFAULT_COMMAND_PALETTE_TRIGGER
         },
         strictEspansoExport = json.optBoolean("strictEspansoExport", false),
     )

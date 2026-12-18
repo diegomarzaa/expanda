@@ -49,14 +49,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import dev.diego.expanda.R
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -76,6 +75,8 @@ import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.EspansoSourceText
 import dev.diego.expanda.data.EspansoYamlCodec
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private data class SourceStatus(val text: String, val error: Boolean = false)
 
@@ -93,6 +94,7 @@ internal fun SnippetSourceScreen(
     onSyncFolder: ((Result<Int>) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val sourceFocusRequester = remember { FocusRequester() }
     var selectedPath by remember(initialPath, files) {
@@ -153,7 +155,7 @@ internal fun SnippetSourceScreen(
             EspansoYamlCodec.decode(draft.text.removePrefix("\uFEFF"), file.relativePath)
             file.copy(content = draft.text)
         }.onFailure {
-            status = SourceStatus(it.message ?: "Invalid Espanso YAML", error = true)
+            status = SourceStatus(it.message ?: resources.getString(R.string.ui_source_invalid_yaml), error = true)
         }.getOrNull()
     }
 
@@ -161,8 +163,8 @@ internal fun SnippetSourceScreen(
         runCatching {
             context.getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText(label, text))
-        }.onSuccess { status = SourceStatus("$label copied") }
-            .onFailure { status = SourceStatus("Could not copy: ${it.message}", error = true) }
+        }.onSuccess { status = SourceStatus(resources.getString(R.string.ui_source_copied, label)) }
+            .onFailure { status = SourceStatus(resources.getString(R.string.ui_source_copy_failed, it.message.orEmpty()), error = true) }
     }
 
     fun openExternal() {
@@ -170,27 +172,27 @@ internal fun SnippetSourceScreen(
         val file = selected ?: return
         val uri = EspansoFolderAccess.findFileUri(context, tree, file.relativePath)
         if (uri == null) {
-            status = SourceStatus("Sync the linked folder before opening this file.", error = true)
+            status = SourceStatus(resources.getString(R.string.ui_source_sync_first), error = true)
             return
         }
         val intent = Intent(Intent.ACTION_EDIT).apply {
             setDataAndType(uri, "text/yaml")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, "Open YAML with")
+        val chooser = Intent.createChooser(intent, resources.getString(R.string.ui_source_open_with))
         runCatching { context.startActivity(chooser) }
-            .onFailure { status = SourceStatus("No app can edit this YAML file.", error = true) }
+            .onFailure { status = SourceStatus(resources.getString(R.string.ui_source_no_editor), error = true) }
     }
 
     fun syncFolder() {
         if (linkedFolderUri == null || changed || saving || syncing) return
         syncing = true
-        status = SourceStatus("Syncing from folder…")
+        status = SourceStatus(resources.getString(R.string.ui_syncing))
         onSyncFolder { result ->
             syncing = false
             status = result.fold(
-                onSuccess = { count -> SourceStatus("Synced $count matches from the folder") },
-                onFailure = { error -> SourceStatus("Sync failed: ${error.message ?: "Unknown error"}", error = true) },
+                onSuccess = { count -> SourceStatus(resources.getString(R.string.ui_source_synced, count)) },
+                onFailure = { error -> SourceStatus(resources.getString(R.string.ui_sync_failed, error.message ?: resources.getString(R.string.ui_error_unknown)), error = true) },
             )
         }
     }
@@ -202,10 +204,10 @@ internal fun SnippetSourceScreen(
         topBar = {
             if (!embedded) {
                 TopAppBar(
-                    title = { Text("Espanso source") },
+                    title = { Text(resources.getString(R.string.ui_source_title)) },
                     navigationIcon = {
                         IconButton(onClick = ::leave) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, resources.getString(R.string.action_back))
                         }
                     },
                     actions = {
@@ -214,7 +216,7 @@ internal fun SnippetSourceScreen(
                                 onClick = { validate()?.let { pendingDocument = it } },
                                 enabled = changed && !saving && !syncing && selected != null,
                             ) {
-                                Icon(Icons.Default.Check, contentDescription = "Save source")
+                                Icon(Icons.Default.Check, contentDescription = resources.getString(R.string.ui_source_save_desc))
                             }
                         }
                     },
@@ -234,7 +236,7 @@ internal fun SnippetSourceScreen(
                                 Text(" Guide")
                             }
                             OutlinedButton(
-                                onClick = { copy("Espanso source", draft.text) },
+                                onClick = { copy(resources.getString(R.string.ui_source_title), draft.text) },
                                 modifier = Modifier.weight(1f),
                                 enabled = selected != null,
                             ) {
@@ -288,7 +290,7 @@ internal fun SnippetSourceScreen(
                         onClick = { validate()?.let { pendingDocument = it } },
                         enabled = changed && !saving && !syncing && selected != null,
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = "Save source")
+                        Icon(Icons.Default.Check, contentDescription = resources.getString(R.string.ui_source_save_desc))
                     }
                 }
             }
@@ -312,7 +314,7 @@ internal fun SnippetSourceScreen(
                                         selectedPath = file.relativePath
                                         if (file.relativePath != initialPath) highlightedRange = null
                                     } else {
-                                        status = SourceStatus("Save or discard this file before switching.", error = true)
+                                        status = SourceStatus(resources.getString(R.string.ui_source_unsaved_switch), error = true)
                                     }
                                 },
                                 label = { Text(file.relativePath) },
@@ -325,9 +327,9 @@ internal fun SnippetSourceScreen(
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (linkedFolderUri == null) {
-                        "No source files yet. Create a snippet from the list, or link a folder above to use existing .yml files."
+                        resources.getString(R.string.ui_source_empty_none)
                     } else {
-                        "No .yml files found in the linked folder. Sync the folder or add files there."
+                        resources.getString(R.string.ui_source_empty_folder)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -390,7 +392,7 @@ internal fun SnippetSourceScreen(
         }
         AlertDialog(
             onDismissRequest = { if (!saving) pendingDocument = null },
-            title = { Text("Save ${document.relativePath}?") },
+            title = { Text(resources.getString(R.string.ui_save_file_title, document.relativePath)) },
             text = { Text("${decoded.matches.size} matches and ${decoded.globalVariables.size} global variables are valid.") },
             confirmButton = {
                 Button(
@@ -400,19 +402,19 @@ internal fun SnippetSourceScreen(
                             saving = false
                             result.onSuccess { count ->
                                 savedSource = draft.text
-                                status = SourceStatus("Saved $count matches without reformatting the file")
+                                status = SourceStatus(resources.getString(R.string.ui_source_saved, count))
                                 pendingDocument = null
                             }.onFailure {
-                                status = SourceStatus(it.message ?: "Could not save source", error = true)
+                                status = SourceStatus(it.message ?: resources.getString(R.string.ui_source_save_failed), error = true)
                                 pendingDocument = null
                             }
                         }
                     },
                     enabled = !saving,
-                ) { Text("Save") }
+                ) { Text(resources.getString(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDocument = null }, enabled = !saving) { Text("Cancel") }
+                TextButton(onClick = { pendingDocument = null }, enabled = !saving) { Text(resources.getString(R.string.action_cancel)) }
             },
         )
     }
@@ -421,7 +423,7 @@ internal fun SnippetSourceScreen(
         SourceGuideDialog(
             onDismiss = { showGuide = false },
             onCopyPrompt = {
-                copy("Espanso AI editing prompt", espansoAiPrompt(selected?.relativePath.orEmpty(), draft.text))
+                copy(resources.getString(R.string.ui_source_ai_prompt_label), espansoAiPrompt(selected?.relativePath.orEmpty(), draft.text))
                 showGuide = false
             },
         )
@@ -430,30 +432,32 @@ internal fun SnippetSourceScreen(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard source changes?") },
-            text = { Text("Edits made since the last save will be lost.") },
-            confirmButton = { Button(onClick = onDismiss) { Text("Discard") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+            title = { Text(resources.getString(R.string.ui_source_discard_title)) },
+            text = { Text(resources.getString(R.string.ui_source_discard_body)) },
+            confirmButton = { Button(onClick = onDismiss) { Text(resources.getString(R.string.ui_discard)) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(resources.getString(R.string.ui_keep_editing)) } },
         )
     }
 }
 
 @Composable
 private fun SourceGuideDialog(onDismiss: () -> Unit, onCopyPrompt: () -> Unit) {
+    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.AutoAwesome, null) },
-        title = { Text("Source and AI guide") },
+        title = { Text(resources.getString(R.string.ui_guide_title)) },
         text = {
             Column(
                 Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                GuideBlock("Plain-text .yml", "These are normal editable files in the folder you choose.")
-                GuideBlock("Espanso format", "They use the same match-set .yml format as the Espanso desktop app.")
-                GuideBlock("Safe editing", "Ask for a complete file and keep comments and unrelated matches unchanged.")
-                GuideBlock("Folder sync", "Sync from the linked folder before editing when another device or app changed its files.")
-                GuideBlock("Documentation", "The same source works with the official Espanso match documentation.")
+                GuideBlock(resources.getString(R.string.ui_guide_plain_title), resources.getString(R.string.ui_guide_plain_body))
+                GuideBlock(resources.getString(R.string.ui_guide_format_title), resources.getString(R.string.ui_guide_format_body))
+                GuideBlock(resources.getString(R.string.ui_guide_safe_title), resources.getString(R.string.ui_guide_safe_body))
+                GuideBlock(resources.getString(R.string.ui_guide_sync_title), resources.getString(R.string.ui_guide_sync_body))
+                GuideBlock(resources.getString(R.string.ui_guide_docs_title), resources.getString(R.string.ui_guide_docs_body))
             }
         },
         confirmButton = {
@@ -462,7 +466,7 @@ private fun SourceGuideDialog(onDismiss: () -> Unit, onCopyPrompt: () -> Unit) {
                 Text(" Copy AI prompt")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(resources.getString(R.string.ui_close)) } },
     )
 }
 
@@ -474,6 +478,8 @@ private fun SourceFolderControls(
     onChooseFolder: () -> Unit,
     onSyncFolder: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -491,14 +497,14 @@ private fun SourceFolderControls(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (linked) "Snippet folder linked" else "Stored in Expanda",
+                        if (linked) resources.getString(R.string.ui_folder_linked_title) else resources.getString(R.string.ui_stored_in_app),
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         if (linked) {
-                            "Edits here are written back to the linked folder."
+                            resources.getString(R.string.ui_folder_linked_body)
                         } else {
-                            "Snippets live inside the app. Link a folder anytime to sync with Espanso desktop or other tools."
+                            resources.getString(R.string.ui_stored_body)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -521,13 +527,13 @@ private fun SourceFolderControls(
                         enabled = !changed && !busy,
                     ) {
                         Icon(Icons.Default.Sync, null)
-                        Text(" Sync folder")
+                        Text(resources.getString(R.string.ui_sync_folder))
                     }
                 }
             }
             if (changed) {
                 Text(
-                    "Save or discard this file before changing or syncing the folder.",
+                    resources.getString(R.string.ui_source_unsaved_folder),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream
  * filesystem directories via Robolectric (no mocked repositories).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = android.app.Application::class)
 class WorkspacePersistenceContractTest {
 
     private fun withWorkspace(block: suspend (Context, ExpandaDatabase, MatchRepository, SettingsRepository, EspansoSourceRepository) -> Unit) {
@@ -38,6 +38,7 @@ class WorkspacePersistenceContractTest {
         val sourceRepo = EspansoSourceRepository(context, matchRepo, settingsRepo, Dispatchers.IO)
         try {
             runBlocking {
+                settingsRepo.resetLinkedFolderForTest()
                 block(context, db, matchRepo, settingsRepo, sourceRepo)
             }
         } finally {

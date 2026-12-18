@@ -83,7 +83,7 @@ Set them up once. Save yourself thousands of taps.
 
 **Everyday use**
 - Works in any editable field, across all your apps (plus Android 14+ Accessibility IME support)
-- Suggestion popup as you type, global Command Palette (`;;`), and configurable inline search (`#15`)
+- Suggestion popup as you type, global Command Palette (`,,`), and configurable inline search (`#15`)
 - Backspace right after an expansion to undo it
 - Local **Clipboard** history tab with pinning, search, and automatic filtering of sensitive clips
 - Quick Settings tile to pause/resume Expanda without opening the app
@@ -94,10 +94,10 @@ Set them up once. Save yourself thousands of taps.
 - Offline **Actions** catalog (case transforms, URL encode/decode, Base64, sorting, math evaluation, Quick Capture)
 - **Diagnostic Playground** explaining step by step why a trigger matched or failed without recording sensitive text
 
-**Obsidian-style Plugins & Recipe Gallery**
-- Toggle built-in capabilities (*Command Palette*, *Quick Capture to Markdown*, *Tasker / Termux Automation Bridge*, opt-in *Usage Statistics*, experimental *Image Snippets* & *Helper IME*) with a single-tap **Safe Mode**
-- Install zero-code **Declarative `.zip` Packs** or external v1 Companion APK plugins with explicit capability consent, SHA-256 certificate pinning, and fault circuit isolation — see [docs/PLUGINS.md](docs/PLUGINS.md)
-- Installable offline **Recipe Gallery** and offline community catalog ([docs/plugins-registry.json](docs/plugins-registry.json))
+**Plugins & snippet packs**
+- Toggle built-in capabilities (*Suggestions*, *Command Palette*, *Text actions*, *Clipboard history*, *Quick Capture to Markdown*, opt-in *Usage Statistics*, experimental *Image Snippets*) with a single-tap **Safe Mode**
+- External companion APK plugins (protocol v1) with explicit capability consent, SHA-256 certificate pinning and fault isolation — see [docs/PLUGINS.md](docs/PLUGINS.md)
+- Categorized offline **snippet packs** with a YAML preview, plus declarative `.zip` packs
 
 **Sync, backup & languages**
 - Source-first Espanso YAML (`x_expanda:` round-trip fidelity + *Strict Espanso export* toggle) and bidirectional SAF folder sync
@@ -113,7 +113,6 @@ Expanda uses only the minimum Android capabilities needed to expand text offline
 | Accessibility service | Reads changes in active editable fields and replaces matching shortcuts. Password fields are ignored. |
 | Battery optimization prompt (`foss` flavor only) | Opens Android battery settings in GitHub/F-Droid builds (`play` flavor omits `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). |
 | Vibration | Provides optional haptic feedback after an expansion. |
-| Optional Helper IME | Zero-QWERTY companion keyboard enabled only on demand for direct PNG pasting. |
 
 The Accessibility service is a special Android service capability rather than a network permission. Core Expanda **never** declares `INTERNET`, `ACCESS_NETWORK_STATE`, or `QUERY_ALL_PACKAGES`, so it has no accounts, analytics, or remote telemetry. See [PRIVACY.md](PRIVACY.md), [PERMISSIONS.md](PERMISSIONS.md), and [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
@@ -168,3 +167,5 @@ Bug reports, documentation improvements, localizations, plugin packs, and pull r
 ## License
 
 Expanda 0.3.0 and later are free software under [GNU GPLv3](LICENSE). If you distribute a modified build, you must provide its corresponding source under the same license. The published 0.2.0 release remains available under MIT.
+
+Third-party assets: the editor's variable icons use a subset of Google's [Material Symbols](https://github.com/google/material-design-icons) font, licensed under the Apache License 2.0 (see `app/src/main/assets/licenses/MaterialSymbols-Apache-2.0.txt`).

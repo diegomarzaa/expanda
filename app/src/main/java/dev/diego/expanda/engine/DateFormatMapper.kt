@@ -16,7 +16,7 @@ data class DateFormatPreset(
  * Shared Espanso strftime formatter and Java DateTimeFormatter mapper (#3).
  *
  * Used by both runtime template rendering ([TemplateRenderer]) and UI format previews
- * ([TemplateTokenToolbar]) to guarantee identical output across all locales and timezones.
+ * (the variable editor in ui.variables) to guarantee identical output across all locales and timezones.
  */
 object DateFormatMapper {
 

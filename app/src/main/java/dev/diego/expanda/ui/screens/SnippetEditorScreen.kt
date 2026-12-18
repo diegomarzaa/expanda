@@ -1,61 +1,45 @@
 package dev.diego.expanda.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,33 +47,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.diego.expanda.R
 import dev.diego.expanda.data.MatchOptions
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.TemplateSelectionMode
@@ -98,27 +67,53 @@ import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.TriggerActivation
 import dev.diego.expanda.data.TriggerKind
 import dev.diego.expanda.data.UppercaseStyle
+import dev.diego.expanda.engine.EditableVariableType
+import dev.diego.expanda.engine.TemplatePreview
 import dev.diego.expanda.engine.TemplateTokenEditor
 import dev.diego.expanda.engine.TemplateTokenSpan
+import dev.diego.expanda.engine.VariableDraft
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.ui.variables.HelperText
+import dev.diego.expanda.ui.variables.TemplateVariableSheet
+import dev.diego.expanda.ui.variables.TransformVariableSheet
+import dev.diego.expanda.ui.variables.VariablesListDialog
+import dev.diego.expanda.ui.variables.quickDefaultDraft
+import dev.diego.expanda.ui.variables.uniqueVariableName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-
-private val VISUAL_EDITABLE_VARIABLE_TYPES = setOf("echo", "date", "choice", "random", "clipboard", "form", "match")
-private val PORTABLE_VARIABLE_TYPES = VISUAL_EDITABLE_VARIABLE_TYPES + setOf("counter", "uuid", "contact", "plugin")
 
 private data class VariableEditTarget(
     val variable: TemplateVariable,
     val global: Boolean,
 )
 
+/** [span] is null when a new capture is being inserted at the caret. */
 private data class RegexCaptureEditTarget(
     val replacementIndex: Int,
-    val span: TemplateTokenSpan,
+    val span: TemplateTokenSpan?,
 )
+
+/** Bottom sheets opened from the setting rows of the editor. */
+private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION }
+
+/** The editable type behind an insert chip, or null for chips that insert text directly. */
+private fun QuickInsert.editableKind(): EditableVariableType? = when (this) {
+    QuickInsert.DATE -> EditableVariableType.DATE
+    QuickInsert.COUNTER -> EditableVariableType.COUNTER
+    QuickInsert.ASK -> EditableVariableType.CHOICE
+    QuickInsert.RANDOM -> EditableVariableType.RANDOM
+    QuickInsert.FORM -> EditableVariableType.FORM
+    QuickInsert.MATCH -> EditableVariableType.MATCH
+    QuickInsert.UUID -> EditableVariableType.UUID
+    QuickInsert.CONTACT -> EditableVariableType.CONTACT
+    QuickInsert.PLUGIN -> EditableVariableType.PLUGIN
+    QuickInsert.TEXT -> EditableVariableType.TEXT
+    else -> null
+}
+
+private val TEMPLATE_TOKEN = Regex("""\{\{[^{}]+\}\}|\$\|\$""")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,11 +126,18 @@ internal fun SnippetEditorScreen(
     activePluginIds: Set<String> = emptySet(),
     captureTargets: List<CaptureTargetConfig> = emptyList(),
     onSaveImageBytes: ((String, ByteArray) -> Result<String>)? = null,
+    onOpenPlugins: (() -> Unit)? = null,
+    initialReplacement: String? = null,
     onDismiss: () -> Unit,
     onSave: (TextMatch) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboardPlaceholder = stringResource(R.string.editor_preview_clipboard)
+    val noneLabel = stringResource(R.string.editor_value_none)
+    val regexLabel = stringResource(R.string.editor_regex_title)
+    val yesLabel = stringResource(R.string.editor_shortcut_yes)
+    val noLabel = stringResource(R.string.editor_shortcut_no)
 
     var triggerText by remember(initial) { mutableStateOf(initial?.trigger.orEmpty()) }
     var triggerKind by remember(initial) { mutableStateOf(initial?.triggers?.firstOrNull()?.kind ?: TriggerKind.TEXT) }
@@ -148,10 +150,13 @@ internal fun SnippetEditorScreen(
     }
     var replacementFields by remember(initial) {
         mutableStateOf(
-            initial?.replacements.orEmpty().ifEmpty { listOf("") }.map(::TextFieldValue),
+            initial?.replacements.orEmpty()
+                .ifEmpty { listOf(initialReplacement.orEmpty()) }
+                .map(::TextFieldValue),
         )
     }
     var selectionMode by remember(initial) { mutableStateOf(initial?.selectionMode ?: TemplateSelectionMode.FIRST) }
+    var enabled by remember(initial) { mutableStateOf(initial?.enabled ?: true) }
     var label by remember(initial) { mutableStateOf(initial?.label.orEmpty()) }
     var comment by remember(initial) { mutableStateOf(initial?.comment.orEmpty()) }
     var tags by remember(initial) { mutableStateOf(initial?.tags.orEmpty()) }
@@ -175,17 +180,19 @@ internal fun SnippetEditorScreen(
     var variableEditTarget by remember(initial) { mutableStateOf<VariableEditTarget?>(null) }
     var readOnlyVariableTarget by remember(initial) { mutableStateOf<VariableEditTarget?>(null) }
     var captureEditTarget by remember(initial) { mutableStateOf<RegexCaptureEditTarget?>(null) }
-    var showAdvanced by remember(initial) { mutableStateOf(false) }
-    var activeTemplateIndex by remember(initial) { mutableStateOf<Int?>(null) }
+    var createKind by remember(initial) { mutableStateOf<EditableVariableType?>(null) }
+    var showInsertSheet by remember(initial) { mutableStateOf(false) }
+    var showVariablesList by remember(initial) { mutableStateOf(false) }
+    var activePanel by remember(initial) { mutableStateOf<EditorPanel?>(null) }
+    var showDiscardDialog by remember(initial) { mutableStateOf(false) }
+    var activeTemplateIndex by remember(initial) { mutableStateOf(0) }
 
     var imagePath by remember(initial) { mutableStateOf(initial?.imagePath) }
     var captureTargetId by remember(initial) { mutableStateOf(initial?.captureTargetId) }
-    var intentAction by remember(initial) { mutableStateOf(initial?.intentAction.orEmpty()) }
 
     val imagePluginActive = BuiltInPlugins.IMAGE_SNIPPETS in activePluginIds
     val quickCaptureActive = BuiltInPlugins.QUICK_CAPTURE in activePluginIds
-    val automationActive = BuiltInPlugins.AUTOMATION_BRIDGE in activePluginIds
-    val showPluginHooks = imagePluginActive || quickCaptureActive || automationActive
+    val onExpansionVisible = imagePluginActive || quickCaptureActive
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && onSaveImageBytes != null) {
@@ -209,14 +216,15 @@ internal fun SnippetEditorScreen(
         }
     }
 
+    val portableTypes = EditableVariableType.entries.map { it.type }.toSet()
     val compatibilityWarnings = (
         initial?.compatibilityWarnings.orEmpty().filterNot { warning ->
             warning.startsWith("Variable type '") &&
                 warning.contains("not executed", ignoreCase = true)
-        } + variables.filterNot { it.type.lowercase() in PORTABLE_VARIABLE_TYPES }.map { variable ->
+        } + variables.filterNot { it.type.lowercase() in portableTypes }.map { variable ->
             "Variable type '${variable.type}' is retained but is not executed on Android."
         }
-    ).distinct()
+        ).distinct()
 
     LaunchedEffect(caseSensitive) {
         if (caseSensitive) propagateCase = false
@@ -225,19 +233,22 @@ internal fun SnippetEditorScreen(
         if (propagateCase) caseSensitive = false
     }
 
-    val focusManager = LocalFocusManager.current
     val captureCatalog = remember(triggerKind, triggerText) {
         if (triggerKind == TriggerKind.REGEX) regexCaptureCatalog(triggerText) else null
     }
+    val regexError = triggerKind == TriggerKind.REGEX && captureCatalog?.error != null
     val availableTags = availableSnippets
         .flatMap { it.tags }
         .distinctBy(String::lowercase)
         .sortedWith(String.CASE_INSENSITIVE_ORDER)
-    val showReplacementSelection = hasMultipleConfiguredReplacements(
-        replacementFields.map(TextFieldValue::text),
+    val showReplacementSelection = hasMultipleConfiguredReplacements(replacementFields.map(TextFieldValue::text))
+    val captureAvailable = triggerKind == TriggerKind.REGEX
+    val allVariables = variables + globalVariables
+    val tokenTransformation = templateTokenVisualTransformation(
+        variables,
+        globalVariables,
+        captureCatalog?.namedCaptures.orEmpty(),
     )
-
-    BackHandler(onBack = onDismiss)
 
     LaunchedEffect(showReplacementSelection) {
         if (!showReplacementSelection) selectionMode = TemplateSelectionMode.FIRST
@@ -248,7 +259,7 @@ internal fun SnippetEditorScreen(
     }
 
     fun insertIntoActiveReplacement(token: String) {
-        val index = activeTemplateIndex ?: 0
+        val index = activeTemplateIndex.coerceIn(0, replacementFields.lastIndex)
         val current = replacementFields.getOrNull(index) ?: return
         val result = TemplateTokenEditor.insert(
             current.text,
@@ -257,6 +268,93 @@ internal fun SnippetEditorScreen(
             token,
         )
         updateReplacement(index, TextFieldValue(result.text, TextRange(result.cursor)))
+    }
+
+    fun openVariableTarget(variable: TemplateVariable, global: Boolean) {
+        if (VariableDraft.fromVariable(variable) != null) {
+            variableEditTarget = VariableEditTarget(variable, global)
+        } else {
+            readOnlyVariableTarget = VariableEditTarget(variable, global)
+        }
+    }
+
+    /** Applies a user edit to one text; a tapped variable or capture opens its editor. */
+    fun editReplacement(index: Int, nextValue: TextFieldValue) {
+        val replacement = replacementFields[index]
+        val changed = atomicTemplateValueChange(replacement, nextValue)
+        // The caret never rests inside a token: a tap on a pill lands inside it (see
+        // TokenOffsetMap.toOriginal), opens that variable below and leaves the caret after it.
+        val inside = if (changed.selection.collapsed) {
+            TemplateTokenEditor.tokenContaining(changed.text, changed.selection.end)
+        } else {
+            null
+        }
+        val updated = if (inside != null) changed.copy(selection = TextRange(inside.endExclusive)) else changed
+        updateReplacement(index, updated)
+        if (
+            inside != null &&
+            changed.text == replacement.text
+        ) {
+            val name = TemplateTokenEditor.variableNameAt(changed.text, changed.selection.end)
+            val localVariable = variables.firstOrNull { it.name == name }
+            val globalVariable = globalVariables.firstOrNull { it.name == name }
+            val capture = if (triggerKind == TriggerKind.REGEX) {
+                TemplateTokenEditor.captureReferenceAt(
+                    changed.text,
+                    changed.selection.end,
+                    captureCatalog?.namedCaptures.orEmpty(),
+                )
+            } else {
+                null
+            }
+            when {
+                localVariable != null -> openVariableTarget(localVariable, global = false)
+                globalVariable != null -> openVariableTarget(globalVariable, global = true)
+                capture != null -> captureEditTarget = RegexCaptureEditTarget(index, capture)
+            }
+        }
+    }
+
+    fun insertClipboard() {
+        val existing = allVariables.firstOrNull { it.type.equals("clipboard", ignoreCase = true) }
+        if (existing != null) {
+            insertIntoActiveReplacement("{{${existing.name}}}")
+        } else {
+            val clipboard = TemplateVariable(
+                name = uniqueVariableName("clipboard", allVariables.map { it.name.lowercase() }.toSet()),
+                type = EditableVariableType.CLIPBOARD.type,
+                paramsJson = "{}",
+                injectVars = true,
+            )
+            variables = variables + clipboard
+            insertIntoActiveReplacement("{{${clipboard.name}}}")
+        }
+    }
+
+    /** Creates a variable from [draft] with its default name and inserts it at the caret. */
+    fun insertNewVariable(draft: VariableDraft) {
+        val name = uniqueVariableName(draft.type.defaultName, allVariables.map { it.name.lowercase() }.toSet())
+        val created = draft.toVariable(name, null, injectVars = true)
+        variables = variables + created
+        insertIntoActiveReplacement("{{${created.name}}}")
+    }
+
+    /** A tap opens the chip's sheet (or inserts a plain token); a long press uses the default values. */
+    fun quickInsert(option: QuickInsert, longPress: Boolean) {
+        val kind = option.editableKind()
+        when {
+            option == QuickInsert.CURSOR -> insertIntoActiveReplacement("\$|\$")
+            option == QuickInsert.CLIPBOARD -> insertClipboard()
+            option == QuickInsert.NEWLINE -> insertIntoActiveReplacement("\n")
+            option == QuickInsert.CAPTURE -> captureEditTarget = RegexCaptureEditTarget(activeTemplateIndex, null)
+            option == QuickInsert.TRANSFORM -> showInsertSheet = true
+            option == QuickInsert.SAVED -> showVariablesList = true
+            kind == null -> Unit
+            else -> {
+                val preset = if (longPress) quickDefaultDraft(kind, yesLabel, noLabel) else null
+                if (preset != null) insertNewVariable(preset) else createKind = kind
+            }
+        }
     }
 
     fun rewriteVariableReferences(oldName: String, newName: String?) {
@@ -275,437 +373,503 @@ internal fun SnippetEditorScreen(
         }
     }
 
-    fun openVariableTarget(variable: TemplateVariable, global: Boolean) {
-        val target = VariableEditTarget(variable, global)
-        if (variable.type.lowercase() in VISUAL_EDITABLE_VARIABLE_TYPES) {
-            variableEditTarget = target
+    /** Keeps a variable in the list it belongs to, moving it between local and global scope if needed. */
+    fun storeVariable(original: TemplateVariable?, wasGlobal: Boolean, updated: TemplateVariable, nowGlobal: Boolean) {
+        val sameScope = original != null && wasGlobal == nowGlobal
+        if (nowGlobal) {
+            onGlobalVariablesChanged(
+                if (sameScope) {
+                    globalVariables.map { if (it.name == original?.name) updated else it }
+                } else {
+                    globalVariables.filterNot { it.name == original?.name } + updated
+                },
+            )
+            if (!sameScope) variables = variables.filterNot { it.name == original?.name }
         } else {
-            readOnlyVariableTarget = target
+            variables = if (sameScope) {
+                variables.map { if (it.name == original?.name) updated else it }
+            } else {
+                variables.filterNot { it.name == original?.name } + updated
+            }
+            if (!sameScope && original != null) {
+                onGlobalVariablesChanged(globalVariables.filterNot { it.name == original.name })
+            }
         }
     }
+
+    fun deleteVariable(variable: TemplateVariable, global: Boolean) {
+        if (global) {
+            onGlobalVariablesChanged(globalVariables.filterNot { it.name == variable.name })
+        } else {
+            variables = variables.filterNot { it.name == variable.name }
+        }
+        rewriteVariableReferences(variable.name, null)
+    }
+
+    /** The snippet as it would be saved with the current form values. */
+    fun buildMatch(): TextMatch {
+        val replacements = replacementFields.map { it.text }
+        val caseOptions = MatchOptions(
+            activation = if (instant) TriggerActivation.IMMEDIATE else TriggerActivation.DELIMITER,
+            delimiters = delimiters,
+            caseSensitive = caseSensitive,
+            leftWord = leftWord,
+            rightWord = rightWord,
+            propagateCase = propagateCase,
+            uppercaseStyle = uppercaseStyle,
+        ).normalizedCase()
+        return (initial ?: TextMatch(
+            triggers = listOf(MatchTrigger(triggerText.trim())),
+            replacements = replacements,
+        )).copy(
+            triggers = buildList {
+                add(MatchTrigger(triggerText.trim(), triggerKind))
+                otherTriggers.lineSequence().map(String::trim).filter(String::isNotBlank)
+                    .forEach { value ->
+                        if (value.startsWith("regex:")) {
+                            value.removePrefix("regex:").takeIf(String::isNotBlank)
+                                ?.let { add(MatchTrigger(it, TriggerKind.REGEX)) }
+                        } else {
+                            add(MatchTrigger(value, TriggerKind.TEXT))
+                        }
+                    }
+            },
+            replacements = replacements,
+            selectionMode = if (showReplacementSelection) selectionMode else TemplateSelectionMode.FIRST,
+            enabled = enabled,
+            label = label,
+            comment = comment.trim().ifBlank { null },
+            tags = tags,
+            searchTerms = searchTerms.split(',').map(String::trim).filter(String::isNotBlank).toSet(),
+            vars = variables,
+            compatibilityWarnings = compatibilityWarnings,
+            includedPackages = includedPackages,
+            excludedPackages = excludedPackages,
+            options = caseOptions,
+            imagePath = imagePath?.takeIf(String::isNotBlank),
+            captureTargetId = captureTargetId?.takeIf(String::isNotBlank),
+            // intentAction is kept as stored: the automation bridge has no editor any more.
+        )
+    }
+
+    // Snapshot of the form as it opened; any difference counts as an unsaved change.
+    // Timestamps default to "now" in TextMatch, so they are ignored when comparing.
+    val baseline = remember(initial) { buildMatch().copy(createdAt = 0L, updatedAt = 0L) }
+    val isDirty = buildMatch().copy(createdAt = 0L, updatedAt = 0L) != baseline
+
+    fun requestClose() {
+        if (isDirty) showDiscardDialog = true else onDismiss()
+    }
+
+    BackHandler { requestClose() }
 
     val canSave = triggerText.isNotBlank() && (
         replacementFields.firstOrNull()?.text?.isNotEmpty() == true ||
             !imagePath.isNullOrBlank() ||
             !captureTargetId.isNullOrBlank() ||
-            intentAction.isNotBlank()
+            !initial?.intentAction.isNullOrBlank()
         )
 
+    val previewSource = replacementFields.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+    val previewText = remember(previewSource, allVariables, availableSnippets, clipboardPlaceholder) {
+        if (TEMPLATE_TOKEN.containsMatchIn(previewSource)) {
+            TemplatePreview.render(
+                template = previewSource,
+                variables = allVariables,
+                snippets = availableSnippets.filterNot { snippet -> snippet.id == initial?.id },
+                clipboardText = clipboardPlaceholder,
+            )
+        } else {
+            ""
+        }
+    }
+
+    val activationSummary = if (instant) {
+        stringResource(R.string.editor_opt_instant)
+    } else {
+        stringResource(R.string.editor_opt_after_separator)
+    }
+    val caseSummary = stringResource(
+        when {
+            propagateCase -> R.string.editor_case_copy
+            caseSensitive -> R.string.editor_case_exact
+            else -> R.string.editor_case_any
+        },
+    )
+    val appsSummary = when {
+        includedPackages.isNotEmpty() -> stringResource(R.string.editor_scope_count_only, includedPackages.size)
+        excludedPackages.isNotEmpty() -> stringResource(R.string.editor_scope_count_except, excludedPackages.size)
+        else -> stringResource(R.string.editor_scope_all)
+    }
+    val variantsSummary = if (replacementFields.size > 1) {
+        stringResource(R.string.editor_variants_count, replacementFields.size)
+    } else {
+        stringResource(R.string.editor_variants_single)
+    }
+    val expansionSummary = onExpansionSummary(
+        activePluginIds = activePluginIds,
+        imagePath = imagePath,
+        captureTargets = captureTargets,
+        captureTargetId = captureTargetId,
+    )
+    val otherTriggerCount = otherTriggers.lineSequence().count { it.isNotBlank() }
+    val otherTriggersSummary = if (otherTriggerCount == 0) {
+        noneLabel
+    } else {
+        pluralStringResource(R.plurals.editor_triggers_count, otherTriggerCount, otherTriggerCount)
+    }
+
+    // The IME is padded once, on the list below. The Scaffold reserves system bars and cutouts only;
+    // counting the keyboard here as well would add a second, keyboard-sized gap.
     Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
         topBar = {
-            Column(
-                Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                        Text(
-                            if (initial == null) "Create snippet" else "Edit snippet",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+            TopAppBar(
+                title = {
+                    Text(stringResource(if (initial == null) R.string.editor_title_new else R.string.editor_title_edit))
+                },
+                navigationIcon = {
+                    IconButton(onClick = ::requestClose) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.editor_back))
                     }
-                }
-            }
+                },
+                actions = {
+                    TextButton(
+                        enabled = canSave,
+                        onClick = { onSave(buildMatch()) },
+                    ) {
+                        Text(stringResource(R.string.editor_save), fontWeight = FontWeight.SemiBold)
+                    }
+                },
+            )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().imePadding()) {
-                    activeTemplateIndex?.let { _ ->
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            Text("Insert into replacement", style = MaterialTheme.typography.labelLarge)
-                            TemplateTokenToolbar(
-                                modifier = Modifier.fillMaxWidth(),
-                                snippets = availableSnippets.filterNot { it.id == initial?.id },
-                                variables = variables,
-                                globalVariables = globalVariables,
-                                onVariablesChanged = { variables = it },
-                                onGlobalVariablesChanged = onGlobalVariablesChanged,
-                                onVariableReferencesChanged = ::rewriteVariableReferences,
-                                regexPattern = triggerText.takeIf { triggerKind == TriggerKind.REGEX },
-                                onInsert = ::insertIntoActiveReplacement,
-                            )
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(
-                            enabled = canSave,
-                            onClick = {
-                                val replacements = replacementFields.map { it.text }
-                                val caseOptions = MatchOptions(
-                                    activation = if (instant) TriggerActivation.IMMEDIATE else TriggerActivation.DELIMITER,
-                                    delimiters = delimiters,
-                                    caseSensitive = caseSensitive,
-                                    leftWord = leftWord,
-                                    rightWord = rightWord,
-                                    propagateCase = propagateCase,
-                                    uppercaseStyle = uppercaseStyle,
-                                ).normalizedCase()
-                                onSave(
-                                    (initial ?: TextMatch(
-                                        triggers = listOf(MatchTrigger(triggerText.trim())),
-                                        replacements = replacements,
-                                    )).copy(
-                                        triggers = buildList {
-                                            add(MatchTrigger(triggerText.trim(), triggerKind))
-                                            otherTriggers.lineSequence().map(String::trim).filter(String::isNotBlank)
-                                                .forEach { value ->
-                                                    if (value.startsWith("regex:")) {
-                                                        value.removePrefix("regex:").takeIf(String::isNotBlank)
-                                                            ?.let { add(MatchTrigger(it, TriggerKind.REGEX)) }
-                                                    } else {
-                                                        add(MatchTrigger(value, TriggerKind.TEXT))
-                                                    }
-                                                }
-                                        },
-                                        replacements = replacements,
-                                        selectionMode = if (showReplacementSelection) {
-                                            selectionMode
-                                        } else {
-                                            TemplateSelectionMode.FIRST
-                                        },
-                                        label = label,
-                                        comment = comment.trim().ifBlank { null },
-                                        tags = tags,
-                                        searchTerms = searchTerms.split(',').map(String::trim).filter(String::isNotBlank).toSet(),
-                                        vars = variables,
-                                        compatibilityWarnings = compatibilityWarnings,
-                                        includedPackages = includedPackages,
-                                        excludedPackages = excludedPackages,
-                                        options = caseOptions,
-                                        imagePath = imagePath?.takeIf(String::isNotBlank),
-                                        captureTargetId = captureTargetId?.takeIf(String::isNotBlank),
-                                        intentAction = intentAction.trim().ifBlank { null },
-                                    ),
-                                )
-                            },
-                        ) {
-                            Icon(Icons.Default.Check, null)
-                            Text("Save")
-                        }
-                    }
-                }
-            }
-        },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize().imePadding().padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (compatibilityWarnings.isNotEmpty()) {
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.editor_compat_title),
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        compatibilityWarnings.forEach { warning ->
                             Text(
-                                "Espanso compatibility warning",
+                                "• $warning",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.SemiBold,
                             )
-                            compatibilityWarnings.forEach { warning ->
-                                Text(
-                                    "• $warning",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                )
-                            }
                         }
                     }
                 }
             }
-            item {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) activeTemplateIndex = null
-                    },
-                    label = { Text("Name (optional)") },
-                    singleLine = true,
-                )
-            }
-            item {
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) activeTemplateIndex = null
-                    },
-                    label = { Text("Comment / notes (optional)") },
-                    singleLine = true,
-                )
-            }
+
             item {
                 OutlinedTextField(
                     value = triggerText,
                     onValueChange = { triggerText = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) activeTemplateIndex = null },
-                    label = { Text(if (triggerKind == TriggerKind.REGEX) "Regex trigger" else "Trigger") },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.editor_trigger_label)) },
+                    placeholder = { Text(stringResource(R.string.editor_trigger_placeholder)) },
+                    supportingText = if (regexError) ({ Text(stringResource(R.string.editor_capture_invalid)) }) else null,
+                    isError = regexError,
                     singleLine = true,
                     trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text("Use regular expression matching") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        triggerKind = if (triggerKind == TriggerKind.REGEX) TriggerKind.TEXT else TriggerKind.REGEX
-                                        if (triggerKind == TriggerKind.REGEX) instant = true
-                                    },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (triggerKind == TriggerKind.REGEX) {
-                                            "Regular expression trigger enabled"
-                                        } else {
-                                            "Use a regular expression trigger"
-                                        }
-                                    },
-                                ) {
-                                    Text(
-                                        ".*",
-                                        color = if (triggerKind == TriggerKind.REGEX) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (triggerKind == TriggerKind.REGEX) FontWeight.Bold else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                            IconButton(onClick = {
-                                focusManager.clearFocus()
-                                activeTemplateIndex = null
-                                showAdvanced = !showAdvanced
-                            }) {
-                                Icon(
-                                    if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    if (showAdvanced) "Hide matching options" else "Show matching options",
-                                )
-                            }
-                        }
+                        IconToggleButton(
+                            checked = triggerKind == TriggerKind.REGEX,
+                            onCheckedChange = { enabledRegex ->
+                                triggerKind = if (enabledRegex) TriggerKind.REGEX else TriggerKind.TEXT
+                                if (enabledRegex) instant = true
+                            },
+                            colors = IconButtonDefaults.iconToggleButtonColors(
+                                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                            modifier = Modifier.semantics { contentDescription = regexLabel },
+                            content = {
+                                Text(".*", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                            },
+                        )
                     },
-                )
-            }
-            if (showAdvanced) {
-                item {
-                    SnippetMatchingOptionsCard(
-                        immediate = instant,
-                        onImmediateChanged = { instant = it },
-                        delimiters = delimiters,
-                        onDelimitersChanged = { delimiters = it },
-                        alternativeTriggers = otherTriggers,
-                        onAlternativeTriggersChanged = { otherTriggers = it },
-                        caseSensitive = caseSensitive,
-                        propagateCase = propagateCase,
-                        onCaseModeChanged = { newCaseSensitive, newPropagateCase ->
-                            caseSensitive = newCaseSensitive
-                            propagateCase = newPropagateCase
-                        },
-                        leftWord = leftWord,
-                        onLeftWordChanged = { leftWord = it },
-                        rightWord = rightWord,
-                        onRightWordChanged = { rightWord = it },
-                        uppercaseStyle = uppercaseStyle,
-                        onUppercaseStyleChanged = { uppercaseStyle = it },
-                        searchTerms = searchTerms,
-                        onSearchTermsChanged = { searchTerms = it },
-                        includedAppCount = includedPackages.size,
-                        excludedAppCount = excludedPackages.size,
-                        onClearAppScope = {
-                            includedPackages = emptySet()
-                            excludedPackages = emptySet()
-                        },
-                        onOpenIncludedApps = {
-                            focusManager.clearFocus()
-                            showIncludedApps = true
-                        },
-                        onOpenExcludedApps = {
-                            focusManager.clearFocus()
-                            showExcludedApps = true
-                        },
-                    )
-                }
-            }
-
-            item {
-                TagEditor(
-                    resetKey = initial?.id,
-                    availableTags = availableTags,
-                    selectedTags = tags,
-                    onTagsChanged = { tags = it },
-                    onFocus = { activeTemplateIndex = null },
                 )
             }
 
             item {
-                Text("Replacements", style = MaterialTheme.typography.titleSmall)
-            }
-            itemsIndexed(replacementFields, key = { index, _ -> "replacement-$index" }) { index, replacement ->
-                OutlinedTextField(
-                    value = replacement,
-                    onValueChange = { nextValue ->
-                        val updated = atomicTemplateValueChange(replacement, nextValue)
-                        updateReplacement(index, updated)
-                        if (
-                            updated.text == replacement.text &&
-                            updated.selection.collapsed &&
-                            updated.selection != replacement.selection
-                        ) {
-                            val name = TemplateTokenEditor.variableNameAt(updated.text, updated.selection.end)
-                            val localVariable = variables.firstOrNull { it.name == name }
-                            val globalVariable = globalVariables.firstOrNull { it.name == name }
-                            val capture = if (triggerKind == TriggerKind.REGEX) {
-                                TemplateTokenEditor.captureReferenceAt(
-                                    updated.text,
-                                    updated.selection.end,
-                                    captureCatalog?.namedCaptures.orEmpty(),
-                                )
-                            } else null
-                            when {
-                                localVariable != null -> openVariableTarget(localVariable, global = false)
-                                globalVariable != null -> openVariableTarget(globalVariable, global = true)
-                                capture != null -> captureEditTarget = RegexCaptureEditTarget(index, capture)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused) activeTemplateIndex = index }
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown || !replacement.selection.collapsed) return@onPreviewKeyEvent false
-                            val result = when (event.key) {
-                                Key.Backspace -> TemplateTokenEditor.deleteBackward(replacement.text, replacement.selection.end)
-                                Key.Delete -> TemplateTokenEditor.deleteForward(replacement.text, replacement.selection.end)
-                                else -> return@onPreviewKeyEvent false
-                            }
-                            if (result.text == replacement.text) false else {
-                                updateReplacement(index, TextFieldValue(result.text, TextRange(result.cursor)))
-                                true
-                            }
-                        },
-                    label = { Text("Replacement #${index + 1}") },
-                    minLines = 3,
-                    visualTransformation = templateTokenVisualTransformation(
-                        variables,
-                        globalVariables,
-                        captureCatalog?.namedCaptures.orEmpty(),
-                    ),
-                    trailingIcon = if (replacementFields.size > 1) ({
-                        IconButton(onClick = {
-                            replacementFields = replacementFields.toMutableList().also { it.removeAt(index) }
-                            activeTemplateIndex = null
-                        }) { Icon(Icons.Default.Delete, "Delete replacement") }
-                    }) else null,
-                )
-            }
-            item {
-                OutlinedButton(onClick = {
-                    replacementFields = replacementFields + TextFieldValue("")
-                    activeTemplateIndex = null
-                }) {
-                    Icon(Icons.Default.Add, null)
-                    Text("Add replacement")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TemplateTextField(
+                        value = replacementFields[0],
+                        onValueChange = { editReplacement(0, it) },
+                        label = stringResource(R.string.editor_replacement_label),
+                        visualTransformation = tokenTransformation,
+                        minLines = 3,
+                        onFocused = { activeTemplateIndex = 0 },
+                    )
+                    QuickInsertRow(captureAvailable = captureAvailable, onInsert = ::quickInsert)
                 }
             }
-            if (showReplacementSelection) {
+
+            if (previewText.isNotBlank()) {
                 item {
-                    ReplacementSelectionCard(
-                        selectionMode = selectionMode,
-                        onSelectionModeChanged = { selectionMode = it },
+                    Text(
+                        stringResource(R.string.editor_preview_arrow, previewText),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (showPluginHooks) {
+
+            item { HorizontalDivider() }
+
+            item {
+                SwitchRow(
+                    title = stringResource(R.string.editor_enabled_title),
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                )
+            }
+
+            item {
+                SettingRow(
+                    icon = Icons.Default.Label,
+                    title = stringResource(R.string.editor_tags_title),
+                    value = tags.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString(", ").ifBlank { noneLabel },
+                    onClick = { activePanel = EditorPanel.TAGS },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Edit,
+                    title = stringResource(R.string.editor_row_name),
+                    value = listOf(label, comment).filter(String::isNotBlank).joinToString(" · ").ifBlank { noneLabel },
+                    onClick = { activePanel = EditorPanel.NAME },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.TouchApp,
+                    title = stringResource(R.string.editor_row_activation),
+                    value = activationSummary,
+                    onClick = { activePanel = EditorPanel.ACTIVATION },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Keyboard,
+                    title = stringResource(R.string.editor_row_other_triggers),
+                    value = otherTriggersSummary,
+                    onClick = { activePanel = EditorPanel.OTHER_TRIGGERS },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.FormatSize,
+                    title = stringResource(R.string.editor_opt_case),
+                    value = caseSummary,
+                    onClick = { activePanel = EditorPanel.CASE },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Apps,
+                    title = stringResource(R.string.editor_opt_apps),
+                    value = appsSummary,
+                    onClick = { activePanel = EditorPanel.APPS },
+                )
+            }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Shuffle,
+                    title = stringResource(R.string.editor_variants_title),
+                    value = variantsSummary,
+                    onClick = { activePanel = EditorPanel.VARIANTS },
+                )
+            }
+            if (onExpansionVisible) {
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                "Plugin hooks",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (imagePluginActive) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    OutlinedButton(
-                                        onClick = { imagePicker.launch("image/*") },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Icon(Icons.Default.Image, null)
-                                        Text(
-                                            if (imagePath.isNullOrBlank()) "  Attach PNG image"
-                                            else "  $imagePath",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    if (!imagePath.isNullOrBlank()) {
-                                        TextButton(onClick = { imagePath = null }) {
-                                            Text("Clear")
-                                        }
-                                    }
-                                }
-                            }
-                            if (quickCaptureActive && captureTargets.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Quick Capture target", style = MaterialTheme.typography.labelLarge)
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        item {
-                                            FilterChip(
-                                                selected = captureTargetId.isNullOrBlank(),
-                                                onClick = { captureTargetId = null },
-                                                label = { Text("None") },
-                                            )
-                                        }
-                                        items(captureTargets) { target ->
-                                            FilterChip(
-                                                selected = captureTargetId == target.id,
-                                                onClick = { captureTargetId = target.id },
-                                                label = { Text(target.name) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (automationActive) {
-                                OutlinedTextField(
-                                    value = intentAction,
-                                    onValueChange = { intentAction = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Automation Bridge action (optional)") },
-                                    placeholder = { Text("tasker:MyTask or broadcast:pkg/action") },
-                                    supportingText = {
-                                        Text("Supports tasker:, broadcast:, activity:, or uri: schemes")
-                                    },
-                                    singleLine = true,
-                                )
-                            }
-                        }
-                    }
+                    SettingRow(
+                        icon = Icons.Default.Bolt,
+                        title = stringResource(R.string.editor_hooks_title),
+                        value = expansionSummary,
+                        onClick = { activePanel = EditorPanel.ON_EXPANSION },
+                    )
                 }
             }
         }
+    }
+
+    when (activePanel) {
+        EditorPanel.TAGS -> EditorBottomSheet(stringResource(R.string.editor_tags_title), { activePanel = null }) {
+            TagEditor(
+                resetKey = initial?.id,
+                availableTags = availableTags,
+                selectedTags = tags,
+                onTagsChanged = { tags = it },
+            )
+        }
+        EditorPanel.NAME -> EditorBottomSheet(stringResource(R.string.editor_row_name), { activePanel = null }) {
+            OutlinedTextField(
+                value = label,
+                onValueChange = { label = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.editor_name_optional)) },
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = comment,
+                onValueChange = { comment = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.editor_comment_label)) },
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = searchTerms,
+                onValueChange = { searchTerms = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.editor_opt_search_terms)) },
+                singleLine = true,
+            )
+        }
+        EditorPanel.ACTIVATION -> EditorBottomSheet(stringResource(R.string.editor_row_activation), { activePanel = null }) {
+            ActivationPanel(
+                immediate = instant,
+                onImmediateChanged = { instant = it },
+                delimiters = delimiters,
+                onDelimitersChanged = { delimiters = it },
+                leftWord = leftWord,
+                onLeftWordChanged = { leftWord = it },
+                rightWord = rightWord,
+                onRightWordChanged = { rightWord = it },
+            )
+        }
+        EditorPanel.OTHER_TRIGGERS -> EditorBottomSheet(stringResource(R.string.editor_row_other_triggers), { activePanel = null }) {
+            OtherTriggersPanel(value = otherTriggers, onValueChange = { otherTriggers = it })
+        }
+        EditorPanel.CASE -> EditorBottomSheet(stringResource(R.string.editor_opt_case), { activePanel = null }) {
+            CasePanel(
+                caseSensitive = caseSensitive,
+                propagateCase = propagateCase,
+                onCaseModeChanged = { newCaseSensitive, newPropagateCase ->
+                    caseSensitive = newCaseSensitive
+                    propagateCase = newPropagateCase
+                },
+                uppercaseStyle = uppercaseStyle,
+                onUppercaseStyleChanged = { uppercaseStyle = it },
+            )
+        }
+        EditorPanel.APPS -> EditorBottomSheet(stringResource(R.string.editor_opt_apps), { activePanel = null }) {
+            AppsPanel(
+                includedAppCount = includedPackages.size,
+                excludedAppCount = excludedPackages.size,
+                onClearAppScope = {
+                    includedPackages = emptySet()
+                    excludedPackages = emptySet()
+                },
+                onOpenIncludedApps = {
+                    activePanel = null
+                    showIncludedApps = true
+                },
+                onOpenExcludedApps = {
+                    activePanel = null
+                    showExcludedApps = true
+                },
+            )
+        }
+        EditorPanel.VARIANTS -> EditorBottomSheet(stringResource(R.string.editor_variants_title), { activePanel = null }) {
+            VariantsPanel(
+                replacements = replacementFields,
+                visualTransformation = tokenTransformation,
+                showSelection = showReplacementSelection,
+                selectionMode = selectionMode,
+                onSelectionModeChanged = { selectionMode = it },
+                onReplacementChanged = { index, value -> editReplacement(index, value) },
+                onReplacementFocused = { activeTemplateIndex = it },
+                onRemoveReplacement = { index ->
+                    replacementFields = replacementFields.toMutableList().also { it.removeAt(index) }
+                    activeTemplateIndex = 0
+                },
+                onAddReplacement = {
+                    replacementFields = replacementFields + TextFieldValue("")
+                    activeTemplateIndex = replacementFields.lastIndex
+                },
+            )
+        }
+        EditorPanel.ON_EXPANSION -> EditorBottomSheet(stringResource(R.string.editor_hooks_title), { activePanel = null }) {
+            OnExpansionPanel(
+                activePluginIds = activePluginIds,
+                imagePath = imagePath,
+                canAttachImage = onSaveImageBytes != null,
+                onAttachImage = { imagePicker.launch("image/*") },
+                onClearImage = { imagePath = null },
+                captureTargets = captureTargets,
+                captureTargetId = captureTargetId,
+                onCaptureTargetChanged = { captureTargetId = it },
+                onOpenPlugins = onOpenPlugins,
+            )
+        }
+        null -> Unit
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text(stringResource(R.string.editor_keep_editing))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.editor_discard), color = MaterialTheme.colorScheme.error)
+                }
+            },
+        )
+    }
+
+    if (showInsertSheet) {
+        TransformVariableSheet(
+            sourceNames = (allVariables.map { it.name } + captureCatalog?.namedCaptures.orEmpty()).distinct(),
+            onInsert = ::insertIntoActiveReplacement,
+            onDismiss = { showInsertSheet = false },
+        )
+    }
+
+    if (showVariablesList) {
+        VariablesListDialog(
+            localVariables = variables,
+            globalVariables = globalVariables,
+            onDismiss = { showVariablesList = false },
+            onInsert = { variable ->
+                insertIntoActiveReplacement("{{${variable.name}}}")
+                showVariablesList = false
+            },
+            onEdit = { variable, global ->
+                showVariablesList = false
+                openVariableTarget(variable, global)
+            },
+        )
+    }
+
+    createKind?.let { kind ->
+        TemplateVariableSheet(
+            variable = null,
+            initialKind = kind,
+            initialGlobal = false,
+            reservedVariables = allVariables,
+            snippets = availableSnippets.filterNot { it.id == initial?.id },
+            onDismiss = { createKind = null },
+            onSave = { _, updated, nowGlobal ->
+                storeVariable(null, wasGlobal = false, updated = updated, nowGlobal = nowGlobal)
+                insertIntoActiveReplacement("{{${updated.name}}}")
+                createKind = null
+            },
+        )
     }
 
     readOnlyVariableTarget?.let { target ->
@@ -715,155 +879,97 @@ internal fun SnippetEditorScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "Type: ${target.variable.type}" +
-                            if (target.global) " (Global variable)" else " (Snippet variable)",
+                        stringResource(
+                            R.string.editor_preserved_type,
+                            target.variable.type,
+                            stringResource(if (target.global) R.string.editor_scope_global else R.string.editor_scope_snippet),
+                        ),
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         target.variable.paramsJson,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     )
-                    Text(
-                        "This portable variable type is preserved verbatim on save and can be edited directly in Source.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    HelperText(stringResource(R.string.editor_preserved_body))
                 }
             },
             confirmButton = {
-                TextButton(onClick = { readOnlyVariableTarget = null }) { Text("OK") }
+                TextButton(onClick = { readOnlyVariableTarget = null }) {
+                    Text(stringResource(R.string.editor_ok))
+                }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
-                        if (target.global) {
-                            onGlobalVariablesChanged(
-                                globalVariables.filterNot { it.name == target.variable.name },
-                            )
-                        } else {
-                            variables = variables.filterNot { it.name == target.variable.name }
-                        }
-                        rewriteVariableReferences(target.variable.name, null)
+                        deleteVariable(target.variable, target.global)
                         readOnlyVariableTarget = null
                     },
                 ) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.editor_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
         )
     }
 
     variableEditTarget?.let { target ->
-        TemplateVariableEditorDialog(
+        TemplateVariableSheet(
             variable = target.variable,
             initialGlobal = target.global,
-            reservedVariables = variables + globalVariables,
+            reservedVariables = allVariables,
             snippets = availableSnippets.filterNot { it.id == initial?.id },
-            onDismiss = {
-                variableEditTarget = null
-            },
-            onSave = { original, updated, saveAsGlobal ->
-                when {
-                    target.global && saveAsGlobal -> {
-                        onGlobalVariablesChanged(
-                            globalVariables.map {
-                                if (it.name == original?.name) updated else it
-                            },
-                        )
-                    }
-                    !target.global && !saveAsGlobal -> {
-                        variables = variables.map {
-                            if (it.name == original?.name) updated else it
-                        }
-                    }
-                    target.global && !saveAsGlobal -> {
-                        onGlobalVariablesChanged(
-                            globalVariables.filterNot {
-                                it.name == original?.name
-                            },
-                        )
-                        variables = variables + updated
-                    }
-                    !target.global && saveAsGlobal -> {
-                        variables = variables.filterNot {
-                            it.name == original?.name
-                        }
-                        onGlobalVariablesChanged(
-                            globalVariables + updated,
-                        )
-                    }
+            onDismiss = { variableEditTarget = null },
+            onSave = { original, updated, nowGlobal ->
+                storeVariable(original, target.global, updated, nowGlobal)
+                if (original != null && original.name != updated.name) {
+                    rewriteVariableReferences(original.name, updated.name)
                 }
-
-                if (
-                    original != null &&
-                    original.name != updated.name
-                ) {
-                    rewriteVariableReferences(
-                        original.name,
-                        updated.name,
-                    )
-                }
-
                 variableEditTarget = null
             },
             onDelete = {
-                if (target.global) {
-                    onGlobalVariablesChanged(
-                        globalVariables.filterNot {
-                            it.name == target.variable.name
-                        },
-                    )
-                } else {
-                    variables = variables.filterNot {
-                        it.name == target.variable.name
-                    }
-                }
-
-                rewriteVariableReferences(
-                    target.variable.name,
-                    null,
-                )
-
+                deleteVariable(target.variable, target.global)
                 variableEditTarget = null
             },
         )
     }
 
     captureEditTarget?.let { target ->
-        val reference = target.span.token.removePrefix("{{").removeSuffix("}}")
+        val existingSpan = target.span
         RegexCaptureEditorDialog(
             pattern = triggerText,
-            initialReference = reference,
+            initialReference = existingSpan?.token?.removePrefix("{{")?.removeSuffix("}}"),
             onDismiss = { captureEditTarget = null },
             onSave = { updatedReference ->
-                val field = replacementFields.getOrNull(target.replacementIndex)
-                if (field != null && target.span.endExclusive <= field.text.length) {
-                    val token = "{{$updatedReference}}"
-                    val text = field.text.replaceRange(target.span.start, target.span.endExclusive, token)
-                    updateReplacement(
-                        target.replacementIndex,
-                        TextFieldValue(text, TextRange(target.span.start + token.length)),
-                    )
+                if (existingSpan == null) {
+                    insertIntoActiveReplacement("{{$updatedReference}}")
+                } else {
+                    val field = replacementFields.getOrNull(target.replacementIndex)
+                    if (field != null && existingSpan.endExclusive <= field.text.length) {
+                        val token = "{{$updatedReference}}"
+                        val text = field.text.replaceRange(existingSpan.start, existingSpan.endExclusive, token)
+                        updateReplacement(
+                            target.replacementIndex,
+                            TextFieldValue(text, TextRange(existingSpan.start + token.length)),
+                        )
+                    }
                 }
                 captureEditTarget = null
             },
-            onDelete = {
-                val field = replacementFields.getOrNull(target.replacementIndex)
-                if (field != null && target.span.endExclusive <= field.text.length) {
-                    val text = field.text.removeRange(target.span.start, target.span.endExclusive)
-                    updateReplacement(
-                        target.replacementIndex,
-                        TextFieldValue(text, TextRange(target.span.start)),
-                    )
+            onDelete = existingSpan?.let { span ->
+                {
+                    val field = replacementFields.getOrNull(target.replacementIndex)
+                    if (field != null && span.endExclusive <= field.text.length) {
+                        val text = field.text.removeRange(span.start, span.endExclusive)
+                        updateReplacement(target.replacementIndex, TextFieldValue(text, TextRange(span.start)))
+                    }
+                    captureEditTarget = null
                 }
-                captureEditTarget = null
             },
         )
     }
 
     if (showIncludedApps) {
         AppExclusionPicker(
-            title = "Allow this snippet only in apps",
+            title = stringResource(R.string.editor_scope_pick_only),
             selectedPackages = includedPackages,
             onDismiss = { showIncludedApps = false },
             onSave = {
@@ -876,7 +982,7 @@ internal fun SnippetEditorScreen(
 
     if (showExcludedApps) {
         AppExclusionPicker(
-            title = "Exclude this snippet from apps",
+            title = stringResource(R.string.editor_scope_pick_except),
             selectedPackages = excludedPackages,
             onDismiss = { showExcludedApps = false },
             onSave = {
@@ -886,224 +992,4 @@ internal fun SnippetEditorScreen(
             },
         )
     }
-}
-
-private fun normalizeToPngBytes(rawBytes: ByteArray): ByteArray {
-    if (
-        rawBytes.size >= 8 &&
-        rawBytes[0] == 0x89.toByte() &&
-        rawBytes[1] == 0x50.toByte() &&
-        rawBytes[2] == 0x4E.toByte() &&
-        rawBytes[3] == 0x47.toByte()
-    ) {
-        return rawBytes
-    }
-    val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
-        ?: error("Unsupported image format; choose a PNG, JPEG, or WebP file")
-    return try {
-        ByteArrayOutputStream().use { out ->
-            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG conversion failed" }
-            out.toByteArray()
-        }
-    } finally {
-        bitmap.recycle()
-    }
-}
-
-@Composable
-private fun templateTokenVisualTransformation(
-    variables: List<TemplateVariable>,
-    globalVariables: List<TemplateVariable>,
-    namedCaptures: Set<String> = emptySet(),
-): VisualTransformation {
-    val colors = MaterialTheme.colorScheme
-    return VisualTransformation { text ->
-        val display = text.text.toCharArray()
-        val tokenMatches = Regex("\\$\\|\\$|\\{\\{[^{}]+\\}\\}|\\{[^{}]+\\}").findAll(text.text).toList()
-        tokenMatches.forEach { match ->
-            if (match.value.startsWith("{{")) {
-                val expression = match.value.removePrefix("{{").removeSuffix("}}")
-                val name = expression.substringBefore('|').substringBefore('.').trim()
-                val variable = variables.firstOrNull { it.name == name }
-                    ?: globalVariables.firstOrNull { it.name == name }
-                if (variable != null) {
-                    val label = "${variableTypeGlyph(variable.type)} $expression"
-                        .padEnd(match.value.length)
-                        .take(match.value.length)
-                    label.forEachIndexed { index, char -> display[match.range.first + index] = char }
-                } else if (expression.toIntOrNull() != null || expression in namedCaptures) {
-                    val label = "# $expression".padEnd(match.value.length).take(match.value.length)
-                    label.forEachIndexed { index, char -> display[match.range.first + index] = char }
-                }
-            }
-        }
-        val highlighted = AnnotatedString.Builder(String(display))
-        tokenMatches.forEach { match ->
-            if (TemplateTokenEditor.isTemplateToken(match.value)) {
-                val expression = match.value.removePrefix("{{").removeSuffix("}}")
-                val name = expression.substringBefore('|').substringBefore('.').trim()
-                val global = globalVariables.any { it.name == name } && variables.none { it.name == name }
-                highlighted.addStyle(
-                    SpanStyle(
-                        color = if (global) colors.onTertiaryContainer else colors.onSecondaryContainer,
-                        background = if (global) colors.tertiaryContainer else colors.secondaryContainer,
-                    ),
-                    match.range.first,
-                    match.range.last + 1,
-                )
-            }
-        }
-        TransformedText(highlighted.toAnnotatedString(), OffsetMapping.Identity)
-    }
-}
-
-private fun variableTypeGlyph(type: String): String = when (type.lowercase()) {
-    "echo" -> "T"
-    "date" -> "◷"
-    "clipboard" -> "▣"
-    "random" -> "⤨"
-    "choice" -> "≡"
-    "form" -> "□"
-    "match" -> "↪"
-    "counter" -> "#"
-    "uuid" -> "✦"
-    "contact" -> "@"
-    "plugin" -> "⚡"
-    else -> "!"
-}
-
-@Composable
-private fun TagEditor(
-    resetKey: Long?,
-    availableTags: List<String>,
-    selectedTags: Set<String>,
-    onTagsChanged: (Set<String>) -> Unit,
-    onFocus: () -> Unit,
-) {
-    var input by remember(resetKey) { mutableStateOf("") }
-    var inputVisible by remember(resetKey) { mutableStateOf(false) }
-    val focusRequester = remember(resetKey) { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val suggestions = availableTags
-        .filterNot { candidate -> selectedTags.any { it.equals(candidate, ignoreCase = true) } }
-        .filter { input.isBlank() || it.contains(input.trim(), ignoreCase = true) }
-        .take(8)
-
-    fun closeInput() {
-        inputVisible = false
-        input = ""
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-    }
-
-    fun addTag(raw: String) {
-        val normalized = raw.trim().removePrefix("#").trim()
-        if (normalized.isBlank()) return
-        val canonical = availableTags.firstOrNull { it.equals(normalized, ignoreCase = true) } ?: normalized
-        onTagsChanged(selectedTags.filterNot { it.equals(canonical, ignoreCase = true) }.toSet() + canonical)
-        closeInput()
-    }
-
-    BackHandler(enabled = inputVisible) { closeInput() }
-    LaunchedEffect(inputVisible) {
-        if (inputVisible) focusRequester.requestFocus()
-    }
-
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Tags",
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                items(selectedTags.sortedWith(String.CASE_INSENSITIVE_ORDER)) { tag ->
-                    InputChip(
-                        selected = true,
-                        onClick = { onTagsChanged(selectedTags.filterNot { it.equals(tag, ignoreCase = true) }.toSet()) },
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .semantics { contentDescription = "Remove tag $tag" },
-                        label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { Icon(Icons.Default.Close, null) },
-                    )
-                }
-            }
-            if (!inputVisible) {
-                IconButton(
-                    onClick = { inputVisible = true },
-                    modifier = Modifier.semantics { contentDescription = "Add tag" },
-                ) {
-                    Icon(Icons.Default.Add, null)
-                }
-            }
-        }
-        if (inputVisible) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { if (it.isFocused) onFocus() },
-                    label = { Text("Add tag") },
-                    placeholder = { Text("Existing or new tag") },
-                    leadingIcon = { Text("#") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { addTag(input) }),
-                )
-                IconButton(
-                    onClick = { addTag(input) },
-                    enabled = input.trim().removePrefix("#").isNotBlank(),
-                    modifier = Modifier.semantics { contentDescription = "Save tag" },
-                ) {
-                    Icon(Icons.Default.Check, null)
-                }
-                IconButton(
-                    onClick = ::closeInput,
-                    modifier = Modifier.semantics { contentDescription = "Cancel adding tag" },
-                ) {
-                    Icon(Icons.Default.Close, null)
-                }
-            }
-            if (suggestions.isNotEmpty()) {
-                LazyRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(suggestions) { tag ->
-                        AssistChip(
-                            onClick = { addTag(tag) },
-                            label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun atomicTemplateValueChange(old: TextFieldValue, next: TextFieldValue): TextFieldValue {
-    val oldCursor = old.selection.end
-    val deletedBackwards = old.selection.collapsed && next.text.length == old.text.length - 1 &&
-        next.selection.end == oldCursor - 1
-    if (deletedBackwards && TemplateTokenEditor.tokenBefore(old.text, oldCursor) != null) {
-        val result = TemplateTokenEditor.deleteBackward(old.text, oldCursor)
-        return TextFieldValue(result.text, TextRange(result.cursor))
-    }
-    return next
 }

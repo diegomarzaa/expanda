@@ -77,6 +77,8 @@ enum class ImportKind(val label: String) {
     TEXPAND("Texpand"),
     TYPING_HERO("Typing Hero"),
     CSV("CSV"),
+    /** Several files picked at once; each one is in [PreparedImport.parts]. */
+    MULTIPLE("Several files"),
 }
 
 data class PreparedImport(
@@ -92,6 +94,7 @@ data class PreparedImport(
     val counters: Map<String, Long> = emptyMap(),
     val plugins: BackupCodec.PluginSnapshot? = null,
     val images: Map<String, String> = emptyMap(),
+    val parts: List<PreparedImport> = emptyList(),
 ) {
     val replacesExistingData: Boolean get() = kind == ImportKind.FULL_BACKUP
     val replacesSnippetLibrary: Boolean get() = replacesExistingData || kind == ImportKind.ESPANSO_FOLDER
@@ -108,12 +111,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val pluginRegistry = app.pluginRegistry
     val sourceFiles: StateFlow<List<EspansoSourceFile>> = sourceRepository.files
     val workspaceState: StateFlow<dev.diego.expanda.data.SourceWorkspaceState> = sourceRepository.workspace
-    val plugins: StateFlow<List<dev.diego.expanda.plugin.PluginRuntimeState>> = pluginRegistry.plugins
+    /** Registry states, with the switches that live in app settings (clipboard history, suggestions) applied. */
+    val plugins: StateFlow<List<dev.diego.expanda.plugin.PluginRuntimeState>> = combine(
+        pluginRegistry.plugins,
+        settingsRepository.settings,
+    ) { list, settings ->
+        list.map { state ->
+            when (state.descriptor.id) {
+                dev.diego.expanda.plugin.BuiltInPlugins.CLIPBOARD_HISTORY -> state.withSwitch(settings.clipboardHistoryEnabled)
+                dev.diego.expanda.plugin.BuiltInPlugins.SUGGESTIONS -> state.withSwitch(settings.suggestionEnabled)
+                dev.diego.expanda.plugin.BuiltInPlugins.USAGE_STATS -> state.withSwitch(settings.statisticsEnabled)
+                else -> state
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val safeMode: StateFlow<Boolean> = pluginRegistry.safeMode
     val captureTargets: StateFlow<List<dev.diego.expanda.plugin.CaptureTargetConfig>> = pluginRegistry.captureTargets
-    val recipes: List<dev.diego.expanda.plugin.RecipePack> get() = dev.diego.expanda.plugin.RecipeGallery.packs
-    val catalogEntries: List<dev.diego.expanda.plugin.RemoteCatalogEntry>
-        get() = dev.diego.expanda.plugin.RecipeGallery.catalogEntries
+    private val snippetPackLibrary = dev.diego.expanda.data.packs.SnippetPackLibrary { path ->
+        getApplication<Application>().assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+    /** Snippet packs for the Snippet packs screen: plugin availability, install state and legacy examples. */
+    val snippetPackCatalog: StateFlow<dev.diego.expanda.data.packs.SnippetPackCatalogState> = combine(
+        repository.matches,
+        sourceFiles,
+        plugins,
+        captureTargets,
+    ) { matches, files, pluginStates, targets ->
+        dev.diego.expanda.data.packs.buildSnippetPackCatalogState(
+            library = snippetPackLibrary,
+            snippets = matches.map { match ->
+                dev.diego.expanda.data.packs.OwnedTriggers(match.triggers.map { it.pattern }, match.sourceFile)
+            },
+            sourceFiles = files.map { it.relativePath },
+            activePluginIds = pluginStates.filter { it.isActive }.map { it.descriptor.id }.toSet(),
+            captureTargetName = targets.firstOrNull()?.name,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, dev.diego.expanda.data.packs.SnippetPackCatalogState())
     private val filters = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String?>>("" to null)
 
     private val actionSettings = combine(
@@ -196,11 +229,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onboardingStore.skip()
     }
 
-    fun installExampleSnippets(onResult: (Result<Int>) -> Unit = {}) = viewModelScope.launch {
-        val result = runCatching { sourceRepository.installExampleSnippets().matches }
-        onResult(result)
-    }
-
+    /** Removes snippets from installs made before packs existed (`_examples.yml`). */
     fun removeExampleSnippets(onResult: (Result<Int>) -> Unit = {}) = viewModelScope.launch {
         val result = runCatching { sourceRepository.removeExampleSnippets().matches }
         onResult(result)
@@ -489,13 +518,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var previousFullBackupSettings: AppSettings? = null
     private var previousFullBackupActions: BackupCodec.ActionSnapshot? = null
 
+    /**
+     * Joins several prepared files into one review. Backups and linked folders replace the
+     * whole library, so they can only be imported on their own.
+     */
+    fun combineImports(parts: List<PreparedImport>): PreparedImport {
+        require(parts.isNotEmpty()) { "No snippets to import" }
+        if (parts.size == 1) return parts.single()
+        require(parts.none { it.replacesSnippetLibrary }) {
+            getApplication<Application>().getString(dev.diego.expanda.R.string.ui_import_backup_alone)
+        }
+        return PreparedImport(
+            kind = ImportKind.MULTIPLE,
+            matches = parts.flatMap { it.matches },
+            globalVariables = parts.flatMap { it.globalVariables }.distinctBy(TemplateVariable::name),
+            issues = parts.flatMap { it.issues },
+            sourceName = "${parts.size} files",
+            parts = parts,
+        )
+    }
+
     fun applyImport(
         prepared: PreparedImport,
         conflictStrategy: ImportConflictStrategy = ImportConflictStrategy.OVERWRITE_EXISTING,
         onResult: (Result<ImportSummary>) -> Unit,
     ) = viewModelScope.launch {
         val result = runCatching {
-            if (prepared.replacesExistingData) {
+            if (prepared.kind == ImportKind.MULTIPLE) {
+                previousFullBackupSettings = null
+                previousFullBackupActions = null
+                // One undo point for the whole batch: undo returns to the library before it.
+                sourceRepository.recordUndoSnapshot(prepared.sourceName)
+                var count = 0
+                val issues = mutableListOf<CompatibilityIssue>()
+                prepared.parts.forEach { part ->
+                    val summary = importPart(part, conflictStrategy, recordUndo = false)
+                    count += summary.imported
+                    issues += summary.issues
+                }
+                ImportSummary(count, issues)
+            } else if (prepared.replacesExistingData) {
                 previousFullBackupSettings = settingsRepository.settings.value
                 previousFullBackupActions = BackupCodec.ActionSnapshot(
                     enabledIds = actionSettingsStore.enabledIds.value,
@@ -526,37 +588,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     prepared.sourceFiles,
                 )
                 ImportSummary(prepared.matches.size, prepared.issues)
-            } else if (prepared.sourceFiles.isNotEmpty() &&
-                (prepared.kind == ImportKind.ESPANSO || prepared.kind == ImportKind.ESPANSO_HUB)
-            ) {
-                previousFullBackupSettings = null
-                previousFullBackupActions = null
-                val imported = sourceRepository.importFiles(
-                    incoming = prepared.sourceFiles,
-                    replaceAll = false,
-                    conflictStrategy = conflictStrategy,
-                    sourceName = prepared.sourceName,
-                )
-                ImportSummary(imported.matches, prepared.issues + imported.issues)
             } else {
                 previousFullBackupSettings = null
                 previousFullBackupActions = null
-                if (prepared.globalVariables.isNotEmpty()) {
-                    val mergedGlobals = (settingsRepository.settings.value.globalVariables + prepared.globalVariables)
-                        .distinctBy(TemplateVariable::name)
-                    runCatching { sourceRepository.saveGlobalVariables(mergedGlobals) }
-                    settingsRepository.setGlobalVariables(mergedGlobals)
-                }
-                val imported = sourceRepository.importMatchesAsSourceFile(
-                    incoming = prepared.matches,
-                    baseName = prepared.sourceName,
-                    conflictStrategy = conflictStrategy,
-                )
-                ImportSummary(prepared.matches.size, prepared.issues + imported.issues)
+                importPart(prepared, conflictStrategy, recordUndo = true)
             }
         }
         onResult(result)
     }
+
+    /** Adds one file's snippets to the library (YAML files keep their own source file). */
+    private suspend fun importPart(
+        prepared: PreparedImport,
+        conflictStrategy: ImportConflictStrategy,
+        recordUndo: Boolean,
+    ): ImportSummary =
+        if (prepared.sourceFiles.isNotEmpty() &&
+            (prepared.kind == ImportKind.ESPANSO || prepared.kind == ImportKind.ESPANSO_HUB)
+        ) {
+            val imported = sourceRepository.importFiles(
+                incoming = prepared.sourceFiles,
+                replaceAll = false,
+                conflictStrategy = conflictStrategy,
+                sourceName = prepared.sourceName,
+                recordUndo = recordUndo,
+            )
+            ImportSummary(imported.matches, prepared.issues + imported.issues)
+        } else {
+            if (prepared.globalVariables.isNotEmpty()) {
+                val mergedGlobals = (settingsRepository.settings.value.globalVariables + prepared.globalVariables)
+                    .distinctBy(TemplateVariable::name)
+                runCatching { sourceRepository.saveGlobalVariables(mergedGlobals) }
+                settingsRepository.setGlobalVariables(mergedGlobals)
+            }
+            val imported = sourceRepository.importMatchesAsSourceFile(
+                incoming = prepared.matches,
+                baseName = prepared.sourceName,
+                conflictStrategy = conflictStrategy,
+                recordUndo = recordUndo,
+            )
+            ImportSummary(prepared.matches.size, prepared.issues + imported.issues)
+        }
 
     fun undoLastImport(onResult: (Result<Int>) -> Unit = {}) = viewModelScope.launch {
         val result = runCatching {
@@ -586,7 +658,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSafeMode(enabled: Boolean) = pluginRegistry.setSafeMode(enabled)
     fun setPluginEnabled(id: String, enabled: Boolean) = runCatching {
-        pluginRegistry.setPluginEnabled(id, enabled)
+        when (id) {
+            dev.diego.expanda.plugin.BuiltInPlugins.CLIPBOARD_HISTORY -> setClipboardHistoryEnabled(enabled)
+            dev.diego.expanda.plugin.BuiltInPlugins.SUGGESTIONS -> setSuggestionEnabled(enabled)
+            dev.diego.expanda.plugin.BuiltInPlugins.USAGE_STATS -> setStatisticsEnabled(enabled)
+            // Text actions have no switch; each action is toggled from the plugin's own screen.
+            dev.diego.expanda.plugin.BuiltInPlugins.TEXT_ACTIONS -> Unit
+            else -> pluginRegistry.setPluginEnabled(id, enabled)
+        }
+        Unit
     }
     fun grantExternalPluginConsent(
         id: String,
@@ -617,17 +697,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun uninstallDeclarativePluginPack(id: String) = pluginRegistry.uninstallDeclarativePack(id)
 
-    fun installRecipe(
-        recipe: dev.diego.expanda.plugin.RecipePack,
-        conflictStrategy: ImportConflictStrategy = ImportConflictStrategy.OVERWRITE_EXISTING,
-        onResult: (Result<ImportSummary>) -> Unit,
+    /** Snippet pack YAML as it will be written, with the capture destination applied. */
+    fun snippetPackYaml(pack: dev.diego.expanda.data.packs.SnippetPack): String =
+        snippetPackLibrary.yaml(pack, captureDestinationFor(pack))
+
+    /** Triggers that a pack would reuse from snippets outside that pack. */
+    fun snippetPackConflicts(packs: List<dev.diego.expanda.data.packs.SnippetPack>): List<String> =
+        packs.flatMap { pack ->
+            val outside = repository.matches.value
+                .filter { it.sourceFile != pack.sourcePath }
+                .flatMap { match -> match.triggers.map { it.pattern } }
+            dev.diego.expanda.data.packs.SnippetPackPlanner
+                .plan(snippetPackLibrary.summary(pack).triggers, outside).conflictingTriggers
+        }.distinctBy(dev.diego.expanda.data.packs.SnippetPackPlanner::normalize)
+
+    /** Writes each pack to its own source file and reports how many snippets were imported. */
+    fun installSnippetPacks(
+        packs: List<dev.diego.expanda.data.packs.SnippetPack>,
+        choice: dev.diego.expanda.data.packs.SnippetConflictChoice,
+        onResult: (Result<Int>) -> Unit,
     ) = viewModelScope.launch {
-        val res = runCatching {
-            val imported = pluginRegistry.installRecipe(recipe, sourceRepository, conflictStrategy)
-            ImportSummary(imported.matches, imported.issues)
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                packs.sumOf { pack ->
+                    val yaml = snippetPackLibrary.yaml(pack, captureDestinationFor(pack))
+                    EspansoYamlCodec.decode(yaml, pack.id, importsResolved = true)
+                    sourceRepository.importFiles(
+                        incoming = listOf(EspansoSourceFile(pack.sourcePath, yaml)),
+                        replaceAll = false,
+                        conflictStrategy = dev.diego.expanda.data.packs.SnippetPackPlanner.strategyFor(choice),
+                        sourceName = pack.id,
+                    ).matches
+                }
+            }
         }
-        onResult(res)
+        onResult(result)
     }
+
+    /** Deletes the snippets that came from [pack]. Snippets the user copied elsewhere are kept. */
+    fun removeSnippetPack(
+        pack: dev.diego.expanda.data.packs.SnippetPack,
+        onResult: (Result<Int>) -> Unit,
+    ) = viewModelScope.launch {
+        val owned = repository.matches.value
+            .filter { it.sourceFile == pack.sourcePath }
+            .sortedByDescending { it.sourceMatchIndex ?: -1 }
+        val result = runCatching {
+            // Highest index first, so the remaining indexes in the same file stay valid.
+            withContext(Dispatchers.IO) { owned.forEach { sourceRepository.deleteMatch(it) } }
+            owned.size
+        }
+        onResult(result)
+    }
+
+    /** Imports the Espanso YAML files of a declarative `.zip` without installing it as a plugin. */
+    /** Installs a declarative snippet pack .zip; snippets whose trigger already exists are skipped. */
+    suspend fun installSnippetPackZip(bytes: ByteArray): Int = withContext(Dispatchers.IO) {
+        val files = dev.diego.expanda.plugin.DeclarativePluginLoader(getApplication()).readSnippetFiles(bytes)
+        sourceRepository.importFiles(
+            incoming = files,
+            replaceAll = false,
+            conflictStrategy = ImportConflictStrategy.SKIP_EXISTING,
+            sourceName = "pack.zip",
+        ).matches
+    }
+
+    fun importSnippetPackZip(bytes: ByteArray, onResult: (Result<Int>) -> Unit) = viewModelScope.launch {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val files = dev.diego.expanda.plugin.DeclarativePluginLoader(getApplication())
+                    .readSnippetFiles(bytes)
+                sourceRepository.importFiles(
+                    incoming = files,
+                    replaceAll = false,
+                    conflictStrategy = ImportConflictStrategy.SKIP_EXISTING,
+                    sourceName = "pack.zip",
+                ).matches
+            }
+        }
+        onResult(result)
+    }
+
+    private fun captureDestinationFor(pack: dev.diego.expanda.data.packs.SnippetPack): String? =
+        if (pack.requiresPluginId == null) null else captureTargets.value.firstOrNull()?.id
 
     fun saveCaptureTargets(targets: List<dev.diego.expanda.plugin.CaptureTargetConfig>) =
         pluginRegistry.saveCaptureTargets(targets)
@@ -689,4 +841,17 @@ private fun uniqueTrigger(base: String, used: Set<String>): String {
         number++
     }
     return candidate
+}
+
+private fun dev.diego.expanda.plugin.PluginRuntimeState.withSwitch(on: Boolean) = when (healthStatus) {
+    // Safe Mode keeps its isolation; the switch cannot bring the module back.
+    dev.diego.expanda.plugin.PluginHealthStatus.ISOLATED_SAFE_MODE -> copy(enabled = false)
+    else -> copy(
+        enabled = on,
+        healthStatus = if (on) {
+            dev.diego.expanda.plugin.PluginHealthStatus.HEALTHY
+        } else {
+            dev.diego.expanda.plugin.PluginHealthStatus.DISABLED
+        },
+    )
 }

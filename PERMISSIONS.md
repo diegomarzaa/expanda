@@ -7,7 +7,7 @@ Expanda requests only the minimum Android capabilities required for offline text
 Android requires an Accessibility service (`ExpansionAccessibilityService`) for cross-app text expansion:
 
 - Observe changes in the active editable field and identify matching triggers (`O(L_max)` on-device trie).
-- Display floating suggestions, forms, choice pickers, clipboard picker, Command Palette (`;;`), or inline search (`#15`).
+- Display floating suggestions, forms, choice pickers, clipboard picker, Command Palette (`,,`), or inline search (`#15`).
 - Commit replacements via direct text replacement, compatibility clipboard paste fallback, or Android 14+ (`API 34+`) `FLAG_INPUT_METHOD_EDITOR` (`xml-v34`).
 
 Expanda skips password fields (`isPassword` / password `inputType` class) and stops immediately when paused or inside excluded apps. Before opening system settings, Expanda presents a clear explanation (`AccessibilityDisclosure`).
@@ -20,10 +20,6 @@ APKs installed outside Google Play may require opening **App info → ⋮ → Al
 
 - **FOSS builds (`foss`):** Declared in `app/src/foss/AndroidManifest.xml` so users on aggressive OEM skins (MIUI/HyperOS, One UI, ColorOS) can jump directly to unrestricted battery settings.
 - **Google Play builds (`play`):** **Omitted completely** from the merged manifest (`ALLOW_DIRECT_BATTERY_EXEMPTION = false`) to maintain strict Play policy compliance; users are guided cleanly through standard App Info settings.
-
-## Optional Experimental Helper IME (`ExpandaHelperImeService`)
-
-An optional zero-QWERTY utility keyboard bundled for users who opt into `experimental.helper_ime` and enable it manually in Android Language & Input settings. Supports direct PNG insertion via `InputConnectionCompat.commitContent` without requesting extra manifest permissions.
 
 ## Plugin IPC Visibility (`dev.diego.expanda.action.PLUGIN_PROVIDER`)
 

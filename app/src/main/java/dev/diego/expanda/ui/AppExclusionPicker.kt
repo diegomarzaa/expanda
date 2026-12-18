@@ -31,11 +31,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import dev.diego.expanda.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 internal data class LaunchableApp(
     val packageName: String,
@@ -103,7 +105,7 @@ internal fun AppExclusionPicker(
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${selected.size} excluded",
+                stringResource(R.string.ui_excluded_count, selected.size),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -113,17 +115,17 @@ internal fun AppExclusionPicker(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, null) },
-                label = { Text("Search apps") },
+                label = { Text(stringResource(R.string.ui_search_apps)) },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(selected = selectedOnly, onClick = { selectedOnly = !selectedOnly }, label = { Text("Selected") })
-                TextButton(onClick = { selected = emptySet() }, enabled = selected.isNotEmpty()) { Text("Clear") }
+                FilterChip(selected = selectedOnly, onClick = { selectedOnly = !selectedOnly }, label = { Text(stringResource(R.string.ui_filter_selected)) })
+                TextButton(onClick = { selected = emptySet() }, enabled = selected.isNotEmpty()) { Text(stringResource(R.string.action_clear)) }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showManual = !showManual }) { Text("Add package") }
+                TextButton(onClick = { showManual = !showManual }) { Text(stringResource(R.string.ui_add_package)) }
             }
             if (showManual) {
                 OutlinedTextField(
@@ -131,8 +133,8 @@ internal fun AppExclusionPicker(
                     onValueChange = { manualPackage = it.trim() },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Package name") },
-                    supportingText = { Text("Advanced fallback, for example com.example.app") },
+                    label = { Text(stringResource(R.string.ui_package_name)) },
+                    supportingText = { Text(stringResource(R.string.ui_package_help)) },
                     trailingIcon = {
                         TextButton(
                             onClick = {
@@ -141,7 +143,7 @@ internal fun AppExclusionPicker(
                                 showManual = false
                             },
                             enabled = manualPackage.isNotBlank(),
-                        ) { Text("Add") }
+                        ) { Text(stringResource(R.string.ui_action_add)) }
                     },
                 )
             }
@@ -173,8 +175,8 @@ internal fun AppExclusionPicker(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = { onSave(selected) }) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                Button(onClick = { onSave(selected) }) { Text(stringResource(R.string.ui_done)) }
             }
         }
     }

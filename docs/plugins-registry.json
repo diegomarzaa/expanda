@@ -2,39 +2,6 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-18",
   "protocolVersion": 1,
-  "offlineNotice": "Expanda core never uses INTERNET permission. Review entries here and import declarative .zip packs via SAF or install signed companion APKs manually.",
-  "entries": [
-    {
-      "id": "expanda.sample-pack",
-      "name": "Sample Declarative Pack",
-      "description": "Community YAML + dynamic variable pack format with zero executable code.",
-      "kind": "Declarative ZIP Pack",
-      "minProtocolVersion": 1,
-      "docsUrl": "https://github.com/diegomarzaa/expanda/tree/main/examples/sample-plugin-pack"
-    },
-    {
-      "id": "expanda.sample-external",
-      "name": "Sample External Provider APK",
-      "description": "Open ContentProvider v1 companion APK template with explicit consent and SHA-256 certificate pinning.",
-      "kind": "External APK Plugin (v1)",
-      "minProtocolVersion": 1,
-      "docsUrl": "https://github.com/diegomarzaa/expanda/tree/main/examples/sample-external-plugin"
-    },
-    {
-      "id": "expanda.tasker-bridge",
-      "name": "Tasker / Termux Companion Guide",
-      "description": "Recipe patterns and Intent examples (tasker:, broadcast:, activity:, uri:) for triggering automations locally.",
-      "kind": "Automation Guide",
-      "minProtocolVersion": 1,
-      "docsUrl": "https://github.com/diegomarzaa/expanda/blob/main/docs/PLUGINS.md"
-    },
-    {
-      "id": "expanda.recipe-obsidian-daily",
-      "name": "Obsidian Daily & Meeting Notes Pack",
-      "description": "Built-in installable recipe with Quick Capture headings, frontmatter, and ISO date triggers.",
-      "kind": "Built-in Recipe",
-      "minProtocolVersion": 1,
-      "docsUrl": "https://github.com/diegomarzaa/expanda/blob/main/docs/PLUGINS.md"
-    }
-  ]
+  "notes": "Catalog file format read by Expanda (Plugins > Explore > Import catalog). Expanda never downloads it: a user imports a .json file they received. Each entry needs id and name; docsUrl must be https. Entries with minProtocolVersion above the app's protocol are listed as needing an update.",
+  "entries": []
 }

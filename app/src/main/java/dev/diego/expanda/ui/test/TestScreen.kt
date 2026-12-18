@@ -1,6 +1,7 @@
 package dev.diego.expanda.ui.test
 
 import android.graphics.Color as AndroidColor
+import androidx.annotation.StringRes
 import android.os.Build
 import android.text.Editable
 import android.text.InputType
@@ -12,41 +13,24 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -64,21 +48,20 @@ import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.service.ExpansionAccessibilityService
 import dev.diego.expanda.service.ExpansionCoordinator
 import dev.diego.expanda.service.ExpansionDiagnosis
+import dev.diego.expanda.ui.settings.ExpandableDetails
 import kotlinx.coroutines.delay
 
-enum class DiagnosticFieldType(val label: String, val inputType: Int, val isPassword: Boolean = false) {
-    TEXT("Text", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),
-    URL("URL", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI),
-    DATE("Date", InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE),
-    EMAIL("Email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
-    PASSWORD("Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, isPassword = true),
+enum class DiagnosticFieldType(@StringRes val labelRes: Int, val inputType: Int, val isPassword: Boolean = false) {
+    TEXT(R.string.act_test_field_text, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),
+    URL(R.string.act_test_field_url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI),
+    DATE(R.string.act_test_field_date, InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE),
+    EMAIL(R.string.act_test_field_email, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
+    PASSWORD(R.string.act_test_field_password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, isPassword = true),
 }
 
 /**
- * Interactive testing & diagnostic playground.
- * Combines a real editable Android EditText (exercising the live AccessibilityService) with
- * real-time step-by-step diagnostics explaining why a trigger succeeds or fails — without
- * storing or logging text in password fields.
+ * "Probar snippets": a large writing area that runs the real engine on what you type, with the
+ * result underneath. Field type is an optional compact chip row; technical details stay folded.
  */
 @Composable
 fun TestScreen(
@@ -87,6 +70,8 @@ fun TestScreen(
     matches: List<TextMatch> = emptyList(),
     settings: AppSettings = AppSettings(),
 ) {
+    val connected by ExpansionAccessibilityService.isConnected.collectAsState()
+    val live = serviceEnabled && connected
     val context = LocalContext.current
     val app = context.applicationContext as? ExpandaApplication
     val colors = MaterialTheme.colorScheme
@@ -98,7 +83,6 @@ fun TestScreen(
     var editor by remember { mutableStateOf<EditText?>(null) }
     var currentText by remember { mutableStateOf("") }
     var currentCursor by remember { mutableIntStateOf(0) }
-    var simulatedApp by remember { mutableStateOf("dev.diego.expanda") }
     var selectedFieldType by remember { mutableStateOf(DiagnosticFieldType.TEXT) }
 
     val coordinator = remember(app) {
@@ -108,18 +92,11 @@ fun TestScreen(
         )
     }
 
-    val diagnosis: ExpansionDiagnosis = remember(
-        currentText,
-        currentCursor,
-        simulatedApp,
-        selectedFieldType,
-        settings,
-        matches,
-    ) {
+    val diagnosis: ExpansionDiagnosis = remember(currentText, currentCursor, selectedFieldType, settings, matches) {
         coordinator.diagnose(
             text = currentText,
             cursor = currentCursor.coerceIn(0, currentText.length),
-            packageName = simulatedApp,
+            packageName = SIMULATED_APP,
             inputType = selectedFieldType.inputType,
             nodeIsPassword = selectedFieldType.isPassword,
             settings = settings,
@@ -143,34 +120,15 @@ fun TestScreen(
     }
 
     Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (serviceEnabled) colors.secondaryContainer else colors.errorContainer,
-            ),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (serviceEnabled) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = if (serviceEnabled) colors.onSecondaryContainer else colors.onErrorContainer,
-                )
-                Text(
-                    if (serviceEnabled) stringResource(R.string.playground_service_ready)
-                    else stringResource(R.string.playground_service_disabled),
-                    color = if (serviceEnabled) colors.onSecondaryContainer else colors.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+        if (!live) {
+            Text(
+                stringResource(if (serviceEnabled) R.string.playground_service_disconnected else R.string.playground_service_disabled),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.error,
+            )
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -178,41 +136,15 @@ fun TestScreen(
                 FilterChip(
                     selected = selectedFieldType == kind,
                     onClick = { selectedFieldType = kind },
-                    label = { Text(kind.label) },
+                    label = { Text(stringResource(kind.labelRes)) },
                 )
             }
         }
 
-        OutlinedTextField(
-            value = simulatedApp,
-            onValueChange = { simulatedApp = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.playground_simulated_app_label)) },
-            singleLine = true,
-        )
-
-        Button(
-            onClick = {
-                editor?.post {
-                    editor?.requestFocus()
-                    editor?.postDelayed(
-                        { ExpansionAccessibilityService.requestSuggestionOverlay() },
-                        90L,
-                    )
-                }
-            },
-            enabled = serviceEnabled,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null)
-            Text("  " + stringResource(R.string.playground_open_overlay))
-        }
-
         Surface(
-            modifier = Modifier.fillMaxWidth().height(180.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             shape = MaterialTheme.shapes.large,
             color = colors.surfaceContainer,
-            tonalElevation = 1.dp,
         ) {
             AndroidView(
                 factory = { ctx ->
@@ -225,7 +157,7 @@ fun TestScreen(
                         inputType = selectedFieldType.inputType
                         isSingleLine = false
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                        contentDescription = "Expanda writing playground"
+                        contentDescription = ctx.getString(R.string.act_test_editor_cd)
                         addTextChangedListener(object : TextWatcher {
                             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) = Unit
                             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) = Unit
@@ -255,66 +187,60 @@ fun TestScreen(
             )
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        if (diagnosis.isSensitiveField) Icons.Default.Lock else Icons.Default.BugReport,
-                        contentDescription = null,
-                        tint = if (diagnosis.isSensitiveField || diagnosis.blockedReason != null) colors.tertiary else colors.primary,
-                    )
-                    Text(
-                        stringResource(R.string.playground_diagnostics_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                when {
+                    diagnosis.matchedTrigger != null -> stringResource(R.string.act_test_status_match, diagnosis.matchedTrigger)
+                    diagnosis.blockedReason != null -> stringResource(R.string.act_test_status_blocked, diagnosis.blockedReason)
+                    else -> stringResource(R.string.act_test_status_waiting)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            diagnosis.previewOutput?.let { out ->
                 Text(
-                    if (diagnosis.matchedTrigger != null) "Match: ${diagnosis.matchedTrigger}"
-                    else "Status: ${diagnosis.blockedReason ?: "Waiting for trigger"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    stringResource(R.string.act_test_preview, out),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = colors.primary,
                 )
-                Text("Delimiter: ${diagnosis.delimiterNote}", style = MaterialTheme.typography.bodySmall)
-                Text("App scope: ${diagnosis.appScopeNote}", style = MaterialTheme.typography.bodySmall)
-                Text("Write strategy: ${diagnosis.replacementStrategy}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        ExpandableDetails(title = stringResource(R.string.act_test_details)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    stringResource(R.string.act_test_detail_delimiter, diagnosis.delimiterNote),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    stringResource(R.string.act_test_detail_scope, diagnosis.appScopeNote),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    stringResource(R.string.act_test_detail_write, diagnosis.replacementStrategy),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (diagnosis.variablesNote.isNotEmpty()) {
                     Text(
-                        "Variables: ${diagnosis.variablesNote.joinToString()}",
+                        stringResource(R.string.act_test_detail_variables, diagnosis.variablesNote.joinToString()),
                         style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                diagnosis.previewOutput?.let { out ->
-                    Text(
-                        "Rendered preview: $out",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.primary,
                     )
                 }
                 if (diagnosis.candidates.isNotEmpty() && diagnosis.matchedTrigger == null) {
                     Text(
-                        "Near matches (${diagnosis.candidates.size}): " +
+                        stringResource(
+                            R.string.act_test_detail_near,
+                            minOf(diagnosis.candidates.size, 3),
                             diagnosis.candidates.take(3).joinToString("; ") { "${it.trigger.pattern}: ${it.failureReason}" },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
                 }
             }
         }
-
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Default.EditNote, contentDescription = null, tint = colors.primary)
-            Text(
-                stringResource(R.string.playground_undo_tip),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
     }
 }
+
+private const val SIMULATED_APP = "dev.diego.expanda"

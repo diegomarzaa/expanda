@@ -7,9 +7,9 @@
   <li>Instant and delimiter-triggered expansion with immediate Backspace undo</li>
   <li>Espanso-compatible YAML source storage with bidirectional SAF folder sync and conflict/undo import controls</li>
   <li>Forms, dates with POSIX locales and relative offsets, counters, UUIDs, random picks, and nested snippets</li>
-  <li>Floating suggestion overlay, Command Palette (;;), and Diagnostic Playground explaining triggers step by step</li>
+  <li>Floating suggestion overlay, Command Palette (,,), and Diagnostic Playground explaining triggers step by step</li>
   <li>Local clipboard history (sensitive items ignored automatically) and offline text actions</li>
-  <li>Modular Plugins hub: Markdown Quick Capture, Tasker/Termux bridge, experimental image snippets, Recipe Gallery, and Safe Mode</li>
+  <li>Plugins hub: suggestions, command palette, text actions, Markdown Quick Capture, experimental image snippets and Safe Mode, plus categorized snippet packs</li>
   <li>Localized in English, Spanish, French, German, and Brazilian Portuguese</li>
 </ul>
 

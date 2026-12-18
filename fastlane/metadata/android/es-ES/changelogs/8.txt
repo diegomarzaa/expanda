@@ -1,6 +1,7 @@
-v0.4.0 — Gran actualización de motor, plugins y UX:
-- Motor trie O(L_max), locales POSIX (#3), BigDecimal y acciones (#11, #12)
-- Plugins: paleta (;;), notas Markdown, Tasker/Termux, recetas y Modo Seguro
-- Fuentes Espanso YAML (#18), vista de conflictos y deshacer importación
-- Zona diagnóstico, UI de 5 pestañas en 5 idiomas (ES/EN/FR/DE/PT-BR)
-- Corregidos portapapeles (#6), URL/contraseñas (#17) e IME API 34+ (#8)
+0.4.0 beta:
+- Pestaña Plugins: sugerencias, paleta de comandos (,,), acciones de texto, portapapeles, captura rápida, Modo seguro
+- Catálogo de paquetes de snippets e importación de varios ficheros con una sola revisión y deshacer
+- Nuevo editor: variables con iconos, toca una para editarla
+- Selector de idioma en la app
+- Motor más rápido, fechas por idioma (#3), mayúsculas inteligentes (#11)
+- Arreglos: importaciones perdidas al editar (#18), aviso de comment (#9), campos de contraseña (#17)

@@ -18,4 +18,4 @@ This folder demonstrates how a standalone companion Android app integrates clean
              plugin: "ext.com.example.expanda.sampleplugin"
              key: "greeting"
      ```
-   - Commands returned by `list_commands` appear in Expanda's Command Palette (`;;`) and execute via `run_command` with a strict **2-second timeout** and automatic **3-failure circuit breaker**.
+   - Commands returned by `list_commands` appear in Expanda's Command Palette (`,,`) and execute via `run_command` with a strict **2-second timeout** and automatic **3-failure circuit breaker**.

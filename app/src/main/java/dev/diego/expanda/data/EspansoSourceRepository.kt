@@ -466,29 +466,6 @@ class EspansoSourceRepository(
         }
     }
 
-    suspend fun installExampleSnippets(): EspansoSourceImportResult = withContext(io) {
-        mutation.withLock {
-            val linked = linkedUri()
-            var current = readAuthoritative()
-            current = ensureBaseFileInWorkspace(current, linked).first
-            val examples = ExampleSnippets.file
-            val base = current.first { it.relativePath == BASE_FILE }
-            val updatedBase = base.copy(content = ExampleSnippets.baseWithImport(base.content))
-            val changed = buildList {
-                add(examples)
-                if (updatedBase.content != base.content) add(updatedBase)
-            }
-            // Keep every existing file (including base.yml) and only overwrite the
-            // ones we actually changed. Previous implementation dropped BASE_FILE
-            // when the import was already present, wiping user snippets (#7).
-            val candidate = current
-                .filterNot { it.relativePath == ExampleSnippets.EXAMPLES_FILE }
-                .map { file -> changed.firstOrNull { it.relativePath == file.relativePath } ?: file }
-                .plus(examples)
-            commit(current, candidate, changed, emptyList())
-        }
-    }
-
     /**
      * Removes the bundled example snippets without touching any user-authored file.
      *

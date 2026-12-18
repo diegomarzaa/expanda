@@ -1,9 +1,7 @@
 package dev.diego.expanda.service
 
-import android.content.ComponentName
 import android.content.Context
 import android.os.Build
-import android.provider.Settings
 import dev.diego.expanda.BuildConfig
 import java.util.Locale
 
@@ -12,8 +10,6 @@ data class DeviceCapabilitySnapshot(
     val distributionFlavor: String,
     val accessibilityEnabled: Boolean,
     val supportsAccessibilityIme: Boolean,
-    val helperImeEnabled: Boolean,
-    val helperImeSelected: Boolean,
     val canRequestBatteryExemption: Boolean,
     val manufacturer: String,
     val hasAggressiveBackgroundLimits: Boolean,
@@ -33,15 +29,6 @@ object DeviceCapabilityInspector {
         val manufacturer = Build.MANUFACTURER.orEmpty()
         val normalized = manufacturer.lowercase(Locale.ROOT)
         val isRestrictiveOem = RESTRICTIVE_OEMS.any { it in normalized }
-        val imeComponent = ComponentName(context, ExpandaHelperImeService::class.java).flattenToString()
-        val enabledImes = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_INPUT_METHODS,
-        ).orEmpty()
-        val defaultIme = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.DEFAULT_INPUT_METHOD,
-        ).orEmpty()
 
         val guidance = when {
             normalized.contains("xiaomi") || normalized.contains("redmi") || normalized.contains("poco") ->
@@ -61,8 +48,6 @@ object DeviceCapabilityInspector {
             distributionFlavor = BuildConfig.DISTRIBUTION_FLAVOR,
             accessibilityEnabled = AccessibilityStatus.isEnabled(context),
             supportsAccessibilityIme = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
-            helperImeEnabled = enabledImes.split(':').any { it.equals(imeComponent, ignoreCase = true) },
-            helperImeSelected = defaultIme.equals(imeComponent, ignoreCase = true),
             canRequestBatteryExemption = BuildConfig.ALLOW_DIRECT_BATTERY_EXEMPTION,
             manufacturer = manufacturer.ifBlank { "Android" },
             hasAggressiveBackgroundLimits = isRestrictiveOem,

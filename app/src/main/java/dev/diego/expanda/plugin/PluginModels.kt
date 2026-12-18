@@ -6,15 +6,15 @@ enum class PluginSource {
     EXTERNAL_APK,
 }
 
-enum class PluginCapability(val title: String, val riskNote: String) {
-    PROVIDE_VARIABLES("Dynamic variables", "Provides computed values for {{variable}} templates"),
-    PROVIDE_COMMANDS("Command Palette commands", "Adds entries to the global ;; command palette"),
-    PROVIDE_SNIPPET_PACKS("Snippet packs", "Supplies curated YAML match sets"),
-    QUICK_CAPTURE_TARGET("Quick Capture notes", "Appends quick notes to linked Markdown folders"),
-    AUTOMATION_ACTION("Automation intents", "Triggers configured Tasker, Termux, or app Intents"),
-    RICH_IMAGE_PASTE("Image snippets", "Attaches local PNG images to snippets and clipboard"),
-    USAGE_STATISTICS("Usage statistics", "Displays local snippet usage breakdown"),
-    HELPER_IME("Helper keyboard IME", "Provides an optional image & clipboard paste keyboard"),
+/** Capabilities a plugin may declare. Human-readable wording lives in the UI layer (`ui/plugins/PluginCopy.kt`). */
+enum class PluginCapability {
+    PROVIDE_VARIABLES,
+    PROVIDE_COMMANDS,
+    PROVIDE_SNIPPET_PACKS,
+    QUICK_CAPTURE_TARGET,
+    RICH_IMAGE_PASTE,
+    USAGE_STATISTICS,
+    HELPER_IME,
 }
 
 enum class PluginHealthStatus {
@@ -64,39 +64,10 @@ data class PluginCommand(
     val payload: String = "",
 )
 
-enum class RecipeCategory(val label: String) {
-    PRODUCTIVITY("Productivity"),
-    DEVELOPER("Developer"),
-    SPANISH("Español"),
-    NOTES("Notes & Obsidian"),
-    AUTOMATION("Automation"),
-    UTILS("Utilities"),
-}
-
-data class RecipePack(
-    val id: String,
-    val title: String,
-    val description: String,
-    val category: RecipeCategory,
-    val author: String = "Expanda",
-    val version: String = "1.0.0",
-    val tags: Set<String> = emptySet(),
-    val yamlContent: String,
-)
-
 data class CaptureTargetConfig(
     val id: String,
     val name: String,
     val treeUri: String? = null,
     val fileNameTemplate: String = "{date}.md",
     val appendTimestamp: Boolean = true,
-)
-
-data class RemoteCatalogEntry(
-    val id: String,
-    val name: String,
-    val description: String,
-    val kind: String,
-    val minProtocolVersion: Int,
-    val docsUrl: String,
 )

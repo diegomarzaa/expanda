@@ -4,10 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.diego.expanda.data.BackupCodec
 import dev.diego.expanda.data.AppSettings
+import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.EspansoSourceRepository
+import dev.diego.expanda.data.ImportConflictStrategy
 import dev.diego.expanda.data.ExpandaDatabase
 import dev.diego.expanda.data.MatchRepository
 import dev.diego.expanda.data.SettingsRepository
+import dev.diego.expanda.data.resetLinkedFolderForTest
+import dev.diego.expanda.data.packs.SnippetPackCatalog
+import dev.diego.expanda.data.packs.SnippetPackLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +32,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = android.app.Application::class)
 class PluginSystemContractTest {
 
     @Test
@@ -37,10 +42,8 @@ class PluginSystemContractTest {
 
         assertTrue(registry.isEnabled(BuiltInPlugins.COMMAND_PALETTE))
         assertTrue(registry.isEnabled(BuiltInPlugins.QUICK_CAPTURE))
-        assertTrue(registry.isEnabled(BuiltInPlugins.AUTOMATION_BRIDGE))
         assertFalse(registry.isEnabled(BuiltInPlugins.USAGE_STATS))
         assertFalse(registry.isEnabled(BuiltInPlugins.IMAGE_SNIPPETS))
-        assertFalse(registry.isEnabled(BuiltInPlugins.HELPER_IME))
 
         registry.setPluginEnabled(BuiltInPlugins.IMAGE_SNIPPETS, true)
         assertTrue(registry.isEnabled(BuiltInPlugins.IMAGE_SNIPPETS))
@@ -144,7 +147,7 @@ class PluginSystemContractTest {
     }
 
     @Test
-    fun `QuickCapture, AutomationBridge, ImageSnippetStore Base64, and RecipeGallery contracts hold offline`() {
+    fun `QuickCapture and ImageSnippetStore contracts hold offline`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val capture = QuickCaptureExecutor(context)
         val res = capture.appendNote(
@@ -155,10 +158,6 @@ class PluginSystemContractTest {
         assertFalse(res.writtenToSaf)
         val files = capture.listInternalNotes()
         assertTrue(files.any { it.name == "Inbox.md" && it.readText().contains("Follow up with QA") })
-
-        val tasker = AutomationBridgeExecutor.parseSpec("tasker:NightMode").getOrThrow()
-        assertEquals("NightMode", tasker.extras["task_name"])
-        assertTrue(AutomationBridgeExecutor.parseSpec("file:///etc/passwd").isFailure)
 
         val images = ImageSnippetStore(context)
         val samplePng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3, 4)
@@ -179,21 +178,29 @@ class PluginSystemContractTest {
         val decoded = BackupCodec.decodeWithGlobals(backupJson)
         assertEquals(exported, decoded.images)
 
-        // All bundled RecipeGallery packs decode cleanly and install into workspace
-        assertTrue(RecipeGallery.packs.isNotEmpty())
+        // Every bundled snippet pack decodes cleanly and imports into the workspace
+        val packs = SnippetPackCatalog.packs
+        assertTrue(packs.isNotEmpty())
+        val library = SnippetPackLibrary { path -> java.io.File("src/main/assets", path).readText() }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val db = ExpandaDatabase(context)
         try {
             val matchRepo = MatchRepository(db, Dispatchers.IO)
             val settingsRepo = SettingsRepository(context, scope)
             val sourceRepo = EspansoSourceRepository(context, matchRepo, settingsRepo, Dispatchers.IO)
-            val registry = PluginRegistry(context)
             runBlocking {
+                settingsRepo.resetLinkedFolderForTest()
                 matchRepo.refresh()
                 sourceRepo.initialize()
-                RecipeGallery.packs.forEach { recipe ->
-                    val imported = registry.installRecipe(recipe, sourceRepo)
-                    assertTrue("Recipe ${recipe.id} should produce matches", imported.matches > 0)
+                packs.forEach { pack ->
+                    val yaml = library.yaml(pack, captureTargetId = "inbox")
+                    val imported = sourceRepo.importFiles(
+                        incoming = listOf(EspansoSourceFile(pack.sourcePath, yaml)),
+                        replaceAll = false,
+                        conflictStrategy = ImportConflictStrategy.SKIP_EXISTING,
+                        sourceName = pack.id,
+                    )
+                    assertTrue("Pack ${pack.id} should produce matches", imported.matches > 0)
                 }
             }
         } finally {

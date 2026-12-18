@@ -6,9 +6,9 @@ Welcome, contributor or coding agent. Read this document before proposing archit
 
 Expanda is built around three strict product pillars:
 
-1. **Zero-App-Switch Mobile Productivity:** Typing a trigger, opening the floating Search / Command Palette (`;;` by default), capturing quick Markdown notes, or running offline text actions should work *inside* whatever app the user is already using — without bouncing back to Expanda.
+1. **Zero-App-Switch Mobile Productivity:** Typing a trigger, opening the floating Search / Command Palette (`,,` by default), capturing quick Markdown notes, or running offline text actions should work *inside* whatever app the user is already using — without bouncing back to Expanda.
 2. **Offline-First & Least-Privilege Privacy:** Core `:app` **must never** declare `android.permission.INTERNET`, `android.permission.ACCESS_NETWORK_STATE`, or `android.permission.QUERY_ALL_PACKAGES`. No telemetry, no analytics SDKs, no remote code loading (`DexClassLoader` / dynamic `.apk`/`.jar`/`.so` execution), and no reading/storing password fields (`ExpansionCoordinator.isPasswordField`).
-3. **Obsidian-Style Simplicity with Safe Extensibility:** Keep the default experience clean and distraction-free. Advanced workflows, experimental features (e.g., Image Snippets, Helper IME), and third-party/network/AI capabilities belong behind explicit plugin boundaries — **no AI models or network LLM clients in core**.
+3. **Obsidian-Style Simplicity with Safe Extensibility:** Keep the default experience clean and distraction-free. Advanced workflows, experimental features (e.g., Image Snippets), and third-party/network/AI capabilities belong behind explicit plugin boundaries — **no AI models or network LLM clients in core**.
 
 ## 2. Decision Rubric: Core vs. Plugin
 
@@ -16,8 +16,8 @@ Place a capability in **Core** only when it directly serves reliable text expans
 - Match engine (`MatchIndex`, `ExpansionEngine`), template rendering (`TemplateRenderer`), date/math formatting, offline text actions (`ActionEngine`), Accessibility/IME delivery (`ExpansionCoordinator`, `ExpansionAccessibilityService`).
 
 Place a capability in a **Built-in Official Plugin Module (`BuiltInPlugins`)**, **Declarative Pack (`.zip`)**, or **External Companion APK Plugin (`PluginProtocol` IPC v1)** when:
-- It is experimental or adds extra permissions/surfaces (e.g. `experimental.image_snippets`, `experimental.helper_ime`, `core.usage_stats`).
-- It integrates external automation/storage ecosystems (`core.quick_capture`, `core.automation_bridge` for Obsidian/Logseq/Tasker/Termux).
+- It is experimental or adds extra permissions/surfaces (e.g. `experimental.image_snippets`, `core.usage_stats`).
+- It integrates external automation/storage ecosystems (`core.quick_capture` for Obsidian/Logseq vaults).
 - It requires `INTERNET`, third-party SDKs, OAuth, or future AI/LLM calls — those **must** live in an external user-installed companion APK speaking the versioned IPC protocol (`dev.diego.expanda.action.PLUGIN_PROVIDER`), subject to explicit capability consent and SHA-256 certificate pinning.
 
 ## 3. Architecture & Data Invariants

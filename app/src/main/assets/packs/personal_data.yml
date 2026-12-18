@@ -1,0 +1,33 @@
+# Personal details: fill in with a form.
+matches:
+  - trigger: ":contact"
+    label: "Contact details"
+    replace: |
+      {{p.first_name}} {{p.last_name}}
+      {{p.email}}
+      {{p.phone}}
+    vars:
+      - name: p
+        type: form
+        params:
+          layout: |
+            First name: [[first_name]]
+            Last name: [[last_name]]
+            Email: [[email]]
+            Phone: [[phone]]
+
+  - trigger: ":address"
+    label: "Address"
+    replace: |
+      {{a.street}}
+      {{a.city}} {{a.zip}}
+      {{a.country}}
+    vars:
+      - name: a
+        type: form
+        params:
+          layout: |
+            Street: [[street]]
+            City: [[city]]
+            ZIP code: [[zip]]
+            Country: [[country]]

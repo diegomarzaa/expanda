@@ -36,7 +36,7 @@ The optional paste fallback temporarily places the replacement on the system cli
 
 ## Network access and sharing
 
-Expanda itself cannot open network sockets (`INTERNET` is not declared). System Share actions or configured `AutomationBridgeExecutor` Intents (`tasker:`, `broadcast:`, `uri:`) dispatch locally on the device only when invoked by you.
+Expanda itself cannot open network sockets (`INTERNET` is not declared). System Share actions dispatch locally on the device only when invoked by you.
 
 ## Backups and exports
 

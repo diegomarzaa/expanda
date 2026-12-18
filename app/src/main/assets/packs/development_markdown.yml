@@ -1,0 +1,44 @@
+# Development and Markdown.
+matches:
+  - trigger: ":code"
+    label: "Code block"
+    replace: |
+      ```
+      $|$
+      ```
+
+  - trigger: ":prcheck"
+    label: "PR checklist"
+    replace: |
+      - [ ] Tests added and passing
+      - [ ] Docs and CHANGELOG updated
+      - [ ] Verified on a release build
+
+  - trigger: ":bug"
+    label: "Bug report"
+    replace: |
+      ## Bug
+
+      **Steps**
+      1. $|$
+
+      **Expected**
+
+      **Actual**
+
+  - trigger: ":uuid"
+    label: "UUID"
+    replace: "{{id}}"
+    vars:
+      - name: id
+        type: uuid
+
+  - trigger: ":todo"
+    label: "Markdown task"
+    replace: "- [ ] $|$"
+
+  - trigger: ":callout"
+    label: "Markdown callout"
+    replace: |
+      > [!NOTE]
+      > $|$

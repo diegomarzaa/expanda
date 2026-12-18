@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 enum class ColorSchemeMode { WALLPAPER, DEFAULT, CUSTOM }
@@ -34,7 +35,8 @@ data class AppSettings(
     val pausedUntil: Long = 0L,
     val globallyExcludedPackages: Set<String> = emptySet(),
     val globalVariables: List<TemplateVariable> = emptyList(),
-    val clipboardHistoryEnabled: Boolean = true,
+    /** Off by default: the clipboard watcher only runs after the user opts in via the Clipboard history plugin. */
+    val clipboardHistoryEnabled: Boolean = false,
     val statisticsEnabled: Boolean = true,
     val hapticFeedback: Boolean = false,
     val pasteFallbackEnabled: Boolean = false,
@@ -59,7 +61,7 @@ data class AppSettings(
     /** Typing trigger (such as `;;` or `.search`) that opens the inline snippet search popup (#15). */
     val searchTrigger: String = "",
     /** Typing trigger for the global Obsidian-style command palette when `core.command_palette` is active. */
-    val commandPaletteTrigger: String = ";;",
+    val commandPaletteTrigger: String = SettingsRepository.DEFAULT_COMMAND_PALETTE_TRIGGER,
     /** Strip `x_expanda:` extensions during manual YAML export so files stay strictly desktop-Espanso clean. */
     val strictEspansoExport: Boolean = false,
     /** Device-local guard so legacy 0.2 token migration runs at most once per workspace. */
@@ -77,6 +79,21 @@ private val Context.settingsDataStore by preferencesDataStore("settings")
 class SettingsRepository(context: Context, scope: CoroutineScope) {
     private val store = context.settingsDataStore
     private val loaded = MutableStateFlow(false)
+
+    init {
+        // One-time move of the palette default from ";;" to ",,". Only a value that was never chosen
+        // explicitly (still equal to the old default) is removed, so the new default applies.
+        scope.launch {
+            store.edit { values ->
+                if (values[Keys.PALETTE_DEFAULT_MIGRATED] != true) {
+                    if (values[Keys.COMMAND_PALETTE_TRIGGER] == LEGACY_COMMAND_PALETTE_TRIGGER) {
+                        values.remove(Keys.COMMAND_PALETTE_TRIGGER)
+                    }
+                    values[Keys.PALETTE_DEFAULT_MIGRATED] = true
+                }
+            }
+        }
+    }
 
     val settings: StateFlow<AppSettings> = store.data.map { values ->
         AppSettings(
@@ -98,7 +115,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             globallyExcludedPackages = values[Keys.EXCLUDED]
                 ?.split(SEPARATOR)?.filter(String::isNotBlank)?.toSet().orEmpty(),
             globalVariables = TemplateVariableJsonCodec.decode(values[Keys.GLOBAL_VARIABLES]),
-            clipboardHistoryEnabled = values[Keys.CLIPBOARD_HISTORY] ?: true,
+            clipboardHistoryEnabled = values[Keys.CLIPBOARD_HISTORY] ?: false,
             statisticsEnabled = values[Keys.STATISTICS] ?: true,
             hapticFeedback = values[Keys.HAPTIC] ?: false,
             pasteFallbackEnabled = values[Keys.PASTE_FALLBACK] ?: false,
@@ -117,7 +134,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             suggestionPositionY = values[Keys.SUGGESTION_POSITION_Y] ?: -1,
             suggestionPositionBottom = values[Keys.SUGGESTION_POSITION_BOTTOM] ?: -1,
             searchTrigger = values[Keys.SEARCH_TRIGGER].orEmpty(),
-            commandPaletteTrigger = values[Keys.COMMAND_PALETTE_TRIGGER] ?: ";;",
+            commandPaletteTrigger = values[Keys.COMMAND_PALETTE_TRIGGER] ?: DEFAULT_COMMAND_PALETTE_TRIGGER,
             strictEspansoExport = values[Keys.STRICT_ESPANSO_EXPORT] ?: false,
             legacyMigrationCompleted = values[Keys.LEGACY_MIGRATION_COMPLETED] ?: false,
             lastWorkspaceFingerprint = values[Keys.LAST_WORKSPACE_FINGERPRINT].orEmpty(),
@@ -190,6 +207,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setStrictEspansoExport(strict: Boolean) = store.edit {
         it[Keys.STRICT_ESPANSO_EXPORT] = strict
     }
+    /** Tests only: DataStore is process-wide, so Robolectric tests would otherwise share settings. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun clearAllForTest() = store.edit { it.clear() }
     suspend fun markLegacyMigrationCompleted() = store.edit {
         it[Keys.LEGACY_MIGRATION_COMPLETED] = true
     }
@@ -254,6 +274,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val SUGGESTION_POSITION_BOTTOM = intPreferencesKey("suggestion_position_bottom")
         val SEARCH_TRIGGER = stringPreferencesKey("search_trigger")
         val COMMAND_PALETTE_TRIGGER = stringPreferencesKey("command_palette_trigger")
+        val PALETTE_DEFAULT_MIGRATED = booleanPreferencesKey("palette_default_migrated_v2")
         val STRICT_ESPANSO_EXPORT = booleanPreferencesKey("strict_espanso_export")
         val LEGACY_MIGRATION_COMPLETED = booleanPreferencesKey("legacy_migration_completed")
         val LAST_WORKSPACE_FINGERPRINT = stringPreferencesKey("last_workspace_fingerprint")
@@ -306,6 +327,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         const val MIN_SUGGESTION_HEIGHT_DP = 120
         const val MAX_SUGGESTION_HEIGHT_DP = 720
         const val DEFAULT_SUGGESTION_HEIGHT_DP = 280
+        const val DEFAULT_COMMAND_PALETTE_TRIGGER = ",,"
+        private const val LEGACY_COMMAND_PALETTE_TRIGGER = ";;"
 
         private fun legacyTextScale(mode: String?): Float = when (mode) {
             "SMALL" -> 0.90f

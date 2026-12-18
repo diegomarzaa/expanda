@@ -1,0 +1,78 @@
+# Dates and times.
+matches:
+  - trigger: ":date"
+    label: "Today's date"
+    replace: "{{today}}"
+    vars:
+      - name: today
+        type: date
+        params:
+          format: "%m/%d/%Y"
+
+  - trigger: ":iso"
+    label: "ISO date"
+    replace: "{{today}}"
+    vars:
+      - name: today
+        type: date
+        params:
+          format: "%Y-%m-%d"
+
+  - trigger: ":now"
+    label: "Current time"
+    replace: "{{time}}"
+    vars:
+      - name: time
+        type: date
+        params:
+          format: "%H:%M"
+
+  - trigger: ":tomorrow"
+    label: "Tomorrow"
+    replace: "{{date}}"
+    vars:
+      - name: date
+        type: date
+        params:
+          format: "%m/%d/%Y"
+          offset: 86400
+
+  - trigger: ":yesterday"
+    label: "Yesterday"
+    replace: "{{date}}"
+    vars:
+      - name: date
+        type: date
+        params:
+          format: "%m/%d/%Y"
+          offset: -86400
+
+  - trigger: ":nextweek"
+    label: "One week from now"
+    replace: "{{date}}"
+    vars:
+      - name: date
+        type: date
+        params:
+          format: "%m/%d/%Y"
+          offset: 604800
+
+  - trigger: ":longdate"
+    label: "Full date"
+    replace: "{{date}}"
+    vars:
+      - name: date
+        type: date
+        params:
+          format: "%A, %B %d, %Y"
+          locale: "en_US"
+
+  - trigger: ":weekday"
+    label: "Day of the week"
+    replace: "{{day}}"
+    vars:
+      - name: day
+        type: date
+        params:
+          format: "%A"
+          locale: "en_US"

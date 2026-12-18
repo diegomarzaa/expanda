@@ -22,12 +22,15 @@ class ExternalPluginClient(
     fun discoverProviders(): List<PluginDescriptor> {
         val intent = Intent(PluginProtocol.ACTION_PLUGIN_PROVIDER)
         val pm = context.packageManager
-        val providers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(0L))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentContentProviders(intent, 0)
-        }
+        // A failing package-manager query must never take the plugin registry down with it.
+        val providers = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentContentProviders(intent, 0)
+            }
+        }.getOrDefault(emptyList())
         return providers.mapNotNull { info ->
             val providerInfo = info.providerInfo ?: return@mapNotNull null
             val authority = providerInfo.authority?.substringBefore(';')?.takeIf(String::isNotBlank)

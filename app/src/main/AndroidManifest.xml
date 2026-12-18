@@ -84,19 +84,6 @@
             </intent-filter>
         </service>
 
-        <service
-            android:name=".service.ExpandaHelperImeService"
-            android:enabled="false"
-            android:exported="true"
-            android:label="@string/helper_ime_label"
-            android:permission="android.permission.BIND_INPUT_METHOD">
-            <intent-filter>
-                <action android:name="android.view.InputMethod" />
-            </intent-filter>
-            <meta-data
-                android:name="android.view.im"
-                android:resource="@xml/helper_ime_method" />
-        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -1,42 +1,19 @@
 package dev.diego.expanda.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleSnippetsTest {
     @Test
-    fun `examples file contains portable matches with blank lines between them`() {
-        val yaml = ExampleSnippets.file.content
-        val matches = EspansoYamlCodec.decode(yaml, importsResolved = true).matches
-
-        assertTrue(matches.size >= 30)
-        assertTrue(matches.all(TextMatch::runsOnAndroid))
-        assertTrue(matches.all(TextMatch::canEditVisually))
-        assertTrue(yaml.contains("\n\n  - "))
-    }
-
-    @Test
-    fun `base import helper adds examples import once`() {
-        val updated = ExampleSnippets.baseWithImport(ExampleSnippets.emptyBaseContent())
-
-        assertTrue(updated.contains("imports:"))
-        assertTrue(updated.contains(ExampleSnippets.IMPORT_PATH))
-        assertEquals(updated, ExampleSnippets.baseWithImport(updated))
-    }
-
-    @Test
-    fun `tutorial expands the actual bundled greeting at the cursor`() {
-        val example = EspansoYamlCodec.decode(ExampleSnippets.file.content, importsResolved = true)
-            .matches.single { it.trigger == ExampleSnippets.TRIAL_TRIGGER }
-        assertEquals("Hi " + example.replace, ExampleSnippets.expandTrial("Hi " + example.trigger))
+    fun `onboarding trial snippet expands its trigger and ignores other text`() {
+        assertEquals(";hello", ExampleSnippets.TRIAL_TRIGGER)
+        val expanded = ExampleSnippets.expandTrial("Hi " + ExampleSnippets.TRIAL_TRIGGER)
+        assertEquals("Hi Hello! Thanks for getting in touch.", expanded)
         assertEquals(";hell", ExampleSnippets.expandTrial(";hell"))
     }
 
     @Test
-    fun `an existing empty imports list never creates a duplicate key`() {
-        val updated = ExampleSnippets.baseWithImport("imports: []\nmatches: []\n")
-        assertEquals(1, updated.lineSequence().count { it.startsWith("imports:") })
-        assertEquals(listOf(ExampleSnippets.IMPORT_PATH), EspansoYamlCodec.importPaths(updated))
+    fun `legacy examples file keeps its historical name so it can be found and removed`() {
+        assertEquals("_examples.yml", ExampleSnippets.EXAMPLES_FILE)
     }
 }

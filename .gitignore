@@ -21,6 +21,7 @@ outputs/
 *.keystore
 keystore.properties
 signing.properties
+signing/
 google-services.json
 .env
 .env.*

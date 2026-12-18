@@ -1,6 +1,7 @@
-v0.4.0 — Major engine, plugin & UX update:
-- O(L_max) suffix-trie engine, POSIX date locales (#3), BigDecimal math, smart-case & URL decode (#11, #12)
-- Obsidian-style Plugins: Command Palette (;;), Markdown Quick Capture, Tasker/Termux bridge, recipes, Safe Mode, Image & Helper IME (#8)
-- Persistent Espanso YAML (#18), import conflict preview & undo
-- Diagnostic Playground, 5-tab UI, EN/ES/FR/DE/PT-BR localizations
-- Fixed lazy clipboard (#6) & URL/password bitmasks (#17)
+0.4.0 beta:
+- Plugins tab: suggestions, command palette (,,), text actions, clipboard, quick capture, Safe Mode
+- Snippet pack catalog and multi-file import with one review and undo
+- New editor: variable chips with icons, tap a variable to edit it
+- In-app language picker (EN/ES/FR/DE/PT-BR)
+- Faster matching engine, date locales (#3), smart case (#11)
+- Fixes: imports lost after editing (#18), comment warning (#9), password field detection (#17)

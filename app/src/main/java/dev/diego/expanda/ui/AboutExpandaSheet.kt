@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +48,7 @@ internal object ProjectLinks {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AboutExpandaSheet(onDismiss: () -> Unit) {
+internal fun AboutExpandaSheet(onDismiss: () -> Unit, onReplayIntro: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -64,19 +65,19 @@ internal fun AboutExpandaSheet(onDismiss: () -> Unit) {
             ) {
                 Image(
                     painter = painterResource(R.drawable.ic_app_panda),
-                    contentDescription = "Expanda logo",
+                    contentDescription = stringResource(R.string.ui_logo_desc),
                     modifier = Modifier.padding(11.dp),
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text("Expanda", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Type less, say more.",
+                stringResource(R.string.ui_about_tagline),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Version ${BuildConfig.VERSION_NAME} · GPLv3",
+                stringResource(R.string.ui_about_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -84,15 +85,13 @@ internal fun AboutExpandaSheet(onDismiss: () -> Unit) {
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Local and open", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_about_local_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Expanda runs on your device and has no Internet permission, accounts, ads or analytics. " +
-                            "Its source is public, and GPLv3 keeps distributed changes open.",
+                        stringResource(R.string.ui_about_local_body),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "I built it quickly for my own use with extensive AI help. I am not an Android developer, " +
-                            "and parts of the code still need human review. Bug reports and pull requests are welcome.",
+                        stringResource(R.string.ui_about_author_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -100,32 +99,36 @@ internal fun AboutExpandaSheet(onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
 
+            OutlinedButton(
+                onClick = onReplayIntro,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.ui_replay_intro)) }
             AboutLink(
                 icon = Icons.Default.Code,
-                title = "Source code",
+                title = stringResource(R.string.ui_about_source_title),
                 subtitle = "github.com/diegomarzaa/expanda",
                 onClick = { uriHandler.openUri(ProjectLinks.REPOSITORY) },
             )
             AboutLink(
                 icon = Icons.Default.BugReport,
-                title = "Issues and contributions",
-                subtitle = "Report bugs or open a pull request",
+                title = stringResource(R.string.ui_about_issues_title),
+                subtitle = stringResource(R.string.ui_about_issues_subtitle),
                 onClick = { uriHandler.openUri(ProjectLinks.ISSUES) },
             )
             AboutLink(
                 icon = Icons.Default.Person,
-                title = "Diego on GitHub",
+                title = stringResource(R.string.ui_about_author_title),
                 subtitle = "@diegomarzaa",
                 onClick = { uriHandler.openUri(ProjectLinks.AUTHOR_GITHUB) },
             )
             AboutLink(
                 icon = Icons.Default.Favorite,
-                title = "Support Expanda",
-                subtitle = "Buy me a coffee on Ko-fi",
+                title = stringResource(R.string.ui_about_support_title),
+                subtitle = stringResource(R.string.ui_about_support_subtitle),
                 onClick = { uriHandler.openUri(ProjectLinks.SUPPORT) },
             )
             Text(
-                "Inspired by Typing Hero and Expandroid, with offline Espanso compatibility in development.",
+                stringResource(R.string.ui_about_inspired),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

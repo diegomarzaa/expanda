@@ -7,6 +7,8 @@ import java.util.Locale
 /** Human-readable tabular import/export for the canonical [TextMatch] model. */
 object CsvCodec {
     private const val FIELD_SEPARATOR = "\u001F"
+    private val TRIGGER_HEADERS = listOf("trigger", "shortcut")
+    private val REPLACEMENT_HEADERS = listOf("replace", "replacement", "content")
 
     private val header = listOf(
         "trigger", "replace", "triggerKinds", "label", "comment", "tags", "searchTerms",
@@ -54,17 +56,13 @@ object CsvCodec {
             value.removePrefix("\uFEFF").trim().lowercase(Locale.ROOT) to index
         }.filter { it.first.isNotBlank() }.toMap()
 
-        val triggerColumn = when {
-            "trigger" in indexes -> "trigger"
-            "shortcut" in indexes -> "shortcut"
-            else -> throw IllegalArgumentException("CSV needs a trigger column")
-        }
-        val replacementColumn = when {
-            "replace" in indexes -> "replace"
-            "content" in indexes -> "content"
-            else -> throw IllegalArgumentException("CSV needs a replace column")
-        }
-        val legacyColumns = triggerColumn == "shortcut" || replacementColumn == "content"
+        // Expanda's own export uses trigger/replace. Other apps and hand-made spreadsheets use
+        // different headers; those columns hold plain text and get the legacy defaults.
+        val triggerColumn = TRIGGER_HEADERS.firstOrNull { it in indexes }
+            ?: throw IllegalArgumentException("CSV needs a trigger column")
+        val replacementColumn = REPLACEMENT_HEADERS.firstOrNull { it in indexes }
+            ?: throw IllegalArgumentException("CSV needs a replace column")
+        val legacyColumns = triggerColumn != "trigger" || replacementColumn != "replace"
 
         fun raw(row: List<String>, vararg names: String): String? =
             names.firstNotNullOfOrNull { name -> indexes[name.lowercase(Locale.ROOT)]?.let { row.getOrNull(it).orEmpty() } }

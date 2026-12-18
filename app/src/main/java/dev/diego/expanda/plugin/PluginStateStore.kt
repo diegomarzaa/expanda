@@ -217,10 +217,10 @@ class PluginStateStore(context: Context) {
     }
 
     fun exportSnapshot(): BackupCodec.PluginSnapshot {
-        val enabledIds = BuiltInPlugins.all
+        val enabledIds = BuiltInPlugins.storeBacked
             .filter(::isBuiltInEnabled)
             .mapTo(linkedSetOf()) { it.id }
-        val disabledIds = BuiltInPlugins.all
+        val disabledIds = BuiltInPlugins.storeBacked
             .filterNot(::isBuiltInEnabled)
             .mapTo(linkedSetOf()) { it.id }
         return BackupCodec.PluginSnapshot(

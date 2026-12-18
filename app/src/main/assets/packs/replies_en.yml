@@ -1,0 +1,33 @@
+# Quick replies in English.
+matches:
+  - triggers: [":br", ":regards"]
+    label: "Best regards"
+    replace: |
+      Best regards,
+      $|$
+
+  - trigger: ":thanks"
+    label: "Thanks"
+    replace: "Thanks a lot for your time and help."
+
+  - trigger: ":ack"
+    label: "Acknowledgement"
+    replace: "Got it, thanks. I'll take a look and get back to you shortly."
+
+  - trigger: ":later"
+    label: "In a meeting"
+    replace: "I'm in a meeting right now. I'll reply as soon as I'm free."
+
+  - trigger: ":sorry"
+    label: "Apology for the delay"
+    replace: "Sorry for the delay in replying. $|$"
+
+  - trigger: ":ooo"
+    label: "Out of office"
+    replace: "I'm out of the office until {{back}}. I'll reply when I'm back."
+    vars:
+      - name: back
+        type: date
+        params:
+          format: "%B %d"
+          offset: 604800

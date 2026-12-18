@@ -1,0 +1,91 @@
+# Getting started: one example of each Expanda feature.
+matches:
+  - trigger: ":today"
+    label: "Natural date"
+    replace: "{{date}}"
+    vars:
+      - name: date
+        type: date
+        params:
+          format: "%A, %B %d, %Y"
+          locale: "en_US"
+
+  - trigger: ":invoice"
+    label: "Counter"
+    replace: "{{n}}"
+    vars:
+      - name: n
+        type: counter
+        params:
+          key: "invoices"
+          start: 1
+          pad: 4
+          prefix: "INV-"
+
+  - trigger: ":cursor"
+    label: "Cursor"
+    replace: |
+      Hi $|$,
+
+      Thanks for reaching out.
+
+  - trigger: ":clip"
+    label: "Clipboard"
+    replace: "> {{text}}"
+    vars:
+      - name: text
+        type: clipboard
+
+  - triggers: [":ok", ":okay"]
+    label: "Options: whole word"
+    replace: "Sounds good, I'll do it."
+    word: true
+    propagate_case: true
+
+  - trigger: ":form"
+    label: "Form"
+    replace: "Hi {{data.name}}, how are you?"
+    vars:
+      - name: data
+        type: form
+        params:
+          layout: "Name: [[name]]"
+
+  - trigger: ":random"
+    label: "Random"
+    replace: "{{answer}}"
+    vars:
+      - name: answer
+        type: random
+        params:
+          choices:
+            - "Yes"
+            - "No"
+            - "Maybe"
+
+  - trigger: ":footer"
+    label: "Base snippet"
+    replace: "Kind regards,\n{{name}}"
+    vars:
+      - name: name
+        type: echo
+        params:
+          echo: "Your name"
+
+  - trigger: ":closing"
+    label: "Nested snippet"
+    replace: "Thanks again.\n\n{{footer}}"
+    vars:
+      - name: footer
+        type: match
+        params:
+          trigger: ":footer"
+
+  - trigger: ":title"
+    label: "Transform"
+    replace: "{{t.text | title}}"
+    vars:
+      - name: t
+        type: form
+        params:
+          layout: "[[text]]"
