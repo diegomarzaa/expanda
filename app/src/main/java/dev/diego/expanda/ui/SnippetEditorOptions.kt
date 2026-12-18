@@ -65,18 +65,20 @@ internal fun SnippetMatchingOptionsCard(
     alternativeTriggers: String,
     onAlternativeTriggersChanged: (String) -> Unit,
     caseSensitive: Boolean,
-    onCaseSensitiveChanged: (Boolean) -> Unit,
+    propagateCase: Boolean,
+    onCaseModeChanged: (caseSensitive: Boolean, propagateCase: Boolean) -> Unit,
     leftWord: Boolean,
     onLeftWordChanged: (Boolean) -> Unit,
     rightWord: Boolean,
     onRightWordChanged: (Boolean) -> Unit,
-    propagateCase: Boolean,
-    onPropagateCaseChanged: (Boolean) -> Unit,
     uppercaseStyle: UppercaseStyle,
     onUppercaseStyleChanged: (UppercaseStyle) -> Unit,
     searchTerms: String,
     onSearchTermsChanged: (String) -> Unit,
+    includedAppCount: Int,
     excludedAppCount: Int,
+    onClearAppScope: () -> Unit,
+    onOpenIncludedApps: () -> Unit,
     onOpenExcludedApps: () -> Unit,
 ) {
     var editingAlternativeTriggers by remember { mutableStateOf(false) }
@@ -130,70 +132,29 @@ internal fun SnippetMatchingOptionsCard(
             HorizontalDivider()
 
             OptionSection("Case matching") {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .toggleable(
-                            value = caseSensitive,
-                            role = Role.Switch,
-                            onValueChange = onCaseSensitiveChanged,
-                        )
-                        .padding(horizontal = 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        Icons.Default.FormatSize,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text("Match letter case exactly", Modifier.weight(1f))
-                    Switch(
-                        checked = caseSensitive,
-                        onCheckedChange = null,
-                    )
+                val caseModes = listOf(
+                    CaseModeOption("Exact", true, false),
+                    CaseModeOption("Ignore", false, false),
+                    CaseModeOption("Smart", false, true),
+                )
+                val selectedCase = when {
+                    propagateCase && !caseSensitive -> caseModes[2]
+                    !caseSensitive -> caseModes[1]
+                    else -> caseModes[0]
                 }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .toggleable(
-                            value = propagateCase,
-                            enabled = !caseSensitive,
-                            role = Role.Switch,
-                            onValueChange = onPropagateCaseChanged,
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    caseModes.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = selectedCase == option,
+                            onClick = { onCaseModeChanged(option.caseSensitive, option.propagateCase) },
+                            shape = SegmentedButtonDefaults.itemShape(index, caseModes.size),
+                            icon = {},
+                            label = { Text(option.label) },
                         )
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        Icons.Default.FormatSize,
-                        null,
-                        tint = if (caseSensitive) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Text(
-                        "Preserve typed capitalization",
-                        Modifier.weight(1f),
-                        color = if (caseSensitive) {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                    Switch(
-                        checked = propagateCase,
-                        onCheckedChange = null,
-                        enabled = !caseSensitive,
-                    )
+                    }
                 }
-                if (propagateCase) {
+                if (selectedCase == caseModes[2]) {
                     LazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(UppercaseStyle.entries) { style ->
@@ -283,20 +244,54 @@ internal fun SnippetMatchingOptionsCard(
                 singleLine = true,
             )
 
-            ListItem(
-                headlineContent = { Text("Excluded apps") },
-                supportingContent = {
-                    Text(
-                        if (excludedAppCount == 0) "Available in every app"
-                        else "$excludedAppCount ${if (excludedAppCount == 1) "app" else "apps"} excluded",
-                    )
-                },
-                leadingContent = { Icon(Icons.Default.Apps, null) },
-                modifier = Modifier.padding(horizontal = 4.dp).clickable(onClick = onOpenExcludedApps),
-                trailingContent = {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Choose excluded apps")
-                },
-            )
+            OptionSection("App scope") {
+                val selectedScope = when {
+                    includedAppCount > 0 -> AppScopeOption.INCLUDED
+                    excludedAppCount > 0 -> AppScopeOption.EXCLUDED
+                    else -> AppScopeOption.ALL
+                }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    AppScopeOption.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = selectedScope == option,
+                            onClick = {
+                                when (option) {
+                                    AppScopeOption.ALL -> onClearAppScope()
+                                    AppScopeOption.INCLUDED -> onOpenIncludedApps()
+                                    AppScopeOption.EXCLUDED -> onOpenExcludedApps()
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index, AppScopeOption.entries.size),
+                            icon = {},
+                            label = { Text(option.label) },
+                        )
+                    }
+                }
+            }
+
+            if (includedAppCount > 0 || excludedAppCount > 0) {
+                val isIncluded = includedAppCount > 0
+                val count = if (isIncluded) includedAppCount else excludedAppCount
+                val appWord = if (count == 1) "app" else "apps"
+                ListItem(
+                    headlineContent = {
+                        Text(if (isIncluded) "Allowed apps" else "Excluded apps")
+                    },
+                    supportingContent = {
+                        Text(
+                            if (isIncluded) "Only expands in $count selected $appWord"
+                            else "$count $appWord excluded",
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Default.Apps, null) },
+                    modifier = Modifier.padding(horizontal = 4.dp).clickable(
+                        onClick = if (isIncluded) onOpenIncludedApps else onOpenExcludedApps,
+                    ),
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Choose apps")
+                    },
+                )
+            }
         }
     }
 }
@@ -373,6 +368,18 @@ private data class ActivationOption(
 private enum class BoundaryOption(val label: String, val icon: ImageVector) {
     LEFT("Left edge", Icons.AutoMirrored.Filled.AlignHorizontalLeft),
     RIGHT("Right edge", Icons.AutoMirrored.Filled.AlignHorizontalRight),
+}
+
+private data class CaseModeOption(
+    val label: String,
+    val caseSensitive: Boolean,
+    val propagateCase: Boolean,
+)
+
+private enum class AppScopeOption(val label: String) {
+    ALL("All apps"),
+    INCLUDED("Only in"),
+    EXCLUDED("Except"),
 }
 
 private data class SelectionOption(

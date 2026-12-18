@@ -48,15 +48,19 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Vibration
@@ -72,10 +76,11 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,14 +88,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -101,9 +104,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -126,70 +126,47 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.math.roundToInt
-import dev.diego.expanda.data.ExampleSnippets
-import dev.diego.expanda.data.MatchOptions
-import dev.diego.expanda.data.MatchTrigger
-import dev.diego.expanda.data.OnboardingStatus
-import dev.diego.expanda.data.TextMatch
-import dev.diego.expanda.data.TriggerKind
-import dev.diego.expanda.data.ThemeMode
+import dev.diego.expanda.BuildConfig
+import dev.diego.expanda.R
 import dev.diego.expanda.data.ColorSchemeMode
+import dev.diego.expanda.data.ExampleSnippets
+import dev.diego.expanda.data.OnboardingStatus
 import dev.diego.expanda.data.SettingsRepository
 import dev.diego.expanda.data.SnippetSortMode
-import dev.diego.expanda.data.TemplateSelectionMode
-import dev.diego.expanda.data.TemplateVariable
-import dev.diego.expanda.data.TriggerActivation
-import dev.diego.expanda.data.UppercaseStyle
-import dev.diego.expanda.engine.TemplateTokenEditor
-import dev.diego.expanda.engine.TemplateTokenSpan
+import dev.diego.expanda.data.SourceWorkspaceState
+import dev.diego.expanda.data.TextMatch
+import dev.diego.expanda.data.ThemeMode
+import dev.diego.expanda.service.DeviceCapabilityInspector
+import dev.diego.expanda.ui.screens.ClipboardScreen
+import dev.diego.expanda.ui.screens.PluginsScreen
 import dev.diego.expanda.ui.settings.SuggestionSettingsPanel
 import dev.diego.expanda.ui.test.TestScreen
 import dev.diego.expanda.ui.tutorial.WorkspaceOnboardingScreen
 import dev.diego.expanda.ui.tutorial.TutorialScreen
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
-import dev.diego.expanda.R
+import kotlinx.coroutines.launch
 
-private enum class Destination(val label: String, val icon: ImageVector) {
-    TEXT("Snippets", Icons.Default.TextFields),
-    TEST("Playground", Icons.Default.EditNote),
-    ACTION("Actions", Icons.Default.Bolt),
-    SOURCE("Source", Icons.Default.Code),
-    SETTINGS("Settings", Icons.Default.Settings),
+private enum class Destination(val labelRes: Int, val icon: ImageVector) {
+    SNIPPETS(R.string.nav_snippets, Icons.Default.TextFields),
+    CLIPBOARD(R.string.nav_clipboard, Icons.Default.ContentPaste),
+    ACTIONS(R.string.nav_actions, Icons.Default.Bolt),
+    PLUGINS(R.string.nav_plugins, Icons.Default.Extension),
+    SETTINGS(R.string.nav_settings, Icons.Default.Settings),
 }
-
-private val PORTABLE_VARIABLE_TYPES = setOf("echo", "date", "choice", "random", "clipboard", "form", "match")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -214,6 +191,8 @@ fun ExpandaApp(
     val destination = Destination.entries[pagerState.currentPage]
     var editing by remember { mutableStateOf<TextMatch?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var showPlayground by remember { mutableStateOf(false) }
+    var showSource by remember { mutableStateOf(false) }
     var showSnippetSearch by remember { mutableStateOf(false) }
     var selectedSnippetIds by remember { mutableStateOf<Set<Long>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -222,7 +201,6 @@ fun ExpandaApp(
     var showAbout by remember { mutableStateOf(false) }
     var sourceInitialPath by remember { mutableStateOf<String?>(null) }
     var sourceInitialMatchIndex by remember { mutableStateOf<Int?>(null) }
-    var sourceReturnPage by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val rootFocusManager = LocalFocusManager.current
     val rootKeyboardController = LocalSoftwareKeyboardController.current
@@ -232,55 +210,50 @@ fun ExpandaApp(
     val selectedVisibleIds = selectedSnippetIds.orEmpty() intersect visibleIds
     val selectedSnippets = state.visibleMatches.filter { it.id in selectedVisibleIds }
     val sourceFiles by viewModel.sourceFiles.collectAsState()
+    val plugins by viewModel.plugins.collectAsState()
+    val safeMode by viewModel.safeMode.collectAsState()
+    val captureTargets by viewModel.captureTargets.collectAsState()
+    val canUndoLastImport by viewModel.canUndoLastImport.collectAsState()
+    val workspaceState by viewModel.workspaceState.collectAsState()
+    val activePluginIds = remember(plugins) {
+        plugins.filter { it.isActive }.mapTo(hashSetOf()) { it.descriptor.id }
+    }
 
     fun exitSelection() { selectedSnippetIds = null }
 
     fun openSource(path: String? = null, matchIndex: Int? = null) {
-        sourceReturnPage = pagerState.currentPage
         sourceInitialPath = path
         sourceInitialMatchIndex = matchIndex
-        scope.launch { pagerState.animateScrollToPage(Destination.SOURCE.ordinal) }
+        showSource = true
     }
 
     fun leaveSource() {
-        val returnPage = sourceReturnPage
-        sourceReturnPage = null
+        showSource = false
         sourceInitialPath = null
         sourceInitialMatchIndex = null
-        if (returnPage != null) {
-            scope.launch { pagerState.animateScrollToPage(returnPage) }
-        }
     }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
-            if (page != Destination.TEST.ordinal) {
-                rootFocusManager.clearFocus(force = true)
-                rootKeyboardController?.hide()
-            }
-            if (page != Destination.TEXT.ordinal) {
+            rootFocusManager.clearFocus(force = true)
+            rootKeyboardController?.hide()
+            if (page != Destination.SNIPPETS.ordinal) {
                 showSnippetSearch = false
                 viewModel.setSearch("")
                 exitSelection()
-            }
-            if (page != Destination.SOURCE.ordinal) {
-                sourceInitialPath = null
-                sourceInitialMatchIndex = null
-                sourceReturnPage = null
             }
         }
     }
     LaunchedEffect(visibleIds) {
         selectedSnippetIds?.let { selectedSnippetIds = it intersect visibleIds }
     }
-    BackHandler(enabled = selectedSnippetIds != null) { exitSelection() }
-    BackHandler(enabled = destination == Destination.SOURCE && sourceReturnPage != null) {
-        leaveSource()
-    }
+    BackHandler(enabled = selectedSnippetIds != null && !showSource && !showPlayground) { exitSelection() }
 
     LaunchedEffect(openNewSnippetRequest) {
         if (openNewSnippetRequest) {
-            pagerState.scrollToPage(Destination.TEXT.ordinal)
+            showSource = false
+            showPlayground = false
+            pagerState.scrollToPage(Destination.SNIPPETS.ordinal)
             creating = true
             onNewSnippetRequestConsumed()
         }
@@ -293,6 +266,9 @@ fun ExpandaApp(
             globalVariables = state.settings.globalVariables,
             onGlobalVariablesChanged = viewModel::setGlobalVariables,
             snackbarHostState = snackbarHostState,
+            activePluginIds = activePluginIds,
+            captureTargets = captureTargets,
+            onSaveImageBytes = viewModel::saveImageSnippetPng,
             onDismiss = { creating = false; editing = null },
             onSave = { match ->
                 viewModel.save(
@@ -302,6 +278,53 @@ fun ExpandaApp(
                 )
             },
         )
+        return
+    }
+
+    if (showSource) {
+        BackHandler { leaveSource() }
+        SnippetSourceScreen(
+            files = sourceFiles,
+            linkedFolderUri = state.settings.espansoFolderUri,
+            initialPath = sourceInitialPath,
+            initialMatchIndex = sourceInitialMatchIndex,
+            embedded = false,
+            onDismiss = ::leaveSource,
+            onApply = viewModel::applySnippetSource,
+            onChooseFolder = onChooseEspansoFolder,
+            onSyncFolder = { callback ->
+                viewModel.syncEspansoFolder { result ->
+                    callback(result.map { it.imported })
+                }
+            },
+        )
+        return
+    }
+
+    if (showPlayground) {
+        BackHandler { showPlayground = false }
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { showPlayground = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    },
+                    title = { Text(stringResource(R.string.playground_title)) },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                TestScreen(
+                    serviceEnabled = serviceEnabled,
+                    active = true,
+                    matches = state.matches,
+                    settings = state.settings,
+                )
+            }
+        }
         return
     }
 
@@ -317,6 +340,9 @@ fun ExpandaApp(
             onSuggestionWidthChanged = viewModel::setSuggestionWidthFraction,
             onSuggestionResizeHandleChanged = viewModel::setSuggestionResizeHandleEnabled,
             onDone = viewModel::completeTutorial,
+            serviceEnabled = serviceEnabled,
+            needsRestrictedSettings = needsRestrictedSettings,
+            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
         )
         return
     }
@@ -333,10 +359,24 @@ fun ExpandaApp(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { ExpandaAppTitle(destination.label) { showAbout = true } }) },
+        topBar = {
+            TopAppBar(
+                title = { ExpandaAppTitle(stringResource(destination.labelRes)) { showAbout = true } },
+                actions = {
+                    if (destination == Destination.SNIPPETS) {
+                        IconButton(onClick = { openSource() }) {
+                            Icon(Icons.Default.Code, stringResource(R.string.source_open_action))
+                        }
+                    }
+                    IconButton(onClick = { showPlayground = true }) {
+                        Icon(Icons.Default.EditNote, stringResource(R.string.playground_open_action))
+                    }
+                },
+            )
+        },
         bottomBar = {
             Column {
-                if (destination == Destination.TEXT && selectedSnippetIds != null) {
+                if (destination == Destination.SNIPPETS && selectedSnippetIds != null) {
                     val enable = selectedSnippets.isNotEmpty() && !selectedSnippets.all(TextMatch::enabled)
                     SnippetSelectionBar(
                         selectedCount = selectedVisibleIds.size,
@@ -369,18 +409,17 @@ fun ExpandaApp(
                         NavigationBarItem(
                             selected = destination == item,
                             onClick = {
-                                if (item == Destination.SOURCE) sourceReturnPage = null
                                 scope.launch { pagerState.animateScrollToPage(item.ordinal) }
                             },
                             icon = { Icon(item.icon, null) },
-                            label = { Text(item.label) },
+                            label = { Text(stringResource(item.labelRes)) },
                         )
                     }
                 }
             }
         },
         floatingActionButton = {
-            if (destination == Destination.TEXT) SnippetActionBar(
+            if (destination == Destination.SNIPPETS) SnippetActionBar(
                 sortMode = state.settings.snippetSortMode,
                 onSearch = { showSnippetSearch = true },
                 onSortModeChange = viewModel::setSnippetSort,
@@ -395,7 +434,7 @@ fun ExpandaApp(
             beyondViewportPageCount = 1,
         ) { page ->
             when (Destination.entries[page]) {
-                Destination.TEXT -> SnippetList(
+                Destination.SNIPPETS -> SnippetList(
                     state = state,
                     viewModel = viewModel,
                     serviceEnabled = serviceEnabled,
@@ -414,11 +453,15 @@ fun ExpandaApp(
                         }
                     },
                 )
-                Destination.TEST -> TestScreen(
-                    serviceEnabled = serviceEnabled,
-                    active = pagerState.settledPage == Destination.TEST.ordinal,
+                Destination.CLIPBOARD -> ClipboardScreen(
+                    entries = state.clipboardEntries,
+                    enabled = state.settings.clipboardHistoryEnabled,
+                    onToggleEnabled = viewModel::setClipboardHistoryEnabled,
+                    onTogglePin = viewModel::setClipboardPinned,
+                    onDelete = viewModel::deleteClipboard,
+                    onClearUnpinned = { viewModel.clearClipboard(keepPinned = true) },
                 )
-                Destination.ACTION -> ActionCatalogScreen(
+                Destination.ACTIONS -> ActionCatalogScreen(
                     enabledIds = state.enabledActionIds,
                     shortcutOverrides = state.actionShortcutOverrides,
                     onSetEnabled = viewModel::setActionEnabled,
@@ -426,27 +469,79 @@ fun ExpandaApp(
                     onSetShortcut = viewModel::setActionShortcut,
                     onResetShortcut = viewModel::resetActionShortcut,
                 )
-                Destination.SOURCE -> SnippetSourceScreen(
-                    files = sourceFiles,
-                    linkedFolderUri = state.settings.espansoFolderUri,
-                    initialPath = sourceInitialPath,
-                    initialMatchIndex = sourceInitialMatchIndex,
-                    embedded = true,
-                    onDismiss = {},
-                    onApply = viewModel::applySnippetSource,
-                    onChooseFolder = onChooseEspansoFolder,
-                    onSyncFolder = { callback ->
-                        viewModel.syncEspansoFolder { result ->
-                            callback(result.map { it.imported })
+                Destination.PLUGINS -> PluginsScreen(
+                    plugins = plugins,
+                    safeMode = safeMode,
+                    stats = viewModel.stats(),
+                    statisticsEnabled = state.settings.statisticsEnabled,
+                    captureTargets = captureTargets,
+                    recipes = viewModel.recipes,
+                    catalogEntries = viewModel.catalogEntries,
+                    snackbarHostState = snackbarHostState,
+                    onSetSafeMode = viewModel::setSafeMode,
+                    onSetPluginEnabled = { id, enabled ->
+                        viewModel.setPluginEnabled(id, enabled).onFailure { err ->
+                            scope.launch { snackbarHostState.showSnackbar(err.message ?: "Failed") }
                         }
+                    },
+                    onGrantExternalConsent = { id, caps ->
+                        viewModel.grantExternalPluginConsent(id, caps).onFailure { err ->
+                            scope.launch { snackbarHostState.showSnackbar(err.message ?: "Consent failed") }
+                        }
+                    },
+                    onRevokeExternalConsent = viewModel::revokeExternalPluginConsent,
+                    onInstallPackBytes = { bytes ->
+                        viewModel.installDeclarativePluginPack(bytes) { res ->
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    res.fold(
+                                        onSuccess = { "Installed pack ${it.descriptor.name}" },
+                                        onFailure = { it.message ?: "Plugin pack install failed" },
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                    onUninstallPack = viewModel::uninstallDeclarativePluginPack,
+                    onInstallRecipe = { recipe ->
+                        viewModel.installRecipe(recipe) { res ->
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    res.fold(
+                                        onSuccess = { "Installed ${it.imported} snippets from ${recipe.title}" },
+                                        onFailure = { it.message ?: "Recipe install failed" },
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                    onRefreshPlugins = viewModel::refreshPlugins,
+                    onToggleStatisticsEnabled = viewModel::setStatisticsEnabled,
+                    onResetStatistics = viewModel::resetStatistics,
+                    onSaveCaptureTargetUri = { targetId, treeUri ->
+                        viewModel.saveCaptureTargets(
+                            captureTargets.map { if (it.id == targetId) it.copy(treeUri = treeUri) else it },
+                        )
                     },
                 )
                 Destination.SETTINGS -> SettingsScreen(
-                    state, serviceEnabled, backgroundAllowed, viewModel, onOpenAccessibilitySettings,
-                    onOpenBackgroundSettings, onExportJson, onExportCsv, onExportEspanso, onImport,
-                    onChooseEspansoFolder,
+                    state = state,
+                    serviceEnabled = serviceEnabled,
+                    backgroundAllowed = backgroundAllowed,
+                    canUndoLastImport = canUndoLastImport,
+                    workspaceState = workspaceState,
+                    viewModel = viewModel,
+                    snackbarHostState = snackbarHostState,
+                    openAccessibility = onOpenAccessibilitySettings,
+                    openBackgroundSettings = onOpenBackgroundSettings,
+                    onExportJson = onExportJson,
+                    onExportCsv = onExportCsv,
+                    onExportEspanso = onExportEspanso,
+                    onImport = onImport,
+                    onChooseEspansoFolder = onChooseEspansoFolder,
                     onOpenAbout = { showAbout = true },
                     onOpenSnippetSource = { openSource() },
+                    onOpenPlayground = { showPlayground = true },
                 )
             }
         }
@@ -856,28 +951,15 @@ private fun ExampleSnippetsToggleContent(inFlight: Boolean, examplesPresent: Boo
     }
 }
 
-@Composable private fun StatsScreen(viewModel: MainViewModel) {
-    val stats = viewModel.stats()
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { StatCard("Expansions", stats.totalExpansions.toString()) }
-        item { StatCard("Characters saved", stats.estimatedCharactersSaved.toString()) }
-        item { StatCard("Estimated time saved", "${stats.estimatedSecondsSaved / 60}m ${stats.estimatedSecondsSaved % 60}s") }
-    }
-}
-
-@Composable private fun StatCard(label: String, value: String) = Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(20.dp)) {
-        Text(value, style = MaterialTheme.typography.headlineMedium)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
 @Composable
 private fun SettingsScreen(
     state: MainUiState,
     serviceEnabled: Boolean,
     backgroundAllowed: Boolean,
+    canUndoLastImport: Boolean,
+    workspaceState: SourceWorkspaceState,
     viewModel: MainViewModel,
+    snackbarHostState: SnackbarHostState,
     openAccessibility: () -> Unit,
     openBackgroundSettings: () -> Unit,
     onExportJson: () -> Unit,
@@ -887,14 +969,20 @@ private fun SettingsScreen(
     onChooseEspansoFolder: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenSnippetSource: () -> Unit,
+    onOpenPlayground: () -> Unit,
 ) {
     var showGlobalAppPicker by remember { mutableStateOf(false) }
+    var showTriggerEditor by remember { mutableStateOf(false) }
     var confirmClearClipboard by remember { mutableStateOf(false) }
     var confirmResetStatistics by remember { mutableStateOf(false) }
     var confirmResetAll by remember { mutableStateOf(false) }
     var diagnosticsCopied by remember { mutableStateOf(false) }
     var folderStatus by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val capabilities = remember(serviceEnabled, backgroundAllowed, state.settings) {
+        DeviceCapabilityInspector.inspect(context)
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn {
@@ -911,8 +999,16 @@ private fun SettingsScreen(
             ListItem(
                 headlineContent = { Text("Learn Expanda") },
                 leadingContent = { Icon(Icons.Default.AutoAwesome, null) },
-                supportingContent = { Text("Reopen the animated introduction") },
+                supportingContent = { Text("Reopen the interactive introduction") },
                 modifier = Modifier.selectable(false, onClick = viewModel::showTutorial),
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.playground_title)) },
+                leadingContent = { Icon(Icons.Default.EditNote, null) },
+                supportingContent = { Text(stringResource(R.string.settings_playground_subtitle)) },
+                modifier = Modifier.selectable(false, onClick = onOpenPlayground),
             )
         }
         item {
@@ -931,7 +1027,8 @@ private fun SettingsScreen(
                 supportingContent = {
                     Text(
                         if (backgroundAllowed) "Battery optimization exemption granted"
-                        else "Open battery settings and choose No restrictions for Expanda",
+                        else if (BuildConfig.ALLOW_DIRECT_BATTERY_EXEMPTION) "Open battery settings and choose No restrictions for Expanda"
+                        else "Allow unrestricted battery usage in Android App info",
                     )
                 },
                 trailingContent = { Text(if (backgroundAllowed) "Ready" else "Required") },
@@ -960,8 +1057,61 @@ private fun SettingsScreen(
                 modifier = Modifier.clickable { showGlobalAppPicker = true },
             )
         }
+        item {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stringResource(R.string.settings_capabilities_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        "${capabilities.manufacturer} · Android API ${capabilities.apiLevel} · ${capabilities.distributionFlavor.uppercase()} build",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        buildString {
+                            append("Accessibility IME (API 34+): ")
+                            append(if (capabilities.supportsAccessibilityIme) "Supported" else "Not available (<34)")
+                            append(" · Helper IME: ")
+                            append(
+                                when {
+                                    capabilities.helperImeSelected -> "Active"
+                                    capabilities.helperImeEnabled -> "Enabled"
+                                    else -> "Off"
+                                },
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        capabilities.oemGuidanceSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         item { HorizontalDivider() }
         item { SettingsSectionHeader(Icons.Default.Tune, "Interaction") }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_triggers_title)) },
+                leadingContent = { Icon(Icons.Default.Keyboard, null) },
+                supportingContent = {
+                    Text(
+                        "Search (#15): ${state.settings.searchTrigger.ifBlank { "Off" }} · " +
+                            "Command palette: ${state.settings.commandPaletteTrigger.ifBlank { "Off" }}",
+                    )
+                },
+                modifier = Modifier.clickable { showTriggerEditor = true },
+            )
+        }
         item {
             ListItem(
                 headlineContent = { Text("Clipboard history") },
@@ -997,16 +1147,6 @@ private fun SettingsScreen(
                 showAdditionalOptions = true,
                 onShowActionsChanged = viewModel::setSuggestionShowActions,
                 onMatchFromBeginningChanged = viewModel::setMatchFromBeginning,
-            )
-        }
-        item { SettingsSectionHeader(Icons.Default.QueryStats, "Statistics") }
-        item {
-            val stats = viewModel.stats()
-            ListItem(
-                headlineContent = { Text("${stats.estimatedCharactersSaved} characters saved") },
-                leadingContent = { Icon(Icons.Default.QueryStats, null) },
-                supportingContent = { Text("${stats.totalExpansions} expansions") },
-                trailingContent = { Switch(state.settings.statisticsEnabled, viewModel::setStatisticsEnabled) },
             )
         }
         item { HorizontalDivider() }
@@ -1051,6 +1191,53 @@ private fun SettingsScreen(
         }
         item { HorizontalDivider() }
         item { SettingsSectionHeader(Icons.Default.ImportExport, "Import & export") }
+        if (workspaceState.permissionLost) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(
+                                stringResource(R.string.settings_folder_permission_lost),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                        workspaceState.issue?.let { msg ->
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        Button(onClick = onChooseEspansoFolder) {
+                            Text(stringResource(R.string.settings_relink_folder))
+                        }
+                    }
+                }
+            }
+        }
+        if (canUndoLastImport) {
+            item {
+                ListItem(
+                    leadingContent = { Icon(Icons.Default.History, null) },
+                    headlineContent = { Text(stringResource(R.string.settings_undo_import_title)) },
+                    supportingContent = { Text(stringResource(R.string.settings_undo_import_subtitle)) },
+                    modifier = Modifier.clickable {
+                        viewModel.undoLastImport { res ->
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    res.fold(
+                                        onSuccess = { "Restored $it matches from previous snapshot" },
+                                        onFailure = { "Undo failed: ${it.message}" },
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
         item {
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1075,6 +1262,21 @@ private fun SettingsScreen(
                             Icon(Icons.Default.Download, null)
                             Text("  Export")
                         }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(stringResource(R.string.settings_strict_espanso_title), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                stringResource(R.string.settings_strict_espanso_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(state.settings.strictEspansoExport, viewModel::setStrictEspansoExport)
                     }
                     OutlinedButton(
                         onClick = onChooseEspansoFolder,
@@ -1222,6 +1424,45 @@ private fun SettingsScreen(
         }
         }
 
+        if (showTriggerEditor) {
+            var draftSearch by remember(state.settings.searchTrigger) { mutableStateOf(state.settings.searchTrigger) }
+            var draftPalette by remember(state.settings.commandPaletteTrigger) {
+                mutableStateOf(state.settings.commandPaletteTrigger)
+            }
+            AlertDialog(
+                onDismissRequest = { showTriggerEditor = false },
+                title = { Text(stringResource(R.string.settings_triggers_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = draftSearch,
+                            onValueChange = { draftSearch = it },
+                            label = { Text(stringResource(R.string.settings_search_trigger_label)) },
+                            placeholder = { Text(".search") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = draftPalette,
+                            onValueChange = { draftPalette = it },
+                            label = { Text(stringResource(R.string.settings_palette_trigger_label)) },
+                            placeholder = { Text(";;") },
+                            singleLine = true,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        viewModel.setSearchTrigger(draftSearch.trim())
+                        viewModel.setCommandPaletteTrigger(draftPalette.trim())
+                        showTriggerEditor = false
+                    }) { Text("Save") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTriggerEditor = false }) { Text("Cancel") }
+                },
+            )
+        }
+
         if (showGlobalAppPicker) AppExclusionPicker(
             title = "Exclude Expanda from apps",
             selectedPackages = state.settings.globallyExcludedPackages,
@@ -1238,7 +1479,7 @@ private fun SettingsScreen(
             destructive = true,
             onDismiss = { confirmClearClipboard = false },
             onConfirm = {
-                viewModel.clearClipboard()
+                viewModel.clearClipboard(keepPinned = false)
                 confirmClearClipboard = false
             },
         )
@@ -1417,789 +1658,6 @@ private fun ColorPickerWheel(selectedColor: Int, onColorSelected: (Int) -> Unit)
     }
 }
 
-private data class VariableEditTarget(
-    val variable: TemplateVariable,
-    val global: Boolean,
-)
-
-private data class RegexCaptureEditTarget(
-    val replacementIndex: Int,
-    val span: TemplateTokenSpan,
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SnippetEditorScreen(
-    initial: TextMatch?,
-    availableSnippets: List<TextMatch>,
-    globalVariables: List<TemplateVariable>,
-    onGlobalVariablesChanged: (List<TemplateVariable>) -> Unit,
-    snackbarHostState: SnackbarHostState,
-    onDismiss: () -> Unit,
-    onSave: (TextMatch) -> Unit,
-) {
-    var triggerText by remember(initial) { mutableStateOf(initial?.trigger.orEmpty()) }
-    var triggerKind by remember(initial) { mutableStateOf(initial?.triggers?.firstOrNull()?.kind ?: TriggerKind.TEXT) }
-    var otherTriggers by remember(initial) {
-        mutableStateOf(initial?.triggers?.drop(1)?.joinToString("\n") {
-            if (it.kind == TriggerKind.REGEX) "regex:${it.pattern}" else it.pattern
-        }.orEmpty())
-    }
-    var replacementFields by remember(initial) {
-        mutableStateOf(
-            initial?.replacements.orEmpty().ifEmpty { listOf("") }
-                .map(::TextFieldValue),
-        )
-    }
-    var selectionMode by remember(initial) { mutableStateOf(initial?.selectionMode ?: TemplateSelectionMode.FIRST) }
-    var label by remember(initial) { mutableStateOf(initial?.label.orEmpty()) }
-    var tags by remember(initial) { mutableStateOf(initial?.tags.orEmpty()) }
-    var instant by remember(initial) {
-        mutableStateOf(initial?.options?.activation?.let { it == TriggerActivation.IMMEDIATE } ?: true)
-    }
-    var caseSensitive by remember(initial) { mutableStateOf(initial?.options?.caseSensitive ?: true) }
-    var leftWord by remember(initial) { mutableStateOf(initial?.options?.leftWord ?: false) }
-    var rightWord by remember(initial) { mutableStateOf(initial?.options?.rightWord ?: false) }
-    var propagateCase by remember(initial) { mutableStateOf(initial?.options?.propagateCase ?: false) }
-    var uppercaseStyle by remember(initial) {
-        mutableStateOf(initial?.options?.uppercaseStyle ?: UppercaseStyle.CAPITALIZE)
-    }
-    var delimiters by remember(initial) { mutableStateOf(initial?.options?.delimiters ?: " \n\t.,!?;:") }
-    var excludedPackages by remember(initial) { mutableStateOf(initial?.excludedPackages.orEmpty()) }
-    var showExcludedApps by remember(initial) { mutableStateOf(false) }
-    var searchTerms by remember(initial) { mutableStateOf(initial?.searchTerms?.joinToString(", ").orEmpty()) }
-    var variables by remember(initial) { mutableStateOf(initial?.vars.orEmpty()) }
-    var variableEditTarget by remember(initial) { mutableStateOf<VariableEditTarget?>(null) }
-    var captureEditTarget by remember(initial) { mutableStateOf<RegexCaptureEditTarget?>(null) }
-    var showAdvanced by remember(initial) { mutableStateOf(false) }
-    var activeTemplateIndex by remember(initial) { mutableStateOf<Int?>(null) }
-    val compatibilityWarnings = (
-        initial?.compatibilityWarnings.orEmpty().filterNot { warning ->
-            warning.startsWith("Variable type '") &&
-                warning.contains("not executed", ignoreCase = true)
-        } + variables.filterNot { it.type.lowercase() in PORTABLE_VARIABLE_TYPES }.map { variable ->
-            "Variable type '${variable.type}' is retained but is not executed on Android."
-        }
-    ).distinct()
-    LaunchedEffect(caseSensitive) {
-        if (caseSensitive) propagateCase = false
-    }
-    LaunchedEffect(propagateCase) {
-        if (propagateCase) caseSensitive = false
-    }
-    val focusManager = LocalFocusManager.current
-    val captureCatalog = remember(triggerKind, triggerText) {
-        if (triggerKind == TriggerKind.REGEX) regexCaptureCatalog(triggerText) else null
-    }
-    val availableTags = availableSnippets
-        .flatMap { it.tags }
-        .distinctBy(String::lowercase)
-        .sortedWith(String.CASE_INSENSITIVE_ORDER)
-    val showReplacementSelection = hasMultipleConfiguredReplacements(
-        replacementFields.map(TextFieldValue::text),
-    )
-
-    BackHandler(onBack = onDismiss)
-
-    LaunchedEffect(showReplacementSelection) {
-        if (!showReplacementSelection) selectionMode = TemplateSelectionMode.FIRST
-    }
-
-    fun updateReplacement(index: Int, value: TextFieldValue) {
-        replacementFields = replacementFields.toMutableList().also { it[index] = value }
-    }
-
-    fun insertIntoActiveReplacement(token: String) {
-        val index = activeTemplateIndex ?: 0
-        val current = replacementFields.getOrNull(index) ?: return
-        val result = TemplateTokenEditor.insert(
-            current.text, current.selection.start, current.selection.end, token,
-        )
-        updateReplacement(index, TextFieldValue(result.text, TextRange(result.cursor)))
-    }
-
-    fun rewriteVariableReferences(oldName: String, newName: String?) {
-        replacementFields = replacementFields.map { field ->
-            val rewritten = TemplateTokenEditor.rewriteVariableReferences(
-                text = field.text,
-                oldName = oldName,
-                newName = newName,
-                selectionStart = field.selection.start,
-                selectionEnd = field.selection.end,
-            )
-            TextFieldValue(
-                text = rewritten.text,
-                selection = TextRange(rewritten.selectionStart, rewritten.selectionEnd),
-            )
-        }
-    }
-
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            Column(
-                Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                        Text(
-                            if (initial == null) "Create snippet" else "Edit snippet",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().imePadding()) {
-                    activeTemplateIndex?.let { activeIndex ->
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            Text("Insert into replacement", style = MaterialTheme.typography.labelLarge)
-                            TemplateTokenToolbar(
-                                modifier = Modifier.fillMaxWidth(),
-                                snippets = availableSnippets.filterNot { it.id == initial?.id },
-                                variables = variables,
-                                globalVariables = globalVariables,
-                                onVariablesChanged = { variables = it },
-                                onGlobalVariablesChanged = onGlobalVariablesChanged,
-                                onVariableReferencesChanged = ::rewriteVariableReferences,
-                                regexPattern = triggerText.takeIf { triggerKind == TriggerKind.REGEX },
-                                onInsert = ::insertIntoActiveReplacement,
-                            )
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(
-                            enabled = triggerText.isNotBlank() && replacementFields.firstOrNull()?.text?.isNotEmpty() == true,
-                            onClick = {
-                                val replacements = replacementFields.map { it.text }
-                                val caseOptions = MatchOptions(
-                                    activation = if (instant) TriggerActivation.IMMEDIATE else TriggerActivation.DELIMITER,
-                                    delimiters = delimiters,
-                                    caseSensitive = caseSensitive,
-                                    leftWord = leftWord,
-                                    rightWord = rightWord,
-                                    propagateCase = propagateCase,
-                                    uppercaseStyle = uppercaseStyle,
-                                ).normalizedCase()
-                                onSave((initial ?: TextMatch(
-                                    triggers = listOf(MatchTrigger(triggerText.trim())),
-                                    replacements = replacements,
-                                )).copy(
-                                    triggers = buildList {
-                                        add(MatchTrigger(triggerText.trim(), triggerKind))
-                                        otherTriggers.lineSequence().map(String::trim).filter(String::isNotBlank)
-                                            .forEach { value ->
-                                                if (value.startsWith("regex:")) {
-                                                    value.removePrefix("regex:").takeIf(String::isNotBlank)
-                                                        ?.let { add(MatchTrigger(it, TriggerKind.REGEX)) }
-                                                } else {
-                                                    add(MatchTrigger(value, TriggerKind.TEXT))
-                                                }
-                                            }
-                                    },
-                                    replacements = replacements,
-                                    selectionMode = if (showReplacementSelection) {
-                                        selectionMode
-                                    } else {
-                                        TemplateSelectionMode.FIRST
-                                    },
-                                    label = label, tags = tags,
-                                    searchTerms = searchTerms.split(',').map(String::trim).filter(String::isNotBlank).toSet(),
-                                    vars = variables,
-                                    compatibilityWarnings = compatibilityWarnings,
-                                    excludedPackages = excludedPackages,
-                                    options = caseOptions,
-                                ))
-                            },
-                        ) {
-                            Icon(Icons.Default.Check, null)
-                            Text("Save")
-                        }
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (compatibilityWarnings.isNotEmpty()) {
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                "Espanso compatibility warning",
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            compatibilityWarnings.forEach { warning ->
-                                Text(
-                                    "• $warning",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged {
-                        if (it.isFocused) activeTemplateIndex = null
-                    },
-                    label = { Text("Name (optional)") },
-                    singleLine = true,
-                )
-            }
-            item {
-                OutlinedTextField(
-                    value = triggerText,
-                    onValueChange = { triggerText = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) activeTemplateIndex = null },
-                    label = { Text(if (triggerKind == TriggerKind.REGEX) "Regex trigger" else "Trigger") },
-                    singleLine = true,
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text("Use regular expression matching") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        triggerKind = if (triggerKind == TriggerKind.REGEX) TriggerKind.TEXT else TriggerKind.REGEX
-                                        if (triggerKind == TriggerKind.REGEX) instant = true
-                                    },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (triggerKind == TriggerKind.REGEX) {
-                                            "Regular expression trigger enabled"
-                                        } else {
-                                            "Use a regular expression trigger"
-                                        }
-                                    },
-                                ) {
-                                    Text(
-                                        ".*",
-                                        color = if (triggerKind == TriggerKind.REGEX) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (triggerKind == TriggerKind.REGEX) FontWeight.Bold else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                            /*
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text("Match uppercase and lowercase exactly") } },
-                                state = rememberTooltipState(),
-                            ) {
-                                IconButton(
-                                    onClick = { caseSensitive = !caseSensitive },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (caseSensitive) {
-                                            "Match case enabled"
-                                        } else {
-                                            "Enable match case"
-                                        }
-                                    },
-                                ) {
-                                    Text(
-                                        "Aa",
-                                        color = if (caseSensitive) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (caseSensitive) FontWeight.Bold else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                            */
-                            IconButton(onClick = {
-                                focusManager.clearFocus()
-                                activeTemplateIndex = null
-                                showAdvanced = !showAdvanced
-                            }) {
-                                Icon(
-                                    if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    if (showAdvanced) "Hide matching options" else "Show matching options",
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-            if (showAdvanced) {
-                item {
-                    SnippetMatchingOptionsCard(
-                        immediate = instant,
-                        onImmediateChanged = { instant = it },
-                        delimiters = delimiters,
-                        onDelimitersChanged = { delimiters = it },
-                        alternativeTriggers = otherTriggers,
-                        onAlternativeTriggersChanged = { otherTriggers = it },
-                        caseSensitive = caseSensitive,
-                        onCaseSensitiveChanged = { enabled ->
-                            caseSensitive = enabled
-                            if (!enabled) propagateCase = true
-                        },
-                        leftWord = leftWord,
-                        onLeftWordChanged = { leftWord = it },
-                        rightWord = rightWord,
-                        onRightWordChanged = { rightWord = it },
-                        propagateCase = propagateCase,
-                        onPropagateCaseChanged = { enabled ->
-                            propagateCase = enabled
-                            if (!enabled) caseSensitive = true
-                        },
-                        uppercaseStyle = uppercaseStyle,
-                        onUppercaseStyleChanged = { uppercaseStyle = it },
-                        searchTerms = searchTerms,
-                        onSearchTermsChanged = { searchTerms = it },
-                        excludedAppCount = excludedPackages.size,
-                        onOpenExcludedApps = {
-                            focusManager.clearFocus()
-                            showExcludedApps = true
-                        },
-                    )
-                }
-            }
-
-            item {
-                TagEditor(
-                    resetKey = initial?.id,
-                    availableTags = availableTags,
-                    selectedTags = tags,
-                    onTagsChanged = { tags = it },
-                    onFocus = { activeTemplateIndex = null },
-                )
-            }
-
-            item {
-                Text("Replacements", style = MaterialTheme.typography.titleSmall)
-            }
-            itemsIndexed(replacementFields, key = { index, _ -> "replacement-$index" }) { index, replacement ->
-                OutlinedTextField(
-                    value = replacement,
-                    onValueChange = { nextValue ->
-                        val updated = atomicTemplateValueChange(replacement, nextValue)
-                        updateReplacement(index, updated)
-                        if (
-                            updated.text == replacement.text &&
-                            updated.selection.collapsed &&
-                            updated.selection != replacement.selection
-                        ) {
-                            val name = TemplateTokenEditor.variableNameAt(updated.text, updated.selection.end)
-                            val localVariable = variables.firstOrNull { it.name == name }
-                            val globalVariable = globalVariables.firstOrNull { it.name == name }
-                            val capture = if (triggerKind == TriggerKind.REGEX) {
-                                TemplateTokenEditor.captureReferenceAt(
-                                    updated.text,
-                                    updated.selection.end,
-                                    captureCatalog?.namedCaptures.orEmpty(),
-                                )
-                            } else null
-                            when {
-                                localVariable != null -> variableEditTarget = VariableEditTarget(localVariable, global = false)
-                                globalVariable != null -> variableEditTarget = VariableEditTarget(globalVariable, global = true)
-                                capture != null -> captureEditTarget = RegexCaptureEditTarget(index, capture)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused) activeTemplateIndex = index }
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown || !replacement.selection.collapsed) return@onPreviewKeyEvent false
-                            val result = when (event.key) {
-                                Key.Backspace -> TemplateTokenEditor.deleteBackward(replacement.text, replacement.selection.end)
-                                Key.Delete -> TemplateTokenEditor.deleteForward(replacement.text, replacement.selection.end)
-                                else -> return@onPreviewKeyEvent false
-                            }
-                            if (result.text == replacement.text) false else {
-                                updateReplacement(index, TextFieldValue(result.text, TextRange(result.cursor)))
-                                true
-                            }
-                        },
-                    label = { Text("Replacement #${index + 1}") },
-                    minLines = 3,
-                    visualTransformation = templateTokenVisualTransformation(
-                        variables,
-                        globalVariables,
-                        captureCatalog?.namedCaptures.orEmpty(),
-                    ),
-                    trailingIcon = if (replacementFields.size > 1) ({
-                        IconButton(onClick = {
-                            replacementFields = replacementFields.toMutableList().also { it.removeAt(index) }
-                            activeTemplateIndex = null
-                        }) { Icon(Icons.Default.Delete, "Delete replacement") }
-                    }) else null,
-                )
-            }
-            item {
-                OutlinedButton(onClick = {
-                    replacementFields = replacementFields + TextFieldValue("")
-                    activeTemplateIndex = null
-                }) {
-                    Icon(Icons.Default.Add, null)
-                    Text("Add replacement")
-                }
-            }
-            if (showReplacementSelection) {
-                item {
-                    ReplacementSelectionCard(
-                        selectionMode = selectionMode,
-                        onSelectionModeChanged = { selectionMode = it },
-                    )
-                }
-            }
-        }
-    }
-
-    variableEditTarget?.let { target ->
-        TemplateVariableEditorDialog(
-            variable = target.variable,
-            initialGlobal = target.global,
-            reservedVariables = variables + globalVariables,
-            snippets = availableSnippets.filterNot { it.id == initial?.id },
-            onDismiss = {
-                variableEditTarget = null
-            },
-            onSave = { original, updated, saveAsGlobal ->
-                when {
-                    // Was global and stays global
-                    target.global && saveAsGlobal -> {
-                        onGlobalVariablesChanged(
-                            globalVariables.map {
-                                if (it.name == original?.name) updated else it
-                            },
-                        )
-                    }
-
-                    // Was local and stays local
-                    !target.global && !saveAsGlobal -> {
-                        variables = variables.map {
-                            if (it.name == original?.name) updated else it
-                        }
-                    }
-
-                    // Global -> local
-                    target.global && !saveAsGlobal -> {
-                        onGlobalVariablesChanged(
-                            globalVariables.filterNot {
-                                it.name == original?.name
-                            },
-                        )
-
-                        variables = variables + updated
-                    }
-
-                    // Local -> global
-                    !target.global && saveAsGlobal -> {
-                        variables = variables.filterNot {
-                            it.name == original?.name
-                        }
-
-                        onGlobalVariablesChanged(
-                            globalVariables + updated,
-                        )
-                    }
-                }
-
-                if (
-                    original != null &&
-                    original.name != updated.name
-                ) {
-                    rewriteVariableReferences(
-                        original.name,
-                        updated.name,
-                    )
-                }
-
-                variableEditTarget = null
-            },
-            onDelete = {
-                if (target.global) {
-                    onGlobalVariablesChanged(
-                        globalVariables.filterNot {
-                            it.name == target.variable.name
-                        },
-                    )
-                } else {
-                    variables = variables.filterNot {
-                        it.name == target.variable.name
-                    }
-                }
-
-                rewriteVariableReferences(
-                    target.variable.name,
-                    null,
-                )
-
-                variableEditTarget = null
-            },
-        )
-    }
-
-    captureEditTarget?.let { target ->
-        val reference = target.span.token.removePrefix("{{").removeSuffix("}}")
-        RegexCaptureEditorDialog(
-            pattern = triggerText,
-            initialReference = reference,
-            onDismiss = { captureEditTarget = null },
-            onSave = { updatedReference ->
-                val field = replacementFields.getOrNull(target.replacementIndex)
-                if (field != null && target.span.endExclusive <= field.text.length) {
-                    val token = "{{$updatedReference}}"
-                    val text = field.text.replaceRange(target.span.start, target.span.endExclusive, token)
-                    updateReplacement(
-                        target.replacementIndex,
-                        TextFieldValue(text, TextRange(target.span.start + token.length)),
-                    )
-                }
-                captureEditTarget = null
-            },
-            onDelete = {
-                val field = replacementFields.getOrNull(target.replacementIndex)
-                if (field != null && target.span.endExclusive <= field.text.length) {
-                    val text = field.text.removeRange(target.span.start, target.span.endExclusive)
-                    updateReplacement(
-                        target.replacementIndex,
-                        TextFieldValue(text, TextRange(target.span.start)),
-                    )
-                }
-                captureEditTarget = null
-            },
-        )
-    }
-    if (showExcludedApps) {
-        AppExclusionPicker(
-            title = "Exclude this snippet from apps",
-            selectedPackages = excludedPackages,
-            onDismiss = { showExcludedApps = false },
-            onSave = {
-                excludedPackages = it
-                showExcludedApps = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun templateTokenVisualTransformation(
-    variables: List<TemplateVariable>,
-    globalVariables: List<TemplateVariable>,
-    namedCaptures: Set<String> = emptySet(),
-): VisualTransformation {
-    val colors = MaterialTheme.colorScheme
-    return VisualTransformation { text ->
-        val display = text.text.toCharArray()
-        val tokenMatches = Regex("\\$\\|\\$|\\{\\{[^{}]+\\}\\}|\\{[^{}]+\\}").findAll(text.text).toList()
-        tokenMatches.forEach { match ->
-            if (match.value.startsWith("{{")) {
-                val expression = match.value.removePrefix("{{").removeSuffix("}}")
-                val name = expression.substringBefore('.')
-                val variable = variables.firstOrNull { it.name == name }
-                    ?: globalVariables.firstOrNull { it.name == name }
-                if (variable != null) {
-                    val label = "${variableTypeGlyph(variable.type)} $expression"
-                        .padEnd(match.value.length)
-                        .take(match.value.length)
-                    label.forEachIndexed { index, char -> display[match.range.first + index] = char }
-                } else if (expression.toIntOrNull() != null || expression in namedCaptures) {
-                    val label = "# $expression".padEnd(match.value.length).take(match.value.length)
-                    label.forEachIndexed { index, char -> display[match.range.first + index] = char }
-                }
-            }
-        }
-        val highlighted = AnnotatedString.Builder(String(display))
-        tokenMatches.forEach { match ->
-            if (TemplateTokenEditor.isTemplateToken(match.value)) {
-                val expression = match.value.removePrefix("{{").removeSuffix("}}")
-                val name = expression.substringBefore('.')
-                val global = globalVariables.any { it.name == name } && variables.none { it.name == name }
-                highlighted.addStyle(
-                    SpanStyle(
-                        color = if (global) colors.onTertiaryContainer else colors.onSecondaryContainer,
-                        background = if (global) colors.tertiaryContainer else colors.secondaryContainer,
-                    ),
-                    match.range.first,
-                    match.range.last + 1,
-                )
-            }
-        }
-        TransformedText(highlighted.toAnnotatedString(), OffsetMapping.Identity)
-    }
-}
-
-private fun variableTypeGlyph(type: String): String = when (type.lowercase()) {
-    "echo" -> "T"
-    "date" -> "◷"
-    "clipboard" -> "▣"
-    "random" -> "⤨"
-    "choice" -> "≡"
-    "form" -> "□"
-    "match" -> "↪"
-    else -> "!"
-}
-
-@Composable
-private fun TagEditor(
-    resetKey: Long?,
-    availableTags: List<String>,
-    selectedTags: Set<String>,
-    onTagsChanged: (Set<String>) -> Unit,
-    onFocus: () -> Unit,
-) {
-    var input by remember(resetKey) { mutableStateOf("") }
-    var inputVisible by remember(resetKey) { mutableStateOf(false) }
-    val focusRequester = remember(resetKey) { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val suggestions = availableTags
-        .filterNot { candidate -> selectedTags.any { it.equals(candidate, ignoreCase = true) } }
-        .filter { input.isBlank() || it.contains(input.trim(), ignoreCase = true) }
-        .take(8)
-
-    fun closeInput() {
-        inputVisible = false
-        input = ""
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-    }
-
-    fun addTag(raw: String) {
-        val normalized = raw.trim().removePrefix("#").trim()
-        if (normalized.isBlank()) return
-        val canonical = availableTags.firstOrNull { it.equals(normalized, ignoreCase = true) } ?: normalized
-        onTagsChanged(selectedTags.filterNot { it.equals(canonical, ignoreCase = true) }.toSet() + canonical)
-        closeInput()
-    }
-
-    BackHandler(enabled = inputVisible) { closeInput() }
-    LaunchedEffect(inputVisible) {
-        if (inputVisible) focusRequester.requestFocus()
-    }
-
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Tags",
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                items(selectedTags.sortedWith(String.CASE_INSENSITIVE_ORDER)) { tag ->
-                    InputChip(
-                        selected = true,
-                        onClick = { onTagsChanged(selectedTags.filterNot { it.equals(tag, ignoreCase = true) }.toSet()) },
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .semantics { contentDescription = "Remove tag $tag" },
-                        label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { Icon(Icons.Default.Close, null) },
-                    )
-                }
-            }
-            if (!inputVisible) {
-                IconButton(
-                    onClick = { inputVisible = true },
-                    modifier = Modifier.semantics { contentDescription = "Add tag" },
-                ) {
-                    Icon(Icons.Default.Add, null)
-                }
-            }
-        }
-        if (inputVisible) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { if (it.isFocused) onFocus() },
-                    label = { Text("Add tag") },
-                    placeholder = { Text("Existing or new tag") },
-                    leadingIcon = { Text("#") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { addTag(input) }),
-                )
-                IconButton(
-                    onClick = { addTag(input) },
-                    enabled = input.trim().removePrefix("#").isNotBlank(),
-                    modifier = Modifier.semantics { contentDescription = "Save tag" },
-                ) {
-                    Icon(Icons.Default.Check, null)
-                }
-                IconButton(
-                    onClick = ::closeInput,
-                    modifier = Modifier.semantics { contentDescription = "Cancel adding tag" },
-                ) {
-                    Icon(Icons.Default.Close, null)
-                }
-            }
-            if (suggestions.isNotEmpty()) {
-                LazyRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(suggestions) { tag ->
-                        AssistChip(
-                            onClick = { addTag(tag) },
-                            label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun atomicTemplateValueChange(old: TextFieldValue, next: TextFieldValue): TextFieldValue {
-    val oldCursor = old.selection.end
-    val deletedBackwards = old.selection.collapsed && next.text.length == old.text.length - 1 &&
-        next.selection.end == oldCursor - 1
-    if (deletedBackwards && TemplateTokenEditor.tokenBefore(old.text, oldCursor) != null) {
-        val result = TemplateTokenEditor.deleteBackward(old.text, oldCursor)
-        return TextFieldValue(result.text, TextRange(result.cursor))
-    }
-    return next
-}
-
 @Composable
 private fun BackgroundSetupDialog(
     backgroundAllowed: Boolean,
@@ -2241,7 +1699,7 @@ private fun AccessibilityDisclosure(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Expanda uses Android's Accessibility service to read changes in editable fields, detect shortcuts, and replace them with your snippets. Text is processed on-device and is never sent anywhere. Password fields are ignored. You can disable the service at any time in Android Settings.")
-                if (needsRestrictedSettings) {
+                if (needsRestrictedSettings && BuildConfig.SHOW_SIDELOAD_GUIDANCE) {
                     Text(
                         "This APK was installed outside Google Play. On some phones the Accessibility toggle stays greyed out until you allow restricted settings in App info (⋮ menu). Many installs work without that step — we'll open Accessibility settings next.",
                         style = MaterialTheme.typography.bodySmall,

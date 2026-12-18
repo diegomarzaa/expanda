@@ -1,0 +1,103 @@
+<resources>
+    <string name="app_name">Expanda</string>
+    <string name="accessibility_service_label">Expanda Texterweiterung</string>
+    <string name="accessibility_service_description">Erkennt Kürzel in Eingabefeldern und ersetzt sie durch lokal gespeicherte Textbausteine. Passwortfelder werden ignoriert.</string>
+    <string name="process_text_label">Expanda-Aktionen</string>
+    <string name="qs_tile_label">Expanda ein/aus</string>
+    <string name="helper_ime_label">Expanda-Hilfstastatur</string>
+    <string name="helper_ime_subtype_label">Snippets &amp; Zwischenablage</string>
+
+    <string name="nav_snippets">Snippets</string>
+    <string name="nav_clipboard">Ablage</string>
+    <string name="nav_actions">Aktionen</string>
+    <string name="nav_plugins">Plugins</string>
+    <string name="nav_settings">Einstell.</string>
+    <string name="source_open_action">Espanso-YAML-Quelle öffnen</string>
+
+    <string name="action_back">Zurück</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_clear">Leeren</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_configure">Einrichten</string>
+    <string name="action_install">Installieren</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_preview">Vorschau</string>
+    <string name="action_reset">Zurücksetzen</string>
+
+    <string name="clipboard_history_title">Lokaler Zwischenablage-Verlauf</string>
+    <string name="clipboard_history_subtitle">Speichert kopierten Text nur auf dem Gerät. Sensible Inhalte und Passwörter werden automatisch ignoriert.</string>
+    <string name="clipboard_clear_unpinned">Freie löschen</string>
+    <string name="clipboard_search_hint">Zwischenablage durchsuchen</string>
+    <string name="clipboard_disabled_empty">Zwischenablage-Verlauf ist deaktiviert. Oben einschalten, um kopierten Text zu sichern.</string>
+    <string name="clipboard_no_search_matches">Keine passenden Einträge gefunden.</string>
+    <string name="clipboard_empty_state">Kopierter Text erscheint hier. Wichtige Einträge anheften, um sie dauerhaft zu behalten.</string>
+    <string name="clipboard_pinned_header">Angeheftet</string>
+    <string name="clipboard_recent_header">Zuletzt</string>
+    <string name="clipboard_clear_unpinned_confirm_title">Nicht angeheftete Einträge löschen?</string>
+    <string name="clipboard_clear_unpinned_confirm_body">Alle nicht angehefteten Einträge werden gelöscht. Angeheftete bleiben erhalten.</string>
+    <string name="clipboard_copied_toast">In Zwischenablage kopiert</string>
+
+    <string name="plugins_safe_mode_title">Abgesicherter Modus</string>
+    <string name="plugins_safe_mode_desc">Pausiert sofort alle experimentellen Module, Pakete und externen Plugins bei voll funktionsfähigem Kern.</string>
+    <string name="plugins_stats_module_title">Nutzungsstatistik</string>
+    <string name="plugins_stats_collect_toggle">Lokale Ersetzungen zählen</string>
+    <string name="plugins_quick_capture_title">Schnellerfassung als Markdown</string>
+    <string name="plugins_quick_capture_internal_hint">Notizen landen im internen App-Speicher. Unten einen Obsidian- oder Markdown-Ordner verknüpfen.</string>
+    <string name="plugins_quick_capture_linked_hint">Ordner verknüpft. Quick Capture hängt Notizen mit Zeitstempel sauber an.</string>
+    <string name="plugins_quick_capture_pick_folder">Ordner wählen</string>
+    <string name="plugins_helper_ime_title">Hilfstastatur (Helper IME)</string>
+    <string name="plugins_helper_ime_desc">In den Android-Eingabeeinstellungen aktivieren, um lokale PNG-Bilder direkt einzufügen.</string>
+    <string name="plugins_section_builtin">Integrierte Module</string>
+    <string name="plugins_section_packs">Deklarative Pakete (.zip)</string>
+    <string name="plugins_install_zip">.zip-Paket laden</string>
+    <string name="plugins_no_packs_hint">Noch keine Pakete installiert. Lade ein lokales .zip ohne ausführbaren Code.</string>
+    <string name="plugins_section_external">Externe Begleit-Plugins</string>
+    <string name="plugins_no_external_hint">Keine externen Anbieter gefunden. Externe Plugins erfordern Zustimmung &amp; festes SHA-256-Zertifikat.</string>
+    <string name="plugins_review_approve">Prüfen &amp; erlauben</string>
+    <string name="plugins_revoke">Entziehen</string>
+    <string name="recipes_gallery_title">Installierbare Vorlagen-Pakete</string>
+    <string name="recipes_gallery_desc">Offline-Vorlagen für den Schnellstart. YAML prüfen oder direkt installieren.</string>
+    <string name="plugins_catalog_title">Offline-Plugin-Verzeichnis</string>
+    <string name="plugins_open_catalog_docs">Anleitung</string>
+    <string name="plugins_catalog_offline_note">Der Kern fordert niemals INTERNET an. Siehe docs/plugins-registry.json oder per SAF importieren.</string>
+
+    <string name="playground_title">Diagnose-Spielwiese</string>
+    <string name="playground_open_action">Diagnose öffnen</string>
+    <string name="playground_diagnostics_title">Ersetzungs-Trace</string>
+    <string name="playground_editor_hint">Kürzel eingeben (z. B. :hi oder ,dt)…</string>
+    <string name="playground_open_overlay">Vorschlagspanel öffnen</string>
+    <string name="playground_service_disabled">Bedienungshilfe ist aus – Diagnose simuliert die Engine weiterhin.</string>
+    <string name="playground_service_ready">Bedienungshilfe aktiv – unten tippen für Live-Test und Schritt-Analyse.</string>
+    <string name="playground_simulated_app_label">Simulierte App</string>
+    <string name="playground_undo_tip">Tipp: Direkt nach einer Ersetzung Rücktaste drücken, um sie rückgängig zu machen.</string>
+
+    <string name="onboarding_skip">Überspringen</string>
+    <string name="onboarding_step1_title">Weniger tippen, alles bleibt lokal</string>
+    <string name="onboarding_step1_body">Expanda verwandelt Kürzel in Vorlagen, Daten, Formulare, Aktionen und Markdown-Notizen.</string>
+    <string name="onboarding_step1_privacy_note">100 % offline: kein Netzwerkzugriff, keine Telemetrie, Passwortfelder bleiben unberührt.</string>
+    <string name="onboarding_step2_title">Bedienungshilfe aktivieren</string>
+    <string name="onboarding_step2_body">Expanda benötigt Android-Bedienungshilfen, um Kürzel beim Tippen direkt zu erkennen.</string>
+    <string name="onboarding_restricted_hint">Sideload-Hinweis: Falls ausgegraut, App-Info (⋮) öffnen und Eingeschränkte Einstellungen zulassen aktivieren.</string>
+    <string name="onboarding_service_active">Bedienungshilfe ist aktiv und bereit!</string>
+    <string name="onboarding_open_accessibility">Bedienungshilfen öffnen</string>
+    <string name="onboarding_step3_title">Erste echte Ersetzung testen</string>
+    <string name="onboarding_step3_body">Tippe :hi in das Feld (oder nutze den Button), um Expanda live auszuprobieren.</string>
+    <string name="onboarding_try_hint">:hi hier eingeben…</string>
+    <string name="onboarding_fill_trigger_btn">:hi Beispiel einfügen</string>
+    <string name="onboarding_first_expansion_done">Erweitert! Dein erster Baustein funktioniert live.</string>
+    <string name="onboarding_step4_title">Vorschläge, Ablage &amp; Plugins</string>
+    <string name="onboarding_step4_body">Passe die schwebende Leiste an, aktiviere Testmodule oder installiere Vorlagen-Pakete.</string>
+    <string name="onboarding_get_started">Loslegen</string>
+
+    <string name="settings_capabilities_title">Gerätefunktionen &amp; Lebenszyklus</string>
+    <string name="settings_playground_subtitle">Kürzel testen und sehen, warum Regeln greifen oder blockieren</string>
+    <string name="settings_triggers_title">Such- &amp; Befehlspaletten-Kürzel</string>
+    <string name="settings_search_trigger_label">Schnellsuch-Kürzel (#15, optional)</string>
+    <string name="settings_palette_trigger_label">Befehlspaletten-Kürzel</string>
+    <string name="settings_folder_permission_lost">Ordner-Berechtigung verloren</string>
+    <string name="settings_relink_folder">Ordner neu verknüpfen</string>
+    <string name="settings_undo_import_title">Letzten Import rückgängig machen</string>
+    <string name="settings_undo_import_subtitle">Stellt den Stand vor dem letzten Import wieder her</string>
+    <string name="settings_strict_espanso_title">Strikter Espanso-YAML-Export</string>
+    <string name="settings_strict_espanso_subtitle">Entfernt x_expanda:-Erweiterungen für maximale Desktop-Kompatibilität</string>
+</resources>

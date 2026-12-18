@@ -6,4 +6,105 @@
     <string name="qs_tile_label">Expanda on/off</string>
     <string name="helper_ime_label">Expanda Helper Keyboard</string>
     <string name="helper_ime_subtype_label">Snippets &amp; Clipboard</string>
+
+    <!-- Bottom navigation & top bar -->
+    <string name="nav_snippets">Snippets</string>
+    <string name="nav_clipboard">Clipboard</string>
+    <string name="nav_actions">Actions</string>
+    <string name="nav_plugins">Plugins</string>
+    <string name="nav_settings">Settings</string>
+    <string name="source_open_action">Open Espanso YAML source</string>
+
+    <!-- Shared actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_close">Close</string>
+    <string name="action_configure">Configure</string>
+    <string name="action_install">Install</string>
+    <string name="action_next">Next</string>
+    <string name="action_preview">Preview</string>
+    <string name="action_reset">Reset</string>
+
+    <!-- Clipboard screen -->
+    <string name="clipboard_history_title">Local clipboard history</string>
+    <string name="clipboard_history_subtitle">Stores copied text on-device only. Sensitive &amp; password clips are ignored automatically.</string>
+    <string name="clipboard_clear_unpinned">Clear unpinned</string>
+    <string name="clipboard_search_hint">Search clipboard entries</string>
+    <string name="clipboard_disabled_empty">Clipboard history is turned off. Enable the toggle above to capture copied text.</string>
+    <string name="clipboard_no_search_matches">No clipboard entries match your search.</string>
+    <string name="clipboard_empty_state">Copied text will appear here. Pin important items so they stay available.</string>
+    <string name="clipboard_pinned_header">Pinned</string>
+    <string name="clipboard_recent_header">Recent</string>
+    <string name="clipboard_clear_unpinned_confirm_title">Clear unpinned entries?</string>
+    <string name="clipboard_clear_unpinned_confirm_body">All unpinned clipboard entries will be deleted. Pinned items stay saved.</string>
+    <string name="clipboard_copied_toast">Copied to clipboard</string>
+
+    <!-- Plugins & Recipes -->
+    <string name="plugins_safe_mode_title">Safe Mode</string>
+    <string name="plugins_safe_mode_desc">Pause all experimental, pack, and third-party plugins immediately while keeping core text expansion working.</string>
+    <string name="plugins_stats_module_title">Usage statistics</string>
+    <string name="plugins_stats_collect_toggle">Count local expansions</string>
+    <string name="plugins_quick_capture_title">Quick Capture to Markdown</string>
+    <string name="plugins_quick_capture_internal_hint">Notes currently append into private app storage. Link an Obsidian or Markdown vault folder below to sync externally.</string>
+    <string name="plugins_quick_capture_linked_hint">Vault folder linked. Quick Capture appends timestamped Markdown notes there cleanly.</string>
+    <string name="plugins_quick_capture_pick_folder">Pick vault folder</string>
+    <string name="plugins_helper_ime_title">Helper IME Bridge</string>
+    <string name="plugins_helper_ime_desc">Enable Expanda\'s lightweight companion keyboard in Android Language &amp; Input settings for direct PNG pasting.</string>
+    <string name="plugins_section_builtin">Built-in modular capabilities</string>
+    <string name="plugins_section_packs">Installed declarative packs (.zip)</string>
+    <string name="plugins_install_zip">Install .zip pack</string>
+    <string name="plugins_no_packs_hint">No declarative plugin packs installed yet. Load a local .zip pack with zero executable code.</string>
+    <string name="plugins_section_external">External companion plugins</string>
+    <string name="plugins_no_external_hint">No companion APK providers detected. External plugins use explicit IPC capabilities and pinned signatures.</string>
+    <string name="plugins_review_approve">Review &amp; approve</string>
+    <string name="plugins_revoke">Revoke consent</string>
+    <string name="recipes_gallery_title">Installable recipe packs</string>
+    <string name="recipes_gallery_desc">Curated offline starter templates. Preview YAML or install directly into your workspace.</string>
+    <string name="plugins_catalog_title">Offline-first community directory</string>
+    <string name="plugins_open_catalog_docs">View guide</string>
+    <string name="plugins_catalog_offline_note">Core Expanda never uses INTERNET permission. Inspect docs/plugins-registry.json or import packs via SAF.</string>
+
+    <!-- Diagnostic Playground -->
+    <string name="playground_title">Diagnostic Playground</string>
+    <string name="playground_open_action">Open Diagnostic Playground</string>
+    <string name="playground_diagnostics_title">Expansion trace</string>
+    <string name="playground_editor_hint">Type a trigger here (e.g. :hi or ,dt)…</string>
+    <string name="playground_open_overlay">Open floating panel</string>
+    <string name="playground_service_disabled">Accessibility service is off — live expansion is inactive, diagnostics still simulate the engine.</string>
+    <string name="playground_service_ready">Accessibility service active — type below to test live expansion &amp; step trace.</string>
+    <string name="playground_simulated_app_label">Simulated app</string>
+    <string name="playground_undo_tip">Tip: Press backspace immediately after an expansion to revert it back to your trigger.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step1_title">Type less, keep everything local</string>
+    <string name="onboarding_step1_body">Expanda turns short triggers into templates, dates, forms, actions, and Obsidian-ready Markdown notes across any app.</string>
+    <string name="onboarding_step1_privacy_note">100% offline: no INTERNET permission, no analytics, and password fields are always ignored.</string>
+    <string name="onboarding_step2_title">Turn on Accessibility service</string>
+    <string name="onboarding_step2_body">Expanda needs Android\'s Accessibility permission to detect typed abbreviations and expand them in place.</string>
+    <string name="onboarding_restricted_hint">Sideloaded APK note: if the toggle is greyed out, open App info (⋮) and enable Allow restricted settings.</string>
+    <string name="onboarding_service_active">Accessibility service is active and ready!</string>
+    <string name="onboarding_open_accessibility">Open Accessibility settings</string>
+    <string name="onboarding_step3_title">Try your first real expansion</string>
+    <string name="onboarding_step3_body">Type :hi into the box below (or tap the helper button) to test Expanda live before finishing setup.</string>
+    <string name="onboarding_try_hint">Type :hi here…</string>
+    <string name="onboarding_fill_trigger_btn">Insert :hi example</string>
+    <string name="onboarding_first_expansion_done">It expanded! Your first live snippet works.</string>
+    <string name="onboarding_step4_title">Suggestions, Clipboard &amp; Plugins</string>
+    <string name="onboarding_step4_body">Tune the floating suggestion bar, explore built-in modules, or install recipe packs anytime.</string>
+    <string name="onboarding_get_started">Get started</string>
+
+    <!-- Settings additions -->
+    <string name="settings_capabilities_title">Device capabilities &amp; lifecycle</string>
+    <string name="settings_playground_subtitle">Test triggers and see why expansions match or fail</string>
+    <string name="settings_triggers_title">Search &amp; Command Palette triggers</string>
+    <string name="settings_search_trigger_label">Inline search trigger (#15, optional)</string>
+    <string name="settings_palette_trigger_label">Global command palette trigger</string>
+    <string name="settings_folder_permission_lost">Linked folder permission lost</string>
+    <string name="settings_relink_folder">Relink folder</string>
+    <string name="settings_undo_import_title">Undo last import</string>
+    <string name="settings_undo_import_subtitle">Restore the workspace snapshot saved right before the previous import</string>
+    <string name="settings_strict_espanso_title">Strict Espanso YAML export</string>
+    <string name="settings_strict_espanso_subtitle">Strip x_expanda: metadata so exported YAML files stay standard for desktop Espanso</string>
 </resources>

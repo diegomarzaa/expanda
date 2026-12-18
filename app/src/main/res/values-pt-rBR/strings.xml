@@ -1,0 +1,103 @@
+<resources>
+    <string name="app_name">Expanda</string>
+    <string name="accessibility_service_label">Expansão de texto Expanda</string>
+    <string name="accessibility_service_description">Detecta atalhos digitados em campos editáveis e os substitui por trechos salvos apenas neste dispositivo. Campos de senha são ignorados.</string>
+    <string name="process_text_label">Ações do Expanda</string>
+    <string name="qs_tile_label">Expanda ativar/desativar</string>
+    <string name="helper_ime_label">Teclado auxiliar do Expanda</string>
+    <string name="helper_ime_subtype_label">Snippets e Área de Transferência</string>
+
+    <string name="nav_snippets">Snippets</string>
+    <string name="nav_clipboard">Transferência</string>
+    <string name="nav_actions">Ações</string>
+    <string name="nav_plugins">Plugins</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="source_open_action">Abrir código YAML do Espanso</string>
+
+    <string name="action_back">Voltar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_clear">Limpar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_configure">Configurar</string>
+    <string name="action_install">Instalar</string>
+    <string name="action_next">Avançar</string>
+    <string name="action_preview">Pré-visualizar</string>
+    <string name="action_reset">Redefinir</string>
+
+    <string name="clipboard_history_title">Histórico local da área de transferência</string>
+    <string name="clipboard_history_subtitle">Salva textos copiados apenas no dispositivo. Senhas e conteúdos sensíveis são ignorados automaticamente.</string>
+    <string name="clipboard_clear_unpinned">Limpar soltos</string>
+    <string name="clipboard_search_hint">Pesquisar no histórico</string>
+    <string name="clipboard_disabled_empty">Histórico desativado. Ative a chave acima para salvar o que você copiar.</string>
+    <string name="clipboard_no_search_matches">Nenhuma entrada corresponde à pesquisa.</string>
+    <string name="clipboard_empty_state">O texto copiado aparecerá aqui. Fixe itens importantes para mantê-los salvos.</string>
+    <string name="clipboard_pinned_header">Fixados</string>
+    <string name="clipboard_recent_header">Recentes</string>
+    <string name="clipboard_clear_unpinned_confirm_title">Limpar itens não fixados?</string>
+    <string name="clipboard_clear_unpinned_confirm_body">Entradas recentes serão apagadas. Os itens fixados permanecerão salvos.</string>
+    <string name="clipboard_copied_toast">Copiado para a área de transferência</string>
+
+    <string name="plugins_safe_mode_title">Modo de segurança</string>
+    <string name="plugins_safe_mode_desc">Pausa imediatamente módulos experimentais, pacotes e plugins externos mantendo o núcleo funcionando.</string>
+    <string name="plugins_stats_module_title">Estatísticas de uso</string>
+    <string name="plugins_stats_collect_toggle">Contar expansões locais</string>
+    <string name="plugins_quick_capture_title">Captura rápida em Markdown</string>
+    <string name="plugins_quick_capture_internal_hint">Notas salvas no armazenamento interno. Vincule uma pasta do Obsidian ou Markdown abaixo.</string>
+    <string name="plugins_quick_capture_linked_hint">Pasta vinculada. O Quick Capture adiciona notas Markdown com data e hora automaticamente.</string>
+    <string name="plugins_quick_capture_pick_folder">Escolher pasta</string>
+    <string name="plugins_helper_ime_title">Teclado auxiliar (Helper IME)</string>
+    <string name="plugins_helper_ime_desc">Ative nas configurações de teclado do Android para colar imagens PNG diretamente em chats.</string>
+    <string name="plugins_section_builtin">Módulos integrados</string>
+    <string name="plugins_section_packs">Pacotes declarativos (.zip)</string>
+    <string name="plugins_install_zip">Instalar pacote .zip</string>
+    <string name="plugins_no_packs_hint">Nenhum pacote instalado. Carregue um .zip declarativo sem código executável.</string>
+    <string name="plugins_section_external">Plugins externos por contrato IPC</string>
+    <string name="plugins_no_external_hint">Nenhum provedor externo detectado. Plugins externos exigem consentimento e assinatura SHA-256 fixa.</string>
+    <string name="plugins_review_approve">Revisar e aprovar</string>
+    <string name="plugins_revoke">Revogar</string>
+    <string name="recipes_gallery_title">Receitas instaláveis</string>
+    <string name="recipes_gallery_desc">Modelos prontos offline. Visualize o YAML ou instale diretamente no espaço de trabalho.</string>
+    <string name="plugins_catalog_title">Catálogo comunitário offline</string>
+    <string name="plugins_open_catalog_docs">Ver guia</string>
+    <string name="plugins_catalog_offline_note">O núcleo nunca usa permissão INTERNET. Veja docs/plugins-registry.json ou importe via SAF.</string>
+
+    <string name="playground_title">Área de diagnóstico</string>
+    <string name="playground_open_action">Abrir diagnóstico</string>
+    <string name="playground_diagnostics_title">Rastreio de expansão</string>
+    <string name="playground_editor_hint">Digite um gatilho aqui (ex.: :hi ou ,dt)…</string>
+    <string name="playground_open_overlay">Abrir painel flutuante</string>
+    <string name="playground_service_disabled">Acessibilidade desativada — o diagnóstico ainda simula o motor normalmente.</string>
+    <string name="playground_service_ready">Serviço ativo — digite abaixo para testar ao vivo e acompanhar cada etapa.</string>
+    <string name="playground_simulated_app_label">App simulado</string>
+    <string name="playground_undo_tip">Dica: aperte Backspace logo após uma expansão para revertê-la.</string>
+
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_step1_title">Digite menos, tudo no dispositivo</string>
+    <string name="onboarding_step1_body">O Expanda transforma atalhos curtos em modelos, datas, formulários, ações e notas Markdown.</string>
+    <string name="onboarding_step1_privacy_note">100% offline: sem permissão de rede, sem telemetria e campos de senha sempre ignorados.</string>
+    <string name="onboarding_step2_title">Ativar serviço de acessibilidade</string>
+    <string name="onboarding_step2_body">O Expanda precisa da acessibilidade do Android para detectar seus atalhos ao digitar.</string>
+    <string name="onboarding_restricted_hint">Se a chave estiver bloqueada em APKs externos, abra Informações do app (⋮) e permita configurações restritas.</string>
+    <string name="onboarding_service_active">Serviço de acessibilidade ativo e pronto!</string>
+    <string name="onboarding_open_accessibility">Abrir Acessibilidade</string>
+    <string name="onboarding_step3_title">Teste sua primeira expansão real</string>
+    <string name="onboarding_step3_body">Digite :hi no campo abaixo (ou toque no botão de exemplo) para testar ao vivo antes de concluir.</string>
+    <string name="onboarding_try_hint">Digite :hi aqui…</string>
+    <string name="onboarding_fill_trigger_btn">Inserir exemplo :hi</string>
+    <string name="onboarding_first_expansion_done">Expandiu! Seu primeiro snippet está funcionando.</string>
+    <string name="onboarding_step4_title">Sugestões, Transferência e Plugins</string>
+    <string name="onboarding_step4_body">Personalize o painel flutuante, ative módulos experimentais ou instale receitas quando quiser.</string>
+    <string name="onboarding_get_started">Começar</string>
+
+    <string name="settings_capabilities_title">Recursos do dispositivo e ciclo de vida</string>
+    <string name="settings_playground_subtitle">Teste atalhos e entenda por que funcionam ou falham</string>
+    <string name="settings_triggers_title">Atalhos de pesquisa e paleta de comandos</string>
+    <string name="settings_search_trigger_label">Gatilho de pesquisa rápida (#15, opcional)</string>
+    <string name="settings_palette_trigger_label">Gatilho da paleta de comandos</string>
+    <string name="settings_folder_permission_lost">Permissão da pasta vinculada perdida</string>
+    <string name="settings_relink_folder">Revincular pasta</string>
+    <string name="settings_undo_import_title">Desfazer última importação</string>
+    <string name="settings_undo_import_subtitle">Restaura o estado salvo imediatamente antes da importação anterior</string>
+    <string name="settings_strict_espanso_title">Exportação YAML estrita para Espanso</string>
+    <string name="settings_strict_espanso_subtitle">Remove metadados x_expanda: ao exportar YAML para compatibilidade total no desktop</string>
+</resources>

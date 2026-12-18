@@ -22,8 +22,12 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
 - **Implemented:** Created `DeviceCapabilities.kt`, `ExpansionCoordinator.kt` (O(L_max) `MatchIndex` caching, class-aware URL/Date/Email-safe `isPasswordField`, `#6` lazy clipboard checking, `diagnose()`), completed `ExpandaHelperImeService.kt` (`commitContent` PNG + clipboard strip), hardened `ClipboardMonitor.kt` (`EXTRA_IS_SENSITIVE` + `markSelfWrite`), fixed `ClipboardCaptureActivity.kt`, `ExpansionTileService.kt`, `SideloadAccess.kt` (flavor gating), `#16` `SuggestionApplyLocator.kt`, upgraded `ExpansionAccessibilityService.kt` (API 34+ `onCreateInputMethod()` for `#8`, `#15` search/Command Palette/Clipboard/QuickCapture overlays, image/capture/automation hooks, choice Spinner default, `pasteFallbackEnabled`, `safeRecycle()`), polished `ProcessTextActivity.kt` read-only copy, and added `TypingPipelineContractTest.kt`.
 - **Pending Verification:** Included in final batched FOSS + Play Gradle run.
 
-## Phase 6–8 (Remaining)
+## Phase 6: Modular 5-Tab UI, Diagnostic Playground, Onboarding & i18n
+- **Implemented:** Updated `SnippetMatchingOptionsCard` (3-way Case & App Scope controls), extracted `SnippetEditorScreen` (comment, `includedPackages`, safe preservation of `counter`/`uuid`/`contact`/`plugin` vars, conditional Image/QuickCapture/Automation plugin hooks), created `ClipboardScreen` and `PluginsScreen`, upgraded `TestScreen` into Diagnostic Playground and `TutorialScreen` into 4-step live onboarding, refactored `ExpandaApp` to 5 localized tabs (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`) with overlay `Source` & `Playground`, added Settings Capability Matrix / Search+Palette triggers / `strictEspansoExport` / `permissionLost` recovery / Undo import, enhanced `MainActivity` `ImportPreviewDialog` with conflict diffs & strategies + Snackbar Undo, and localized all 94 XML strings across `en`, `es`, `fr`, `de`, and `pt-rBR`.
+- **Pending Verification:** Included in final batched FOSS + Play Gradle run.
+
+## Phase 7–8 (Remaining)
 - **Pending:**
-  - Modular UI screens (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`), Diagnostic `TestScreen`, Onboarding flow, and 5-language localizations (`en`, `es`, `fr`, `de`, `pt-rBR`)
   - Independent `:test-host` UI Automator suite + split fast/expensive GitHub Actions CI workflows
-  - `AGENTS.md`, `docs/PLUGINS.md`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `fastlane` checks, and ONE final FOSS + Play verification pass
+  - `AGENTS.md`, `docs/PLUGINS.md`, `docs/plugins-registry.json`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `fastlane` checks, and ONE final FOSS + Play verification pass
+

@@ -20,6 +20,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Button
+import dev.diego.expanda.data.ImportConflictReport
+import dev.diego.expanda.data.ImportConflictStrategy
 import dev.diego.expanda.service.SideloadAccess
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -268,8 +276,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 pendingImport?.let { prepared ->
+                    val conflictReport = remember(prepared) { viewModel.analyzeConflicts(prepared) }
+                    var conflictStrategy by remember(prepared) {
+                        mutableStateOf(ImportConflictStrategy.OVERWRITE_EXISTING)
+                    }
                     ImportPreviewDialog(
                         prepared = prepared,
+                        conflictReport = conflictReport,
+                        strategy = conflictStrategy,
+                        onStrategyChange = { conflictStrategy = it },
                         onDismiss = { pendingImport = null },
                         onImportSnippetsOnly = if (prepared.replacesExistingData) {
                             {
@@ -279,21 +294,37 @@ class MainActivity : ComponentActivity() {
                                     settings = null,
                                     actions = null,
                                 )
-                                viewModel.applyImport(snippetsOnly) { result ->
+                                viewModel.applyImport(snippetsOnly, conflictStrategy) { result ->
                                     scope.launch {
-                                        snackbar.showSnackbar(result.fold(
-                                            onSuccess = { "Imported ${it.imported} matches" },
-                                            onFailure = { "Import failed: ${it.message}" },
-                                        ))
+                                        val action = snackbar.showSnackbar(
+                                            message = result.fold(
+                                                onSuccess = { "Imported ${it.imported} matches" },
+                                                onFailure = { "Import failed: ${it.message}" },
+                                            ),
+                                            actionLabel = if (result.isSuccess && viewModel.canUndoLastImport.value) "Undo" else null,
+                                            duration = SnackbarDuration.Long,
+                                        )
+                                        if (action == SnackbarResult.ActionPerformed) {
+                                            viewModel.undoLastImport { undoRes ->
+                                                scope.launch {
+                                                    snackbar.showSnackbar(
+                                                        undoRes.fold(
+                                                            onSuccess = { "Undid import ($it matches restored)" },
+                                                            onFailure = { "Undo failed: ${it.message}" },
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         } else null,
                         onConfirm = {
                             pendingImport = null
-                            viewModel.applyImport(prepared) { result ->
+                            viewModel.applyImport(prepared, conflictStrategy) { result ->
                                 scope.launch {
-                                    snackbar.showSnackbar(result.fold(
+                                    val msg = result.fold(
                                         onSuccess = {
                                             val verb = if (prepared.replacesExistingData) "Restored" else "Imported"
                                             "$verb ${it.imported} matches" +
@@ -301,7 +332,27 @@ class MainActivity : ComponentActivity() {
                                                     " with ${it.issues.size} warnings: ${it.issues.first().message}"
                                         },
                                         onFailure = { "Import failed: ${it.message}" },
-                                    ))
+                                    )
+                                    val showUndo = result.isSuccess &&
+                                        prepared.kind != ImportKind.ESPANSO_FOLDER &&
+                                        viewModel.canUndoLastImport.value
+                                    val action = snackbar.showSnackbar(
+                                        message = msg,
+                                        actionLabel = if (showUndo) "Undo" else null,
+                                        duration = SnackbarDuration.Long,
+                                    )
+                                    if (action == SnackbarResult.ActionPerformed) {
+                                        viewModel.undoLastImport { undoRes ->
+                                            scope.launch {
+                                                snackbar.showSnackbar(
+                                                    undoRes.fold(
+                                                        onSuccess = { "Undid import ($it matches restored)" },
+                                                        onFailure = { "Undo failed: ${it.message}" },
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -313,10 +364,14 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ImportPreviewDialog(
         prepared: PreparedImport,
+        conflictReport: ImportConflictReport,
+        strategy: ImportConflictStrategy,
+        onStrategyChange: (ImportConflictStrategy) -> Unit,
         onDismiss: () -> Unit,
         onImportSnippetsOnly: (() -> Unit)?,
         onConfirm: () -> Unit,
     ) {
+        val allWarnings = (prepared.issues + conflictReport.compatibilityIssues).distinctBy { it.message }
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(prepared.kind.label) },
@@ -326,17 +381,72 @@ class MainActivity : ComponentActivity() {
                     if (prepared.globalVariables.isNotEmpty()) {
                         Text("${prepared.globalVariables.size} global variables")
                     }
-                    if (prepared.kind == ImportKind.ESPANSO_FOLDER && prepared.sourceFiles.isEmpty()) {
-                        Text("No YAML files were found. This folder will become the source; existing Expanda YAML will be copied into it.")
-                    } else if (prepared.kind == ImportKind.ESPANSO_FOLDER) {
-                        Text("${prepared.sourceFiles.size} source files found. Expanda will read and edit them in this folder.")
-                    } else if (prepared.replacesExistingData) {
-                        Text("This restores snippets, settings, exclusions and actions. Current restorable data will be replaced.")
-                    } else {
-                        Text("Matches with the same primary trigger will be updated. Other matches stay unchanged.")
+                    when {
+                        prepared.kind == ImportKind.ESPANSO_FOLDER && prepared.sourceFiles.isEmpty() -> {
+                            Text("No YAML files were found. This folder will become the source; existing Expanda YAML will be copied into it.")
+                        }
+                        prepared.kind == ImportKind.ESPANSO_FOLDER -> {
+                            Text("${prepared.sourceFiles.size} source files found. Expanda will read and edit them in this folder.")
+                        }
+                        prepared.replacesExistingData -> {
+                            Text("This restores snippets, settings, exclusions and actions. Current restorable data will be replaced (an undo snapshot is saved automatically).")
+                        }
+                        else -> {
+                            Text(
+                                "${conflictReport.newCount} new · ${conflictReport.conflicting.size} trigger conflicts",
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (conflictReport.conflicting.isNotEmpty()) {
+                                conflictReport.conflicting.take(4).forEach { item ->
+                                    Text(
+                                        "• ${item.trigger}: \"${item.existingReplacement.take(20)}\" → \"${item.incomingReplacement.take(20)}\"",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (conflictReport.conflicting.size > 4) {
+                                    Text(
+                                        "…and ${conflictReport.conflicting.size - 4} more conflicts",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("When triggers collide:", style = MaterialTheme.typography.labelMedium)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FilterChip(
+                                            selected = strategy == ImportConflictStrategy.OVERWRITE_EXISTING,
+                                            onClick = { onStrategyChange(ImportConflictStrategy.OVERWRITE_EXISTING) },
+                                            label = { Text("Overwrite") },
+                                        )
+                                        FilterChip(
+                                            selected = strategy == ImportConflictStrategy.SKIP_EXISTING,
+                                            onClick = { onStrategyChange(ImportConflictStrategy.SKIP_EXISTING) },
+                                            label = { Text("Skip") },
+                                        )
+                                        FilterChip(
+                                            selected = strategy == ImportConflictStrategy.KEEP_BOTH,
+                                            onClick = { onStrategyChange(ImportConflictStrategy.KEEP_BOTH) },
+                                            label = { Text("Keep both") },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                    if (prepared.issues.isNotEmpty()) {
-                        Text("${prepared.issues.size} compatibility warnings")
+                    if (allWarnings.isNotEmpty()) {
+                        Text(
+                            "${allWarnings.size} compatibility warning(s):",
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        allWarnings.take(3).forEach { issue ->
+                            Text(
+                                "• ${issue.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                        }
                     }
                 }
             },
