@@ -27,7 +27,7 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
 - **Pending Verification:** Included in final batched FOSS + Play Gradle run.
 
 ## Phase 7: Independent `:test-host` UI Automator Module & Split CI Workflows
-- **Implemented:** Added standalone `:test-host` app (`dev.diego.expanda.testhost`) with `TestHostActivity` (plain/multiline/password/URL/preselected+Unicode `EditText`, Compose `BasicTextField`, offline `WebView` `contenteditable` + `<form>`), `SecondaryHostActivity`, and `ExpandaUiAutomatorTest` exercising cross-app expansions, `$|$` cursor positioning, backspace undo, password immunity, clipboard substitution, choice overlay picking, focus switches, and AccessibilityService disable/re-enable recovery; split GitHub Actions into fast `.github/workflows/ci.yml` (FOSS + Play tests/lint/assemble + manifest/Fastlane invariants) and `.github/workflows/ci-emulator.yml` (API 28 + API 34 emulator E2E + benchmark runs).
+- **Implemented:** Added standalone `:test-host` app (`dev.diego.expanda.testhost`) with `TestHostActivity` (plain/multiline/password/URL/preselected+Unicode `EditText`, Compose `BasicTextField`, offline `WebView` `contenteditable` + `<form>`), `SecondaryHostActivity`, and `ExpandaUiAutomatorTest` exercising cross-app expansions, `$|$` cursor positioning, backspace undo, password immunity, clipboard substitution, choice overlay picking and focus switches; split GitHub Actions into fast `.github/workflows/ci.yml` (FOSS + Play tests/lint/assemble + manifest/Fastlane invariants) and `.github/workflows/ci-emulator.yml` (API 28 + API 34 emulator E2E + benchmark runs).
 - **Pending Verification:** Included in final batched FOSS + Play Gradle run (`:test-host:assembleDebug`, `:test-host:assembleDebugAndroidTest`). Connected emulator execution scheduled in CI / device testing (`docs/MANUAL_TASKS.md`).
 
 ## Phase 8: Docs, Store Metadata, AGENTS.md & Batched Verification
@@ -52,3 +52,8 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
   - `:app:lintFossDebug` & `:app:lintPlayDebug` needing `org.codehaus.groovy:groovy:3.0.22`.
   - Both run automatically via GitHub Actions [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on push/PR or on Diego's local host (`docs/MANUAL_TASKS.md`).
 - **Connected Emulator & Physical Hardware:** `.github/workflows/ci-emulator.yml` (API 28 + API 34 `:test-host:connectedDebugAndroidTest`) and physical OEM device checks listed in [`docs/MANUAL_TASKS.md`](MANUAL_TASKS.md).
+
+### Follow-up review on v0.4.0
+- Fixed editor range handling, temporary paste ownership, delayed picker lifetimes and automatic clipboard reads with history disabled. Added recovery for SQLite-only rows alongside YAML and stale-workspace checks for snippet import undo.
+- The tutorial now runs the same greeting as the example pack. The five locales share the trigger argument. UI Automator requires the app and each target widget, checks the synthetic password directly and leaves system accessibility settings to the disposable emulator setup.
+- Verified 124 JUnit tests for data, engine and clipboard helpers with the standalone Kotlin compiler. Full app assembly, lint, Robolectric and API 28/34 execution still need Android CI. Check the service restart separately on a dedicated device.
