@@ -124,7 +124,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             espansoFolderUri = values[Keys.ESPANSO_FOLDER_URI]?.takeIf(String::isNotBlank),
         )
     }.onEach { loaded.value = true }
-        .stateIn(scope, SharingStarted.Eagerly, AppSettings())
+        // Never start background clipboard collection before the persisted preference arrives.
+        .stateIn(scope, SharingStarted.Eagerly, AppSettings(clipboardHistoryEnabled = false))
 
     suspend fun awaitLoaded() {
         loaded.filter { it }.first()

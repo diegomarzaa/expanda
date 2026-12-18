@@ -13,14 +13,13 @@ import android.util.Log
  */
 class ClipboardMonitor(
     private val context: Context,
-    private val historyReader: () -> String? = { null },
+    private val historyEnabled: () -> Boolean = { true },
     private val historyWriter: (String) -> Unit = {},
 ) {
     @Volatile var cachedText: String? = null
         private set
 
     @Volatile private var cachedAt: Long = 0L
-    @Volatile private var changeDetectedAt: Long = 0L
     @Volatile private var lastSelfWriteText: String? = null
     @Volatile private var lastSelfWriteExpiresAt: Long = 0L
 
@@ -29,10 +28,9 @@ class ClipboardMonitor(
     fun start() {
         if (listener != null) return
         val manager = clipboardManager()
-        tryRead(manager)
         val callback = ClipboardManager.OnPrimaryClipChangedListener {
-            changeDetectedAt = System.currentTimeMillis()
-            tryRead(manager)
+            invalidateCache()
+            if (historyEnabled()) tryRead(manager)
         }
         listener = callback
         manager.addPrimaryClipChangedListener(callback)
@@ -52,6 +50,7 @@ class ClipboardMonitor(
 
     /** Attempt a live read and cache the result (unless flagged sensitive). */
     fun capture(manager: ClipboardManager = clipboardManager()): String? {
+        invalidateCache()
         val result = tryRead(manager)
         Log.d(TAG, "capture: ${result?.let { "${it.length} chars" } ?: "null"}")
         return result
@@ -75,8 +74,15 @@ class ClipboardMonitor(
         return null
     }
 
+    private fun invalidateCache() {
+        cachedText = null
+        cachedAt = 0L
+    }
+
     private fun tryRead(manager: ClipboardManager): String? {
         val clip = runCatching { manager.primaryClip }.getOrNull() ?: return null
+        // A readable new clip supersedes even a very recent cached value.
+        invalidateCache()
         if (clip.itemCount == 0) return null
         val desc = clip.description
         if (isSensitiveDescription(desc)) {
@@ -100,7 +106,7 @@ class ClipboardMonitor(
 
         cachedText = text
         cachedAt = now
-        runCatching { historyWriter(text) }
+        if (historyEnabled()) runCatching { historyWriter(text) }
             .onFailure { Log.w(TAG, "Failed to persist clipboard history", it) }
         return text
     }

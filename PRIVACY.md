@@ -24,7 +24,9 @@ Expanda stores no account, advertising identifier, or remote analytics identifie
 
 ## Clipboard access
 
-Expanda reads the system clipboard only lazily when evaluating a triggered match/action that actually uses `{{clipboard}}` or clipboard actions (`#6`), or when capturing un-flagged text into local history when you return to Expanda. You can disable clipboard history or clear/unpin items in the **Clipboard** tab or Settings.
+With clipboard history enabled, Expanda reads available text on clipboard changes and when the app resumes. Disable history to stop automatic collection. Explicit clipboard actions and templates can still read text. Clips marked sensitive are excluded from history and invalidate cached text. You can clear or unpin items in the **Clipboard** tab or Settings.
+
+The optional paste fallback temporarily places the replacement on the system clipboard, marked sensitive. It skips paste if the previous clip is unavailable or marked sensitive. Restoration is best effort, and only attempted while the temporary clip is still identifiable. If Android blocks access or the process stops, the temporary text may remain on the clipboard.
 
 ## Plugins, Quick Capture & External Providers
 

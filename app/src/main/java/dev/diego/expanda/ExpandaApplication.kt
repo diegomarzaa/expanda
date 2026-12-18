@@ -17,7 +17,7 @@ class ExpandaApplication : Application() {
     val clipboardMonitor by lazy {
         ClipboardMonitor(
             context = this,
-            historyReader = { database.latestClipboardText() },
+            historyEnabled = { settingsRepository.settings.value.clipboardHistoryEnabled },
             historyWriter = { text ->
                 applicationScope.launch {
                     if (settingsRepository.settings.value.clipboardHistoryEnabled) {
@@ -49,7 +49,6 @@ class ExpandaApplication : Application() {
             matchRepository.refresh()
             espansoSourceRepository.initialize()
             clipboardRepository.refresh()
-            clipboardMonitor.capture()
         }
     }
 }

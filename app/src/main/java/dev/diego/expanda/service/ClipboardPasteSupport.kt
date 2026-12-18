@@ -42,3 +42,7 @@ internal fun substituteClipboardMarkers(
     output.append(text, sourceIndex, text.length)
     return output.toString() to adjustedCursor.coerceIn(0, output.length)
 }
+
+/** Only the replacement can contain template markers. Prefix/suffix belong to the editor. */
+internal fun insertedText(original: String, applied: String, from: Int, to: Int): String =
+    applied.substring(from, applied.length - (original.length - to))

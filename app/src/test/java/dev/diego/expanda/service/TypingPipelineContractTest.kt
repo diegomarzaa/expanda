@@ -191,4 +191,56 @@ class TypingPipelineContractTest {
         val caps = DeviceCapabilityInspector.inspect(ApplicationProvider.getApplicationContext())
         assertTrue(caps.apiLevel >= 26)
     }
+
+    @Test
+    fun `private clip invalidates a recent public value even with history disabled`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val saved = mutableListOf<String>()
+        val monitor = ClipboardMonitor(context, historyEnabled = { false }, historyWriter = { saved += it })
+        cm.setPrimaryClip(ClipData.newPlainText("user", "old"))
+        assertEquals("old", monitor.resolve(cm))
+        cm.setPrimaryClip(ClipData.newPlainText("private", "secret").apply {
+            description.extras = PersistableBundle().apply {
+                putBoolean(ClipboardMonitor.EXTRA_IS_SENSITIVE_COMPAT, true)
+            }
+        })
+        assertNull(monitor.resolve(cm))
+        assertNull(monitor.cachedText)
+        assertTrue(saved.isEmpty())
+        assertFalse(withTemporaryClipboard(cm, "temporary", monitor, { error("scheduled") }) {
+            error("must not paste")
+        })
+        assertEquals("secret", cm.primaryClip!!.getItemAt(0).text.toString())
+    }
+
+    @Test
+    fun `temporary paste restores on failure and never overwrites a newer user copy`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val monitor = ClipboardMonitor(context)
+        fun text() = cm.primaryClip!!.getItemAt(0).text.toString()
+        lateinit var restore: () -> Unit
+        fun attempt(success: Boolean) = withTemporaryClipboard(cm, "replacement", monitor, {
+            restore = it
+            true
+        }) {
+            assertTrue(monitor.isSensitiveDescription(cm.primaryClipDescription))
+            assertEquals("replacement", text())
+            success
+        }
+        cm.clearPrimaryClip()
+        assertFalse(attempt(true))
+        assertNull(cm.primaryClip)
+        cm.setPrimaryClip(ClipData.newPlainText("user", "original"))
+        assertFalse(attempt(false))
+        assertEquals("original", text())
+        assertTrue(attempt(true))
+        restore()
+        assertEquals("original", text())
+        assertTrue(attempt(true))
+        cm.setPrimaryClip(ClipData.newPlainText("new", "replacement"))
+        restore()
+        assertEquals("new", cm.primaryClipDescription!!.label.toString())
+    }
 }

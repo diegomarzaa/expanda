@@ -1,7 +1,6 @@
 package dev.diego.expanda
 
 import android.content.Intent
-import android.content.ClipboardManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -104,9 +103,13 @@ class MainActivity : ComponentActivity() {
             }
             accessibilitySetupPending = false
             viewModel.refreshEspansoFolderSilently()
-            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             val app = application as ExpandaApplication
-            app.clipboardMonitor.capture(clipboard)
+            scope.launch {
+                app.settingsRepository.awaitLoaded()
+                if (app.settingsRepository.settings.value.clipboardHistoryEnabled) {
+                    app.clipboardMonitor.capture()
+                }
+            }
         }
 
         val exportLauncher = rememberLauncherForActivityResult(

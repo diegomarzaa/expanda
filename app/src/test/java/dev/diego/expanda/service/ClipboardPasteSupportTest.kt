@@ -51,4 +51,23 @@ class ClipboardPasteSupportTest {
         assertEquals("plain text", resolved)
         assertEquals(5, cursor)
     }
+
+    @Test
+    fun `paste resolves only the inserted range and keeps suffix and cursor intact`() {
+        val prefix = "😊 $CLIPBOARD_PASTE_MARKER "
+        val suffix = " unchanged"
+        val original = prefix + ";clip" + suffix
+        val template = "<$CLIPBOARD_PASTE_MARKER> $CLIPBOARD_PASTE_MARKER"
+        val applied = prefix + template + suffix
+        val inserted = insertedText(original, applied, prefix.length, prefix.length + 5)
+        for (clip in listOf("x", "much longer than the marker 😊", "a\nb")) {
+            val (replacement, cursor) = substituteClipboardMarkers(
+                inserted, template.indexOf('>'), clip,
+            )
+            assertEquals("<$clip> $clip", replacement)
+            assertEquals("<$clip".length, cursor)
+            assertEquals(prefix + "<$clip> $clip" + suffix,
+                original.replaceRange(prefix.length, prefix.length + 5, replacement))
+        }
+    }
 }

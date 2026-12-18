@@ -49,7 +49,6 @@ import dev.diego.expanda.engine.ActionDefinition
 import dev.diego.expanda.engine.ActionEngine
 import dev.diego.expanda.engine.ActionOutcome
 import dev.diego.expanda.engine.ActionRequest
-import dev.diego.expanda.engine.AppliedExpansion
 import dev.diego.expanda.engine.ExpansionEngine
 import dev.diego.expanda.engine.ExpansionMatch
 import dev.diego.expanda.engine.RenderedTemplate
@@ -178,7 +177,9 @@ class ExpansionAccessibilityService : AccessibilityService() {
 
     private fun handleTextChanged(event: AccessibilityEvent) {
         val node = event.source
-            ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: rootInActiveWindow?.let { root ->
+                try { root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } finally { root.safeRecycle() }
+            }
             ?: return
         try {
             if (!node.isEditable || coordinator.isPasswordField(node.inputType, node.isPassword)) return
@@ -405,36 +406,32 @@ class ExpansionAccessibilityService : AccessibilityService() {
         clipboardCaptureAttempted: Boolean = false,
     ): Boolean {
         if (rendered.unresolvedTokens.isNotEmpty() || !match.match.runsOnAndroid) {
-            Log.w(TAG, "Blocked unsafe expansion: ${rendered.unresolvedTokens}")
+            Log.w(TAG, "Blocked expansion with unresolved tokens or unsupported features")
             return false
         }
 
         val applied = engine.applyMatch(originalText, match, rendered)
-        val hasMarkers = applied.text.contains(CLIPBOARD_PASTE_MARKER)
+        val inserted = insertedText(originalText, applied.text, match.replaceFrom, match.replaceTo)
+        val hasMarkers = inserted.contains(CLIPBOARD_PASTE_MARKER)
 
         // ── resolve clipboard markers ───────────────────────────────────
         val clipboardText = if (hasMarkers) readClipboardTextOrNull() else null
         Log.d(TAG, "applyExpansion: hasMarkers=$hasMarkers clipboardCaptureAttempted=$clipboardCaptureAttempted clipboardText=${clipboardText?.let { "${it.length}ch" } ?: "null"}")
-        val (finalText, finalCursor) = when {
-            hasMarkers && clipboardText != null ->
-                substituteClipboardMarkers(applied.text, applied.cursor, clipboardText)
-
-            hasMarkers && !clipboardCaptureAttempted -> {
-                Log.d(TAG, "applyExpansion: launching clipboard capture")
-                launchClipboardCapture(node, packageName, settings)
-                return false
-            }
-
-            hasMarkers -> {
-                Log.w(TAG, "Clipboard still unresolved after capture; inserting empty")
-                substituteClipboardMarkers(applied.text, applied.cursor, "")
-            }
-
-            else -> applied.text to applied.cursor
+        if (hasMarkers && clipboardText == null) {
+            if (!clipboardCaptureAttempted) launchClipboardCapture(node, packageName, settings)
+            // Preserve the trigger if the clipboard is private or still inaccessible.
+            return false
         }
-
+        val (replacement, relativeCursor) = if (hasMarkers) {
+            substituteClipboardMarkers(inserted, applied.cursor - match.replaceFrom, clipboardText.orEmpty())
+        } else {
+            inserted to (applied.cursor - match.replaceFrom)
+        }
+        val finalText = if (hasMarkers) {
+            originalText.replaceRange(match.replaceFrom, match.replaceTo, replacement)
+        } else applied.text
+        val finalCursor = match.replaceFrom + relativeCursor
         val nativeEditor = isNativeEditText(node)
-        val replacement = replacementSlice(match, applied, originalText, finalText)
         val writeSucceeded = if (nativeEditor) {
             writeViaSetText(
                 node = node,
@@ -457,9 +454,9 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 replaceTo = match.replaceTo,
                 replacement = replacement,
                 finalCursor = finalCursor,
-            ) || pasteReplacement(
+            ) || (settings.pasteFallbackEnabled && pasteReplacement(
                 node, match.replaceFrom, match.replaceTo, replacement, finalCursor,
-            ) || writeViaSetText(
+            )) || writeViaSetText(
                 node = node,
                 finalText = finalText,
                 selectionStart = finalCursor,
@@ -506,9 +503,17 @@ class ExpansionAccessibilityService : AccessibilityService() {
         lastAppliedAt = SystemClock.elapsedRealtime()
         finishExpansion(match.match, packageName, settings)
         if (rendered.actions.any { it.type == dev.diego.expanda.engine.TemplateActionType.SEND }) {
+            val anchor = createSuggestionAnchor(node, packageName)
             mainHandler.postDelayed({
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                    val editor = findAnchoredEditor(anchor) ?: return@postDelayed
+                    try {
+                        if (editableText(editor) == finalText) {
+                            editor.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                        }
+                    } finally {
+                        editor.safeRecycle()
+                    }
                 }
             }, 100L)
         }
@@ -692,7 +697,11 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     formOverlay?.let { overlay -> runCatching { windowManager.removeView(overlay) } }
                     formOverlay = null
                     pendingFormNode = null
-                    continueExpansion(node, originalText, expansion, packageName, settings)
+                    try {
+                        continueExpansion(node, originalText, expansion, packageName, settings)
+                    } finally {
+                        node.safeRecycle()
+                    }
                 }
             }
             content.addView(
@@ -718,6 +727,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
         }
     }
 
+    // The caller owns the event node. Each asynchronous picker owns its own copy.
+    @Suppress("DEPRECATION")
     private fun continueExpansion(
         node: AccessibilityNodeInfo,
         originalText: String,
@@ -726,12 +737,12 @@ class ExpansionAccessibilityService : AccessibilityService() {
         settings: AppSettings,
     ) {
         if (match.match.selectionMode == TemplateSelectionMode.MANUAL && match.match.replacements.size > 1) {
-            showTemplateChooser(node, originalText, match, packageName, settings)
+            showTemplateChooser(AccessibilityNodeInfo.obtain(node), originalText, match, packageName, settings)
             return
         }
         val rendered = renderMatch(match)
         if (rendered.requiresInput) {
-            showFormOverlay(node, originalText, match, rendered, packageName, settings)
+            showFormOverlay(AccessibilityNodeInfo.obtain(node), originalText, match, rendered, packageName, settings)
             return
         }
         applyExpansion(node, originalText, match, rendered, packageName, settings)
@@ -1357,24 +1368,6 @@ class ExpansionAccessibilityService : AccessibilityService() {
         return WebViewEditorDetection.isNativeEditorClass(className)
     }
 
-    /**
-     * Slice of [finalText] that must land in `[match.replaceFrom, match.replaceTo)`
-     * inside the editor. Everything outside that range stays untouched.
-     */
-    private fun replacementSlice(
-        match: ExpansionMatch,
-        applied: AppliedExpansion,
-        originalText: String,
-        finalText: String,
-    ): String {
-        val replacementLength = applied.text.length - originalText.length +
-            (match.replaceTo - match.replaceFrom)
-        return finalText.substring(
-            match.replaceFrom,
-            (match.replaceFrom + replacementLength).coerceAtMost(finalText.length),
-        )
-    }
-
     /** Apply an action as one atomic field update, with the existing fallback for editors that reject ACTION_SET_TEXT. */
     private fun applyAction(
         node: AccessibilityNodeInfo,
@@ -1405,7 +1398,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         if (nativeEditor && writeViaSetText(node, newText, selectionStart, selectionEnd)) {
             return true
         }
-        val pasted = pasteReplacement(
+        val pasted = settings.pasteFallbackEnabled && pasteReplacement(
             node = node,
             start = 0,
             end = originalText.length,
@@ -1552,7 +1545,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val surrounding = runCatching {
             ic.getSurroundingText(expectedTarget.length, 0, 0)?.text?.toString()
         }.getOrNull()
-        if (surrounding != null && surrounding != expectedTarget) return false
+        if (surrounding != expectedTarget) return false
 
         val deleteCount = replaceTo - replaceFrom
         return runCatching {
@@ -1583,28 +1576,15 @@ class ExpansionAccessibilityService : AccessibilityService() {
         replacement: String,
         cursor: Int,
     ): Boolean {
-        if (!setSelection(node, start, end)) return false
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val previous = runCatching { manager.primaryClip }.getOrNull()
-        val prevText = previous?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-        clipboardMonitor.markSelfWrite(replacement)
-        manager.setPrimaryClip(ClipData.newPlainText("Expanda replacement", replacement))
-        val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        if (pasted) setSelection(node, cursor, cursor)
-        Handler(Looper.getMainLooper()).postDelayed({
-            runCatching {
-                if (previous != null) {
-                    if (prevText != null) clipboardMonitor.markSelfWrite(prevText)
-                    manager.setPrimaryClip(previous)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    manager.clearPrimaryClip()
-                } else {
-                    clipboardMonitor.markSelfWrite("")
-                    manager.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
-            }
-        }, CLIPBOARD_RESTORE_DELAY_MS)
-        return pasted
+        return withTemporaryClipboard(manager, replacement, clipboardMonitor, { restore ->
+            mainHandler.postDelayed({ restore() }, CLIPBOARD_RESTORE_DELAY_MS)
+        }) {
+            if (!setSelection(node, start, end)) return@withTemporaryClipboard false
+            val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            if (pasted) setSelection(node, cursor, cursor)
+            pasted
+        }
     }
 
     private fun showClipboardPickerOverlay(
