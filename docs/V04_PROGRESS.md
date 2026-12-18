@@ -26,8 +26,10 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
 - **Implemented:** Updated `SnippetMatchingOptionsCard` (3-way Case & App Scope controls), extracted `SnippetEditorScreen` (comment, `includedPackages`, safe preservation of `counter`/`uuid`/`contact`/`plugin` vars, conditional Image/QuickCapture/Automation plugin hooks), created `ClipboardScreen` and `PluginsScreen`, upgraded `TestScreen` into Diagnostic Playground and `TutorialScreen` into 4-step live onboarding, refactored `ExpandaApp` to 5 localized tabs (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`) with overlay `Source` & `Playground`, added Settings Capability Matrix / Search+Palette triggers / `strictEspansoExport` / `permissionLost` recovery / Undo import, enhanced `MainActivity` `ImportPreviewDialog` with conflict diffs & strategies + Snackbar Undo, and localized all 94 XML strings across `en`, `es`, `fr`, `de`, and `pt-rBR`.
 - **Pending Verification:** Included in final batched FOSS + Play Gradle run.
 
-## Phase 7–8 (Remaining)
-- **Pending:**
-  - Independent `:test-host` UI Automator suite + split fast/expensive GitHub Actions CI workflows
-  - `AGENTS.md`, `docs/PLUGINS.md`, `docs/plugins-registry.json`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `fastlane` checks, and ONE final FOSS + Play verification pass
+## Phase 7: Independent `:test-host` UI Automator Module & Split CI Workflows
+- **Implemented:** Added standalone `:test-host` app (`dev.diego.expanda.testhost`) with `TestHostActivity` (plain/multiline/password/URL/preselected+Unicode `EditText`, Compose `BasicTextField`, offline `WebView` `contenteditable` + `<form>`), `SecondaryHostActivity`, and `ExpandaUiAutomatorTest` exercising cross-app expansions, `$|$` cursor positioning, backspace undo, password immunity, clipboard substitution, choice overlay picking, focus switches, and AccessibilityService disable/re-enable recovery; split GitHub Actions into fast `.github/workflows/ci.yml` (FOSS + Play tests/lint/assemble + manifest/Fastlane invariants) and `.github/workflows/ci-emulator.yml` (API 28 + API 34 emulator E2E + benchmark runs).
+- **Pending Verification:** Included in final batched FOSS + Play Gradle run (`:test-host:assembleDebug`, `:test-host:assembleDebugAndroidTest`). Connected emulator execution scheduled in CI / device testing (`docs/MANUAL_TASKS.md`).
 
+## Phase 8 (Remaining)
+- **Pending:**
+  - `AGENTS.md`, `docs/PLUGINS.md`, `docs/plugins-registry.json`, `docs/DISTRIBUTION.md`, `docs/MANUAL_TASKS.md`, `CHANGELOG.md`, `PRIVACY.md`, `PERMISSIONS.md`, `README.md`, `fastlane` checks, and ONE final FOSS + Play verification pass

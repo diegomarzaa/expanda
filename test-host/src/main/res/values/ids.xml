@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="input_plain" type="id" />
+    <item name="input_multiline" type="id" />
+    <item name="input_password" type="id" />
+    <item name="input_url" type="id" />
+    <item name="input_unicode" type="id" />
+    <item name="input_webview" type="id" />
+    <item name="btn_preselect_unicode" type="id" />
+    <item name="btn_copy_clipboard" type="id" />
+    <item name="btn_open_secondary" type="id" />
+    <item name="btn_clear_all" type="id" />
+    <item name="secondary_input" type="id" />
+</resources>

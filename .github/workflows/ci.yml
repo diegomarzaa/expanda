@@ -1,0 +1,87 @@
+name: Fast CI
+
+on:
+  push:
+    branches: [ main, v0.4.0 ]
+  pull_request:
+
+concurrency:
+  group: ci-fast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK & Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify unit tests, lint, and APKs (FOSS + Play + :test-host)
+        run: |
+          ./gradlew --no-daemon --console=plain \
+            :app:testFossDebugUnitTest :app:testPlayDebugUnitTest \
+            :app:lintFossDebug :app:lintPlayDebug \
+            :app:assembleFossDebug :app:assemblePlayDebug \
+            :test-host:assembleDebug :test-host:assembleDebugAndroidTest
+
+      - name: Verify merged manifests enforce offline and Play Store constraints
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import sys
+
+          manifests = {
+              "foss": Path("app/build/intermediates/merged_manifest/fossDebug/processFossDebugMainManifest/AndroidManifest.xml"),
+              "play": Path("app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml"),
+          }
+          forbidden_all = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.QUERY_ALL_PACKAGES",
+          ]
+          for flavor, path in manifests.items():
+              text = path.read_text(encoding="utf-8")
+              for perm in forbidden_all:
+                  if perm in text:
+                      sys.exit(f"ERROR: {flavor} manifest must not declare {perm}")
+              if flavor == "play" and "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in text:
+                  sys.exit("ERROR: Play flavor manifest must not declare REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+          print("Manifest privacy & flavor verification passed.")
+          EOF
+
+      - name: Verify Fastlane store metadata character limits
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import sys
+
+          root = Path("fastlane/metadata/android")
+          for p in root.glob("*/short_description.txt"):
+              n = len(p.read_text(encoding="utf-8").strip())
+              assert n <= 80, f"{p}: {n} > 80 chars"
+          for p in root.glob("*/changelogs/*.txt"):
+              n = len(p.read_text(encoding="utf-8").strip())
+              assert n <= 500, f"{p}: {n} > 500 chars"
+          for p in root.glob("*/full_description.txt"):
+              n = len(p.read_text(encoding="utf-8").strip())
+              assert n <= 4000, f"{p}: {n} > 4000 chars"
+          print("Fastlane character limit check passed.")
+          EOF
+
+      - name: Upload test & lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-ci-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/

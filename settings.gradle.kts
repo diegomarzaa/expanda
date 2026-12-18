@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Expanda"
 include(":app")
+include(":test-host")
