@@ -90,6 +90,8 @@ data class PreparedImport(
     val linkedFolderUri: String? = null,
     val sourceName: String = "imported",
     val counters: Map<String, Long> = emptyMap(),
+    val plugins: BackupCodec.PluginSnapshot? = null,
+    val images: Map<String, String> = emptyMap(),
 ) {
     val replacesExistingData: Boolean get() = kind == ImportKind.FULL_BACKUP
     val replacesSnippetLibrary: Boolean get() = replacesExistingData || kind == ImportKind.ESPANSO_FOLDER
@@ -103,7 +105,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val actionSettingsStore = app.actionSettingsStore
     private val onboardingStore = app.onboardingStore
     private val sourceRepository = app.espansoSourceRepository
+    private val pluginRegistry = app.pluginRegistry
     val sourceFiles: StateFlow<List<EspansoSourceFile>> = sourceRepository.files
+    val workspaceState: StateFlow<dev.diego.expanda.data.SourceWorkspaceState> = sourceRepository.workspace
+    val plugins: StateFlow<List<dev.diego.expanda.plugin.PluginRuntimeState>> = pluginRegistry.plugins
+    val safeMode: StateFlow<Boolean> = pluginRegistry.safeMode
+    val captureTargets: StateFlow<List<dev.diego.expanda.plugin.CaptureTargetConfig>> = pluginRegistry.captureTargets
+    val recipes: List<dev.diego.expanda.plugin.RecipePack> get() = dev.diego.expanda.plugin.RecipeGallery.packs
+    val catalogEntries: List<dev.diego.expanda.plugin.RemoteCatalogEntry>
+        get() = dev.diego.expanda.plugin.RecipeGallery.catalogEntries
     private val filters = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String?>>("" to null)
 
     private val actionSettings = combine(
@@ -328,7 +338,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
         ),
         sourceFiles = sourceRepository.files.value,
+        plugins = pluginRegistry.exportSnapshot(),
         counters = repository.readCounters(),
+        images = pluginRegistry.imageStore.exportBase64Map(
+            repository.matches.value.mapNotNull { it.imagePath }.toSet(),
+        ),
     )
     fun exportCsv(): String = CsvCodec.encode(repository.matches.value)
     fun exportEspanso(strictEspanso: Boolean = settingsRepository.settings.value.strictEspansoExport) =
@@ -398,6 +412,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         sourceFiles = decoded.sourceFiles,
                         sourceName = sourceName,
                         counters = decoded.counters,
+                        plugins = decoded.plugins,
+                        images = decoded.images,
                     )
                 } else {
                     val external = dev.diego.expanda.data.ExternalImporters.importBytes(sourceName, bytes)
@@ -495,6 +511,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 settingsRepository.restore(restoredSettings)
                 actionSettingsStore.restore(requireNotNull(prepared.actions))
+                prepared.plugins?.let { pluginRegistry.restoreSnapshot(it) }
+                if (prepared.images.isNotEmpty()) {
+                    pluginRegistry.imageStore.importBase64Map(prepared.images)
+                }
                 if (prepared.sourceFiles.isEmpty()) sourceRepository.initialize()
                 else sourceRepository.reconcileSources()
                 ImportSummary(prepared.matches.size, prepared.issues)
@@ -564,6 +584,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unlinkEspansoFolder() = viewModelScope.launch { sourceRepository.unlinkFolder() }
 
+    fun setSafeMode(enabled: Boolean) = pluginRegistry.setSafeMode(enabled)
+    fun setPluginEnabled(id: String, enabled: Boolean) = runCatching {
+        pluginRegistry.setPluginEnabled(id, enabled)
+    }
+    fun grantExternalPluginConsent(
+        id: String,
+        caps: Set<dev.diego.expanda.plugin.PluginCapability>,
+    ) = runCatching { pluginRegistry.grantExternalConsent(id, caps) }
+    fun revokeExternalPluginConsent(id: String) = pluginRegistry.revokeExternalConsent(id)
+    fun refreshPlugins() = pluginRegistry.refresh()
+
+    fun installDeclarativePluginPack(
+        bytes: ByteArray,
+        onResult: (Result<dev.diego.expanda.plugin.LoadedDeclarativePack>) -> Unit,
+    ) = viewModelScope.launch {
+        val res = withContext(Dispatchers.IO) {
+            runCatching {
+                val loaded = pluginRegistry.installDeclarativePack(bytes)
+                if (loaded.sourceFiles.isNotEmpty()) {
+                    sourceRepository.importFiles(
+                        incoming = loaded.sourceFiles,
+                        replaceAll = false,
+                        sourceName = loaded.descriptor.name,
+                    )
+                }
+                loaded
+            }
+        }
+        onResult(res)
+    }
+
+    fun uninstallDeclarativePluginPack(id: String) = pluginRegistry.uninstallDeclarativePack(id)
+
+    fun installRecipe(
+        recipe: dev.diego.expanda.plugin.RecipePack,
+        conflictStrategy: ImportConflictStrategy = ImportConflictStrategy.OVERWRITE_EXISTING,
+        onResult: (Result<ImportSummary>) -> Unit,
+    ) = viewModelScope.launch {
+        val res = runCatching {
+            val imported = pluginRegistry.installRecipe(recipe, sourceRepository, conflictStrategy)
+            ImportSummary(imported.matches, imported.issues)
+        }
+        onResult(res)
+    }
+
+    fun saveCaptureTargets(targets: List<dev.diego.expanda.plugin.CaptureTargetConfig>) =
+        pluginRegistry.saveCaptureTargets(targets)
+
+    fun captureQuickNote(
+        noteText: String,
+        target: dev.diego.expanda.plugin.CaptureTargetConfig,
+        onResult: (Result<dev.diego.expanda.plugin.QuickCaptureResult>) -> Unit,
+    ) = viewModelScope.launch {
+        val res = withContext(Dispatchers.IO) {
+            pluginRegistry.quickCapture.appendNote(noteText, target)
+        }
+        onResult(res)
+    }
+
+    fun saveImageSnippetPng(fileNameHint: String, bytes: ByteArray): Result<String> =
+        pluginRegistry.imageStore.savePng(fileNameHint, bytes)
+
     fun resetStatistics() = viewModelScope.launch { repository.resetStatistics() }
 
     fun resetAllData(onComplete: () -> Unit = {}) = viewModelScope.launch {
@@ -574,6 +656,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             clipboardRepository.clear(keepPinned = false)
             settingsRepository.reset()
             actionSettingsStore.reset()
+            pluginRegistry.reset()
             sourceRepository.initialize()
             onboardingStore.restart()
         }
@@ -590,6 +673,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appendLine("Matches: ${repository.matches.value.size}")
         appendLine("Global variables: ${settingsRepository.settings.value.globalVariables.size}")
         appendLine("Enabled actions: ${actionSettingsStore.enabledIds.value.size}")
+        appendLine("Active plugins: ${pluginRegistry.plugins.value.count { it.isActive }} (Safe Mode: ${pluginRegistry.safeMode.value})")
         appendLine("Suggestion overlay: ${if (settingsRepository.settings.value.suggestionEnabled) "enabled" else "disabled"}")
         append("No snippet text, clipboard content or package names included.")
     }

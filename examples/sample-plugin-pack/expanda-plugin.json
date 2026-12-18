@@ -1,0 +1,26 @@
+{
+  "id": "community.team-standup-pack",
+  "name": "Team Standup & Daily Notes Pack",
+  "description": "Code-free declarative Expanda pack adding daily standup templates, custom variables, and command palette shortcuts.",
+  "version": "1.0.0",
+  "experimental": false,
+  "defaultEnabled": true,
+  "capabilities": [
+    "PROVIDE_SNIPPET_PACKS",
+    "PROVIDE_VARIABLES",
+    "PROVIDE_COMMANDS"
+  ],
+  "variables": {
+    "standup_header": "Daily Async Check-in",
+    "team_tag": "#standup"
+  },
+  "commands": [
+    {
+      "id": "cmd.insert_standup_heading",
+      "title": "Insert Standup Heading",
+      "subtitle": "Adds formatted standup header",
+      "shortcut": ":sthead",
+      "insertText": "## Daily Async Check-in\n- Yesterday: \n- Today: \n- Blockers: "
+    }
+  ]
+}

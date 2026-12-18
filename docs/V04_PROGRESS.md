@@ -14,9 +14,12 @@ Tracks completed, verified, and pending work on branch `v0.4.0` so long runs can
 - **Implemented:** Reversed Suffix Trie + 128-LRU regex `MatchIndex` (`O(L_max)` lookup + `diagnose()`), shared `DateFormatMapper`, `TemplateRenderer` pipes/`counter`/`uuid`/`contact`/`plugin`/mutual-cycle detection/parent `$|$` preservation/64 KB cap/Unicode `stableFieldName`/`optionValues`, `MathEvaluator` (`BigDecimal DECIMAL128`, depth 64), `ActionEngine` (`sentenceCase`, apostrophe `titleCase`, `,ud` + offline actions, mid-text math, `OpenClipboardPicker`), `TemplateTokenEditor` surrogate-pair safety, `ClipboardPasteSupport` multi-marker fix, and comprehensive contract + benchmark (`100`/`1k`/`10k`) tests.
 - **Pending:** Final batched Gradle run to record exact benchmark latency/memory numbers below.
 
-## Phase 4–8 (Remaining)
+## Phase 4: Plugin System, Safe Mode, Recipes & Examples
+- **Implemented:** Created Obsidian-style plugin hub (`PluginModels`, `PluginProtocol` v1 IPC with 2s timeout & 3-strike circuit breaker, `BuiltInPlugins` [Command Palette/Quick Capture/Automation Bridge ON; Usage Stats/Image Snippets/Helper IME OFF], `PluginStateStore` with Safe Mode & SHA-256 cert pinning, `DeclarativePluginLoader` blocking `.dex`/`.apk`/traversal, `ExternalPluginClient`, `QuickCaptureExecutor`, `AutomationBridgeExecutor`, `ImageSnippetStore` w/ Base64 backup portability, `RecipeGallery`, `PluginRegistry`), wired into `ExpandaApplication`/`BackupCodec`/`MainViewModel`, added documented examples under `examples/sample-plugin-pack/` & `examples/sample-external-plugin/`, and added `PluginSystemContractTest.kt`.
+- **Pending Verification:** Included in final batched FOSS + Play Gradle run.
+
+## Phase 5–8 (Remaining)
 - **Pending:**
-  - Obsidian-style plugin system, Safe Mode, Recipes Gallery, external IPC protocol v1 + examples + plugin tests
   - Accessibility Service / `ExpansionCoordinator` / API 34+ IME / Clipboard UI / `ExpandaHelperImeService` + typing pipeline contract tests
   - Modular UI screens (`Snippets`, `Clipboard`, `Actions`, `Plugins`, `Settings`), Diagnostic `TestScreen`, Onboarding flow, and 5-language localizations (`en`, `es`, `fr`, `de`, `pt-rBR`)
   - Independent `:test-host` UI Automator suite + split fast/expensive GitHub Actions CI workflows

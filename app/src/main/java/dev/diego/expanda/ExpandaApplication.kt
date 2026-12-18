@@ -10,7 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class ExpandaApplication : Application() {
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val database by lazy { ExpandaDatabase(this) }
     val matchRepository by lazy { MatchRepository(database) }
     val clipboardRepository by lazy { dev.diego.expanda.data.ClipboardRepository(database) }
@@ -33,6 +33,7 @@ class ExpandaApplication : Application() {
     }
     val onboardingStore by lazy { dev.diego.expanda.data.OnboardingStore(this, applicationScope) }
     val actionSettingsStore by lazy { dev.diego.expanda.data.ActionSettingsStore(this) }
+    val pluginRegistry by lazy { dev.diego.expanda.plugin.PluginRegistry(this) }
 
     fun consumePendingTutorialAfterUpgrade(): Boolean = database.consumePendingTutorialAfterUpgrade()
 
@@ -42,6 +43,7 @@ class ExpandaApplication : Application() {
         espansoSourceRepository
         onboardingStore
         actionSettingsStore
+        pluginRegistry
         clipboardMonitor.start()
         applicationScope.launch {
             matchRepository.refresh()

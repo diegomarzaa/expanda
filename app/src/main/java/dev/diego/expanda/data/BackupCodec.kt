@@ -25,6 +25,7 @@ object BackupCodec {
         val sourceFiles: List<EspansoSourceFile> = emptyList(),
         val plugins: PluginSnapshot? = null,
         val counters: Map<String, Long> = emptyMap(),
+        val images: Map<String, String> = emptyMap(),
     ) {
         val isFullBackup: Boolean get() = settings != null && actions != null
     }
@@ -36,6 +37,7 @@ object BackupCodec {
         sourceFiles: List<EspansoSourceFile> = emptyList(),
         plugins: PluginSnapshot? = null,
         counters: Map<String, Long> = emptyMap(),
+        images: Map<String, String> = emptyMap(),
     ): String = JSONObject().apply {
         put("format", "expanda-backup")
         put("version", FORMAT_VERSION)
@@ -62,6 +64,11 @@ object BackupCodec {
         if (counters.isNotEmpty()) {
             put("counters", JSONObject().apply {
                 counters.toSortedMap().forEach { (key, value) -> put(key, value) }
+            })
+        }
+        if (images.isNotEmpty()) {
+            put("images", JSONObject().apply {
+                images.toSortedMap().forEach { (name, base64) -> put(name, base64) }
             })
         }
     }.toString(2)
@@ -102,6 +109,13 @@ object BackupCodec {
                 put(key, countersObj.optLong(key, 0L))
             }
         }
+        val imagesObj = root.optJSONObject("images")
+        val images = buildMap {
+            imagesObj?.keys()?.forEach { key ->
+                val data = imagesObj.optString(key)
+                if (data.isNotBlank()) put(key, data)
+            }
+        }
         return ImportResult(
             matches = matches,
             globalVariables = TemplateVariableJsonCodec.decode(root.optJSONArray("globalVariables")),
@@ -110,6 +124,7 @@ object BackupCodec {
             sourceFiles = root.optJSONArray("espansoSourceFiles").sourceFiles(),
             plugins = plugins,
             counters = counters,
+            images = images,
         )
     }
 

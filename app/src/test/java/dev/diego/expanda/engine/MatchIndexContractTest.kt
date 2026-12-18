@@ -26,7 +26,7 @@ class MatchIndexContractTest {
             )
         } + TextMatch(
             id = 9999L,
-            triggers = listOf(":k99", ":k99_extra"),
+            triggers = listOf(MatchTrigger(":k99_alt"), MatchTrigger(":k99_extra")),
             replacements = listOf("Exact long"),
             options = MatchOptions(activation = TriggerActivation.IMMEDIATE),
         )

@@ -1,0 +1,23 @@
+matches:
+  - trigger: ":standup"
+    replace: |
+      ### Daily Standup ({{today}})
+      - Yesterday: $|$
+      - Today:
+      - Blockers: None
+    vars:
+      - name: today
+        type: date
+        params:
+          format: "%Y-%m-%d"
+    x_expanda:
+      tags: ["work", "standup"]
+
+  - trigger: ":packvar"
+    replace: "Loaded header: {{v}}"
+    vars:
+      - name: v
+        type: plugin
+        params:
+          plugin: "community.team-standup-pack"
+          key: "standup_header"

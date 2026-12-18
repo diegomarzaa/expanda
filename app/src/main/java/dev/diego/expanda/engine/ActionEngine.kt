@@ -147,11 +147,8 @@ class ActionEngine {
                 val text = withoutCommand.substring(0, baseCursor)
                 outcome(text, text.length)
             }
-            "uuid" -> {
-                val generated = UUID.randomUUID().toString()
-                val text = withoutCommand.replaceRange(baseCursor, baseCursor, generated)
-                outcome(text, baseCursor + generated.length)
-            }
+            "uuid" -> processSelectedText(definition.id, withoutCommand)
+                ?.let { outcome(it, it.length) }
             "cursor_start" -> outcome(start = 0)
             "cursor_end" -> outcome(start = withoutCommand.length)
             "copy_all" -> outcome(request = ActionRequest.Copy(withoutCommand))

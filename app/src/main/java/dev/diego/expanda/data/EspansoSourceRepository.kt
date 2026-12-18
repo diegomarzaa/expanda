@@ -1317,17 +1317,7 @@ class EspansoSourceRepository(
                     })
                 }
             })
-            put("globals", JSONArray().apply {
-                settings.settings.value.globalVariables.forEach { variable ->
-                    put(JSONObject().apply {
-                        put("name", variable.name)
-                        put("type", variable.type)
-                        put("params", JSONObject().apply {
-                            variable.params.forEach { (k, v) -> put(k, v) }
-                        })
-                    })
-                }
-            })
+            put("globals", TemplateVariableJsonCodec.toJsonArray(settings.settings.value.globalVariables))
             put("counters", JSONObject().apply {
                 matches.readCounters().forEach { (k, v) -> put(k, v) }
             })
@@ -1349,17 +1339,7 @@ class EspansoSourceRepository(
                     add(EspansoSourceFile(item.getString("path"), item.getString("content")))
                 }
             }
-            val globalsJson = obj.optJSONArray("globals") ?: JSONArray()
-            val globals = buildList {
-                for (i in 0 until globalsJson.length()) {
-                    val item = globalsJson.getJSONObject(i)
-                    val paramsObj = item.optJSONObject("params")
-                    val params = buildMap<String, String> {
-                        paramsObj?.keys()?.forEach { key -> put(key, paramsObj.optString(key, "")) }
-                    }
-                    add(TemplateVariable(item.getString("name"), item.getString("type"), params))
-                }
-            }
+            val globals = TemplateVariableJsonCodec.decode(obj.optJSONArray("globals"))
             val countersObj = obj.optJSONObject("counters")
             val counters = buildMap<String, Long> {
                 countersObj?.keys()?.forEach { key -> put(key, countersObj.optLong(key, 0L)) }
