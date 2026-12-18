@@ -50,9 +50,9 @@ Place a capability in a **Built-in Official Plugin Module (`BuiltInPlugins`)**, 
   ```
 - **Benchmarks (`EngineBenchmarkTest`):**
   ```bash
-  ./gradlew --console=plain :app:testFossDebugUnitTest --tests "dev.diego.expanda.EngineBenchmarkTest"
+  ./gradlew --console=plain :app:testFossDebugUnitTest --tests "dev.diego.expanda.engine.EngineBenchmarkTest"
   ```
-- **Cross-App E2E UI Automator (`:test-host` on emulator/device):**
+- **Cross-App E2E UI Automator (`:test-host` on a dedicated English emulator with Expanda accessibility enabled):**
   ```bash
   adb install -r app/build/outputs/apk/foss/debug/Expanda-v*-foss-debug.apk
   ./gradlew --console=plain :test-host:connectedDebugAndroidTest

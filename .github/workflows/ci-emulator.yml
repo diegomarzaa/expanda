@@ -10,7 +10,7 @@ on:
 
 jobs:
   e2e-matrix:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -34,24 +34,28 @@ jobs:
             :app:assembleFossDebug \
             :test-host:assembleDebug \
             :test-host:assembleDebugAndroidTest \
-            :app:testFossDebugUnitTest --tests "dev.diego.expanda.EngineBenchmarkTest"
+            :app:testFossDebugUnitTest --tests "dev.diego.expanda.engine.EngineBenchmarkTest"
 
       - name: Upload JVM Engine Benchmarks
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results-api-${{ matrix.api-level }}
-          path: app/build/test-results/testFossDebugUnitTest/TEST-dev.diego.expanda.EngineBenchmarkTest.xml
+          path: app/build/test-results/testFossDebugUnitTest/TEST-dev.diego.expanda.engine.EngineBenchmarkTest.xml
+
+      - name: Allow the runner to use KVM
+        run: |
+          sudo chown "$(id -un)" /dev/kvm
 
       - name: Run UI Automator cross-app suite on Android API ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          target: default
-          arch: arm64-v8a
+          target: google_apis
+          arch: x86_64
           profile: pixel_6
           script: |
-            EXPANDA_APK="$(find app/build/outputs/apk/foss/debug -name '*foss-debug.apk' | head -n1)"
-            test -n "$EXPANDA_APK"
-            adb install -r "$EXPANDA_APK"
+            adb install -r app/build/outputs/apk/foss/debug/*foss-debug.apk
+            adb shell settings put secure enabled_accessibility_services dev.diego.expanda/dev.diego.expanda.service.ExpansionAccessibilityService
+            adb shell settings put secure accessibility_enabled 1
             ./gradlew --no-daemon --console=plain :test-host:connectedDebugAndroidTest
