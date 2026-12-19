@@ -33,6 +33,8 @@ class ExpandaUiAutomatorTest {
         private const val HOST = "dev.diego.expanda.testhost"
         private const val HELLO = "Hello! Thanks for getting in touch."
         private const val TIMEOUT = 6_000L
+        // Cold starts on a freshly booted CI emulator can take far longer than a text update.
+        private const val LAUNCH_TIMEOUT = 30_000L
     }
 
     @Before
@@ -43,7 +45,7 @@ class ExpandaUiAutomatorTest {
             "Install the Expanda debug APK first"
         }
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertTrue(device.wait(Until.hasObject(By.pkg(EXPANDA)), TIMEOUT))
+        assertTrue("Expanda did not open", device.wait(Until.hasObject(By.pkg(EXPANDA)), LAUNCH_TIMEOUT))
         // The disposable emulator loads test-host/fixtures/base.yml before starting Expanda Dev.
         val deadline = SystemClock.elapsedRealtime() + 20_000
         while (SystemClock.elapsedRealtime() < deadline && !fixtureVisible()) {
@@ -135,6 +137,9 @@ class ExpandaUiAutomatorTest {
         type(";clip")
         expect("input_plain", "Clipboard: CLIPBOARD_TOKEN_42")
         click("btn_preselect_unicode")
+        // The click is asynchronous. Typing early sends the trigger prefix to the previous field.
+        expect("input_unicode", "Prefix TOKEN 🎉")
+        assertTrue(device.wait(Until.hasObject(By.res(HOST, "input_unicode").focused(true)), TIMEOUT))
         type(";bye")
         expect("input_unicode", "Prefix See you soon! 🎉")
         click("btn_open_secondary")
