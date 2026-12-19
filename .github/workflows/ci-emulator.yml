@@ -54,7 +54,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          enable-hw-keyboard: true
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure show_ime_with_hard_keyboard 0
             adb install -r app/build/outputs/apk/foss/debug/*foss-debug.apk
             adb shell run-as dev.diego.expanda.dev mkdir -p files/espanso-match
             adb shell "run-as dev.diego.expanda.dev sh -c 'cat > files/espanso-match/base.yml'" < test-host/fixtures/base.yml
