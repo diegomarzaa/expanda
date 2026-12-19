@@ -1,0 +1,24 @@
+matches:
+  - trigger: ";hello"
+    label: Quick reply
+    replace: "Hello! Thanks for getting in touch."
+  - trigger: ";meet"
+    label: Meeting notes
+    replace: "Agenda\n• $|$\n\nNext steps\n• "
+  - trigger: ";mail"
+    label: Email address
+    replace: alex@example.com
+  - trigger: ";date"
+    label: Today's date
+    replace: "{{today}}"
+    vars:
+      - name: today
+        type: date
+        params:
+          format: "%Y-%m-%d"
+  - trigger: ";sig"
+    label: Work signature
+    replace: "Best regards,\nAlex Rivera\nDesign team"
+  - trigger: ";follow"
+    label: Follow up
+    replace: "Hi $|$,\n\nJust following up on this."

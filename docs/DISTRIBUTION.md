@@ -33,3 +33,14 @@ rg -n "INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES|REQUEST_IGNORE_BATTERY_O
 ```
 
 Fastlane metadata lives under `fastlane/metadata/android/` and is automatically checked in `.github/workflows/ci.yml` (`short_description <= 80`, `changelogs/*.txt <= 500`, `full_description <= 4000`).
+
+## 4. Refresh the store screenshots and demo
+
+Use Linux with KVM, the Android SDK emulator, ADB, Python 3, ImageMagick, FFmpeg and DejaVu Sans. Install the AOSP image `system-images;android-34;default;x86_64` via SDK Manager. Set `ANDROID_HOME` and add platform-tools to PATH.
+
+```bash
+./gradlew :test-host:assembleDebug
+scripts/media/refresh.sh /path/to/Expanda-foss-release.apk
+```
+
+The script starts its own headless AVD on port 5580 with synthetic snippets and no accounts. Use this AVD only for media. It enables accessibility there, records the test field and refreshes the English and Spanish Fastlane screenshots. The MP4s stay under `outputs/launch/`. Review timing and language before sharing. The social clip does not cover the separate Play consent review.

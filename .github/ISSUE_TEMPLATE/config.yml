@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Beta feedback
+    url: https://github.com/diegomarzaa/expanda/discussions/20
+    about: Tell us what worked or where you got stuck. Synthetic examples only.
   - name: Security report
     url: https://github.com/diegomarzaa/expanda/security
     about: Read the security policy and use private vulnerability reporting when available.

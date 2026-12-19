@@ -107,19 +107,24 @@ class ExpandaUiAutomatorTest {
     @Test
     fun composeExpansion() {
         scrollToBottom()
-        checkNotNull(device.wait(Until.findObject(By.desc("compose_editor")), TIMEOUT)).click()
+        // Compose exposes the label and the editable value on separate nodes.
+        val editor = By.clazz(EditText::class.java).hasAncestor(By.desc("compose_host_wrapper"))
+        checkNotNull(device.wait(Until.findObject(editor), TIMEOUT)).click()
         type(";hello")
-        assertTrue(device.wait(Until.hasObject(By.desc("compose_editor").text(HELLO)), TIMEOUT))
+        assertTrue(device.wait(Until.hasObject(editor.text(HELLO)), TIMEOUT))
     }
 
     @Test
     fun webViewExpansion() {
         scrollToBottom()
-        val editor = device.wait(Until.findObject(By.descContains("webview_contenteditable")), TIMEOUT)
-            ?: checkNotNull(device.findObject(By.textContains("webview_contenteditable")))
+        // Chromium can omit aria-label. The first editable in this fixture is contenteditable.
+        val web = By.res(HOST, "input_webview")
+        val fields = By.clazz(EditText::class.java).hasAncestor(web)
+        assertTrue(device.wait(Until.hasObject(fields), TIMEOUT))
+        val editor = checkNotNull(device.findObjects(fields).minByOrNull { it.visibleBounds.top })
         editor.click()
         type(";hello")
-        assertTrue(device.wait(Until.hasObject(By.res(HOST, "input_webview").hasDescendant(By.textContains(HELLO))), TIMEOUT))
+        assertTrue(device.wait(Until.hasObject(fields.text(HELLO)), TIMEOUT))
     }
 
     @Test

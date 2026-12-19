@@ -1,11 +1,7 @@
 <div align="center">
   <img src="docs/expanda-readme-icon.png" width="112" alt="Expanda logo">
   <h1>Expanda</h1>
-  <p><strong>Type a shortcut. Insert anything.</strong><br>A free, offline, text expander for Android that works across your apps.</p>
-
-<p align="center">
-    <a href="https://github.com/diegomarzaa/expanda/releases/tag/v0.4.1-beta"><img src="https://raw.githubusercontent.com/andOTP/andOTP/master/assets/badges/get-it-on-github.png" height="80" alt="Get Expanda 0.4.1 beta on GitHub"></a>
-  </p>
+  <p><strong>Type a shortcut. Get the full reply.</strong><br>Offline text expansion for Android with Espanso YAML support.</p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2ea44f.svg" alt="GPLv3 License"></a>
@@ -14,34 +10,31 @@
     <img src="https://img.shields.io/badge/Ads_%26_analytics-none-5c6bc0" alt="No ads or analytics">
     <a href="https://ko-fi.com/diegomarza"><img src="https://img.shields.io/badge/Ko--fi-Support_Expanda-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
   </p>
-  <p><strong><a href="https://github.com/diegomarzaa/expanda/releases/tag/v0.4.1-beta">Download 0.4.1 beta</a></strong> · <a href="CHANGELOG.md">What’s new</a> · <a href="https://github.com/diegomarzaa/expanda/releases/latest">Stable release</a> · <a href="https://github.com/diegomarzaa/expanda/discussions/20">Beta feedback</a></p>
+  <p><strong><a href="https://github.com/diegomarzaa/expanda/releases/download/v0.4.1-beta/Expanda-v0.4.1-beta-foss-release.apk">Download 0.4.1 beta APK</a></strong> · <a href="CHANGELOG.md">What’s new</a> · <a href="https://github.com/diegomarzaa/expanda/releases/latest">Stable release</a> · <a href="https://github.com/diegomarzaa/expanda/discussions/20">Beta feedback</a></p>
 </div>
 
-Save a reply once and type it in a chat, email or note with a shortcut. Use an action to change text you’ve already written.
+Save a reply, fill a template or clean up pasted text without leaving your editor. Keep your usual keyboard.
 
-| Try this | What happens |
-|---|---|
-| Save `/mail` as a snippet | Type it to insert `diego@example.com` |
-| Enable Command Palette and type `,,` | Find a snippet without leaving your editor |
-| Run **Format JSON** | Indent pasted JSON with spaces or tabs |
+<p align="center"><img src="docs/media/expanda-beta.gif" width="360" alt="Typing ;hello expands a reply. Backspace restores the shortcut."></p>
 
-> [!WARNING] 
-> Expanda was built quickly for personal use with a lot of AI help. I'm not an Android developer, so the code has limited human review and bugs may remain. I'm sharing it in case others find it useful; reports and PRs welcome.
-
-## See it in action
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/media/demo-overview.gif" width="300" alt="Using an Expanda snippet in another Android app"><br><strong>Use snippets anywhere</strong></td>
-    <td align="center"><img src="docs/media/demo-create-snippet.gif" width="300" alt="Creating a snippet in Expanda"><br><strong>Create a snippet</strong></td>
-  </tr>
-</table>
+**Can you spare a minute?** Create `;demo` → `Running five minutes late.` in **Snippets**. Try it in a blank note, then press Backspace immediately. [Tell me whether you got the shortcut back](https://github.com/diegomarzaa/expanda/discussions/20). Include Android version, keyboard and editor. Please use fictional text.
 
 ## Get started
 
 1. Download the **[0.4.1 beta APK](https://github.com/diegomarzaa/expanda/releases/download/v0.4.1-beta/Expanda-v0.4.1-beta-foss-release.apk)** for Android 8+. This beta updates the regular app. Export a backup first if you already use Expanda.
 2. Enable Expanda in Android Accessibility. On Android 13+, you may need **App info → ⋮ → Allow restricted settings**.
 3. Create a snippet or install a pack. Try the shortcut in a note. Press Backspace immediately to undo.
+
+**Obtainium** · [Stable](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.diego.expanda%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdiegomarzaa%2Fexpanda%22%2C%22author%22%3A%22diegomarzaa%22%2C%22name%22%3A%22Expanda%22%7D) · [Include previews](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.diego.expanda%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdiegomarzaa%2Fexpanda%22%2C%22author%22%3A%22diegomarzaa%22%2C%22name%22%3A%22Expanda%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%7D%22%7D). Both use the same package and signing key. Choose one channel.
+
+<details>
+<summary>Verify the APK or troubleshoot installation</summary>
+
+Compare the file checksum with the .sha256 asset on the [beta release](https://github.com/diegomarzaa/expanda/releases/tag/v0.4.1-beta). The signing certificate SHA-256 for 0.3.2 and 0.4.1 beta is `8f7453e5c2c8f8bcf6f8f11627f17d3f43f2356ccfbfc484ea0720de46f2d4a2`.
+
+Some banking apps restrict access while an accessibility service is enabled. Follow your bank’s guidance. If necessary, turn off Expanda in Android Accessibility.
+
+</details>
 
 ## Find your way around
 
@@ -50,11 +43,19 @@ Save a reply once and type it in a chat, email or note with a shortcut. Use an a
 - **Plugins** · Configure suggestions, Command Palette, clipboard history, statistics and Markdown capture. [Companion plugins](docs/PLUGINS.md) require separate approval.
 - **Settings** · Choose a language, manage backups or link an Espanso folder. Import JSON, CSV, Texpand, Typing Hero or Espanso files and review conflicts before applying changes.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="30%" alt="Snippets list">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="30%" alt="Custom actions">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="30%" alt="Plugins">
+</p>
+
 ## Privacy and compatibility
 
-Expanda uses Accessibility to detect shortcuts and insert text. It skips password fields. The app has no Internet permission, ads or analytics. Clipboard history is off by default. See [Privacy](PRIVACY.md) and [Permissions](PERMISSIONS.md).
+Expanda uses Accessibility to detect shortcuts and insert text. It skips password fields. The app has no Internet permission, ads or remote analytics. Clipboard history starts off. Local usage statistics start on in this beta and record the snippet ID, app package and time. Manage both in **Plugins**. See [Privacy](PRIVACY.md) and [Permissions](PERMISSIONS.md).
 
 Some browsers, WebViews and custom editors handle text differently. If a shortcut fails, compare it with **Test snippets** and [report the issue](https://github.com/diegomarzaa/expanda/issues/new?template=bug-report.yml) using sample text.
+
+I built Expanda for personal use with substantial AI assistance. Human review is limited. [Security reports](SECURITY.md) and code reviews are welcome.
 
 ## Build and contribute
 

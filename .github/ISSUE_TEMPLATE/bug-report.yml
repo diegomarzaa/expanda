@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Expanda version
-      placeholder: "0.4.0"
+      placeholder: "0.4.1-beta"
     validations:
       required: true
   - type: dropdown
@@ -20,7 +20,7 @@ body:
     attributes:
       label: Distribution flavor
       options:
-        - FOSS (GitHub / F-Droid / IzzyOnDroid)
+        - FOSS APK from GitHub
         - Google Play (play flavor)
         - Built from source
     validations:
@@ -64,9 +64,9 @@ body:
         - Template, form, date, or math
         - Text action
         - Clipboard history / image paste
-        - Plugins, Recipe Gallery, or Safe Mode
+        - Plugins, snippet packs or Safe Mode
         - Import, export, or SAF sync
-        - Diagnostic Playground / Onboarding
+        - Test snippets / Onboarding
         - Settings or appearance
         - Other
     validations:

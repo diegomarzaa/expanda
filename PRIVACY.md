@@ -1,12 +1,12 @@
 # Privacy
 
-Effective date: 18 December 2026
+Effective date: 19 December 2026
 
 Expanda processes text strictly on your Android device. Core `:app` does not declare `INTERNET`, `ACCESS_NETWORK_STATE`, or `QUERY_ALL_PACKAGES`, and contains no advertising, analytics, or tracking SDKs.
 
 ## Data Expanda processes
 
-The Accessibility service receives events from the active editable field so it can detect shortcuts, show suggestions or the Command Palette, and insert the expanded result. Text is processed in memory and is not logged or transmitted. The Diagnostic Playground displays match evaluation traces in-memory without recording sensitive text or password inputs.
+The Accessibility service receives events from the active editable field so it can detect shortcuts, show suggestions or the Command Palette, and insert the expanded result. Shortcut matching runs in memory. The expansion log does not include the text you typed. The Diagnostic Playground displays match evaluation traces in-memory without recording sensitive text or password inputs.
 
 Expanda ignores fields that Android identifies as password fields (`isPassword` or password `inputType` class/variation), while preserving non-password URL, email, and date inputs. You can also restrict snippets per app (*Only in* or *Except*) or exclude applications globally.
 
@@ -14,11 +14,11 @@ Expanda ignores fields that Android identifies as password fields (`isPassword` 
 
 Expanda stores the following data in its private app storage (and optionally in user-selected SAF folders for Espanso sync or Quick Capture Markdown notes):
 
-- Snippets, templates, variables, tags, comments, search terms, and matching settings (`espanso-match/` YAML + local Room projection).
+- Snippets, templates, variables, tags, comments, search terms, and matching settings (`espanso-match/` YAML + local SQLite database).
 - App settings, excluded/included app rules, and saved overlay window coordinates.
 - Local PNG image snippets (when the experimental `experimental.image_snippets` module is enabled).
 - Up to 200 recent non-pinned clipboard entries plus pinned items when clipboard history is enabled. Android clips flagged `EXTRA_IS_SENSITIVE` (passwords/OTPs) are skipped automatically.
-- Expansion counts and local timestamps only while the opt-in `core.usage_stats` plugin is enabled (off by default).
+- Usage statistics are on by default in 0.4.1 beta. Each expansion records the snippet ID, destination app package and timestamp locally, and increments a counter. Disable collection and reset statistics under **Plugins → Usage statistics**.
 
 Expanda stores no account, advertising identifier, or remote analytics identifier.
 

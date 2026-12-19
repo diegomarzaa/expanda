@@ -18,7 +18,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 ### Where things moved
 
 - **Snippets → Test snippets** shows why a shortcut matched or failed.
-- **Plugins → Clipboard history** and **Usage statistics** are opt-in. Configure suggestions and inline search here too, or enable **Command Palette** and type `,,` in an editor.
+- **Plugins** now houses **Clipboard history** (off by default) and **Usage statistics** (on by default, stored locally). Configure suggestions and inline search here too, or enable **Command Palette** and type `,,` in an editor.
 - **Plugins** also includes Markdown Quick Capture, experimental image snippets, companion apps and Safe Mode. **Settings** lets you choose English, Spanish, French, German or Brazilian Portuguese.
 
 ### Reliability

@@ -8,10 +8,12 @@
   <li>Instant and delimiter-triggered expansion with immediate Backspace undo</li>
   <li>Espanso-compatible YAML source storage with bidirectional SAF folder sync and conflict/undo import controls</li>
   <li>Forms, dates with POSIX locales and relative offsets, counters, UUIDs, random picks, and nested snippets</li>
-  <li>Floating suggestion overlay, Command Palette (,,), and Diagnostic Playground explaining triggers step by step</li>
+  <li>Floating suggestion overlay, Command Palette (,,), and Test snippets explaining triggers step by step</li>
   <li>Local clipboard history (sensitive items ignored automatically) and offline text actions</li>
-  <li>Plugins hub: suggestions, command palette, text actions, Markdown Quick Capture, experimental image snippets and Safe Mode, plus categorized snippet packs</li>
+  <li>Plugins for suggestions, command palette, Markdown Quick Capture, experimental image snippets and Safe Mode, plus categorized snippet packs</li>
   <li>Localized in English, Spanish, French, German, and Brazilian Portuguese</li>
 </ul>
 
 <p>Expanda uses Android's Accessibility service only to detect typed triggers and insert replacements across editable fields. Password fields are always ignored.</p>
+
+<p>Clipboard history is off by default. Local usage statistics record the snippet ID, app package and time by default. You can disable them in Plugins.</p>

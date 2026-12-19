@@ -1,1 +1,1 @@
-Expansión de texto libre y local con snippets, templates y acciones.
+Expansor de texto sin conexión con plantillas de Espanso y acciones propias
