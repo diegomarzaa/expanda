@@ -47,4 +47,4 @@ The script starts its own headless AVD on port 5580 with synthetic snippets and 
 
 The README GIFs come from a separate take inside the AOSP Messaging app. On the same AVD, load `scripts/media/scenes.yml` as `base.yml`, turn on **All actions**, then run `scripts/media/scenes.py` with `LANGUAGE_TAG=en-US` and again with `es-ES`. Finish with `scripts/media/package-scenes.sh`.
 
- Review timing and language before sharing. The social clip does not cover the separate Play consent review.
+Review timing and language before sharing. The social clip does not cover the separate Play consent review.
