@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.webkit.WebView
 import android.widget.EditText
 import android.widget.ScrollView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +15,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import org.json.JSONTokener
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -129,9 +133,7 @@ class ExpandaUiAutomatorTest {
         val editor = checkNotNull(device.findObjects(fields).minByOrNull { it.visibleBounds.top })
         editor.click()
         type(";hello")
-        val matched = device.wait(Until.hasObject(fields.text(HELLO)), TIMEOUT)
-        val actual = device.findObjects(fields).map { it.text }
-        assertTrue("WebView fields were <$actual>", matched)
+        assertEquals(HELLO, awaitText(HELLO, ::webEditorText))
     }
 
     @Test
@@ -187,10 +189,40 @@ class ExpandaUiAutomatorTest {
     }
 
     private fun expect(name: String, text: String) {
-        val matched = device.wait(Until.hasObject(By.res(HOST, name).text(text)), TIMEOUT)
-        // Fixture text is synthetic, so the actual value is safe to print.
-        val actual = if (matched) text else device.findObject(By.res(HOST, name))?.text
-        assertTrue("Unexpected text in $name: expected <$text> but was <$actual>", matched)
+        val view = host.findViewById<View>(id(name))
+        if (view is EditText) {
+            assertEquals("Unexpected text in $name", text, awaitText(text) { onMain { view.text.toString() } })
+        } else {
+            // The secondary screen belongs to another activity.
+            assertTrue("Unexpected text in $name", device.wait(Until.hasObject(By.res(HOST, name).text(text)), TIMEOUT))
+        }
+    }
+
+    /** Read the editor itself: the accessibility tree can be stale or empty right after a replacement. */
+    private fun awaitText(expected: String, read: () -> String?): String? {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT
+        var actual = read()
+        while (actual != expected && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(100)
+            actual = read()
+        }
+        return actual
+    }
+
+    private fun webEditorText(): String? {
+        val result = CompletableFuture<String>()
+        onMain {
+            host.findViewById<WebView>(id("input_webview"))
+                .evaluateJavascript("document.getElementById('ce').innerText", result::complete)
+        }
+        // Chromium renders the trailing space of a contenteditable as a non-breaking space.
+        return (JSONTokener(result.get(5, TimeUnit.SECONDS)).nextValue() as? String)?.replace('\u00a0', ' ')?.trimEnd('\n')
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var value: Result<T>? = null
+        instrumentation.runOnMainSync { value = runCatching(block) }
+        return checkNotNull(value).getOrThrow()
     }
 
     private fun type(value: String) {

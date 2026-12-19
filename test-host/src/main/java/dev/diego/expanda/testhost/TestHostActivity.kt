@@ -98,7 +98,8 @@ class TestHostActivity : ComponentActivity() {
         val webView = WebView(this).apply {
             id = R.id.input_webview
             contentDescription = "input_webview"
-            settings.javaScriptEnabled = false
+            // Only this inline page is loaded. Tests read the editor value through evaluateJavascript.
+            settings.javaScriptEnabled = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (160 * dp).toInt(),
