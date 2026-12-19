@@ -22,12 +22,11 @@ Este documento enumera únicamente las tareas que no pueden automatizarse ni ver
   - Grabar el vídeo demostrativo de uso legítimo de `AccessibilityService` (onboarding + expansión en tiempo real + rechazo de contraseñas).
   - Completar el formulario de declaración de Accesibilidad y Seguridad de datos (`0` permisos de red).
   - Subir AAB de `playRelease` y capturas/textos de `fastlane/metadata/android/`.
-- [ ] **F-Droid / IzzyOnDroid / Obtainium (flavor `foss`):**
+- [ ] **F-Droid / Obtainium (flavor `foss`):** (IzzyOnDroid no admite código generado con IA)
   - Abrir o actualizar la receta de compilación reproducible apuntando al flavor `fossRelease` (sin `dependenciesInfo` ni Google Play Services).
-  - Actualizar `fastlane/` y capturas en `docs/media/` reflejando las 4 pestañas (`Snippets`, `Acciones`, `Plugins`, `Ajustes`).
 
 ## 3. Crecimiento orgánico y comunidad (cuando decidas promocionar)
 
 - [ ] Revisar y cerrar issues/PRs resueltos en la serie 0.4 (`#3`, `#6`, `#8`, `#11`, `#12`, `#15`, `#16`, `#17`, `#18`) agradeciendo explícitamente a `@sdjc84`, `@Crunchbits`, `@Narendraparidwal`, `@barccelo`, `@andersoal`, `@tamim282`, `@k3b`, `@hlecuanda`, `@taufanpr`, `@ahips` y `@MitchSchwartz`.
-- [ ] Actualizar capturas y GIFs de portada del `README.md` y Store mostrando los paquetes de snippets, el Diagnostic Playground y la pestaña Plugins.
+- [x] Actualizar capturas y GIFs de portada del `README.md` y Store mostrando los paquetes de snippets, el Diagnostic Playground y la pestaña Plugins.
 - [ ] Preparar publicaciones de lanzamiento en comunidades relevantes (`r/fossdroid`, `r/androidapps`, `r/espanso`, `r/ObsidianMD`, Hacker News / Lemmy / Obtainium) destacando: *100% offline, compatible con Espanso YAML, arquitectura modular de plugins y código abierto GPLv3*.

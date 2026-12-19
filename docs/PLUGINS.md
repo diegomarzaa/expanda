@@ -5,15 +5,15 @@ Expanda follows an Obsidian-inspired extensibility model: keep the core app fast
 ## 1. Plugin Kinds
 
 ### Built-in Modules (`BuiltInPlugins`)
-Shipped offline inside Expanda and listed under **Integrados** in the Plugins tab. Each one has its own settings screen.
+Shipped offline inside Expanda and listed under **Included** in the Plugins tab. Each one has its own settings screen.
 - **Always on:** `core.text_actions` — offline text transforms. It has no switch; each action is turned on or off on its own screen.
 - **Default ON:**
   - `core.command_palette` — Quick search & command launcher (`,,` by default; the search trigger is set on the same screen).
   - `core.suggestions` — Floating suggestion list while typing. Its switch is the `suggestionEnabled` setting.
   - `core.quick_capture` — Append timestamped Markdown notes directly to linked SAF vault folders (Obsidian/Logseq) or private app notes.
+  - `core.usage_stats` — Local expansion counts (snippet ID, app package and time). Its switch is the `statisticsEnabled` setting.
 - **Default OFF:**
   - `core.clipboard_history` — Keeps copied text for re-pasting. Its switch is the `clipboardHistoryEnabled` setting; passwords and sensitive content are never stored.
-  - `core.usage_stats` — Local expansion counts. Its switch is the `statisticsEnabled` setting.
   - `experimental.image_snippets` (beta) — Attach local PNG images (<= 2 MB) to snippets for `FileProvider` clipboard copy (`barccelo/expanda` pattern).
 
 ### Snippet packs are not plugins

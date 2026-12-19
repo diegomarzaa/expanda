@@ -15,7 +15,10 @@
 
 Save a reply, fill a template or clean up pasted text without leaving your editor. Keep your usual keyboard.
 
-<p align="center"><img src="docs/media/expanda-beta.gif" width="360" alt="Typing ;hello expands a reply. Backspace restores the shortcut."></p>
+<p align="center">
+  <img src="docs/media/expanda-beta.gif" width="45%" alt="Typing ;late in a messaging app inserts a full reply. Backspace restores the shortcut.">
+  <img src="docs/media/expanda-form-action.gif" width="45%" alt="Typing ;meet opens a form and inserts the completed message. Typing ,uu changes it to uppercase.">
+</p>
 
 **Can you spare a minute?** Create `;demo` → `Running five minutes late.` in **Snippets**. Try it in a blank note, then press Backspace immediately. [Tell me whether you got the shortcut back](https://github.com/diegomarzaa/expanda/discussions/20). Include Android version, keyboard and editor. Please use fictional text.
 

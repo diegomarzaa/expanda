@@ -4,7 +4,7 @@ Expanda uses two Gradle product flavors under `distribution` so both F-Droid/Git
 
 ## 1. Flavor Matrix
 
-| Behavior / Capability | `foss` flavor (GitHub, F-Droid, IzzyOnDroid, Obtainium) | `play` flavor (Google Play) |
+| Behavior / Capability | `foss` flavor (GitHub, F-Droid, Obtainium) | `play` flavor (Google Play) |
 |---|---|---|
 | `BuildConfig.DISTRIBUTION_FLAVOR` | `"foss"` | `"play"` |
 | `INTERNET` / `ACCESS_NETWORK_STATE` / `QUERY_ALL_PACKAGES` | **Never declared** | **Never declared** |
@@ -43,4 +43,8 @@ Use Linux with KVM, the Android SDK emulator, ADB, Python 3, ImageMagick, FFmpeg
 scripts/media/refresh.sh /path/to/Expanda-foss-release.apk
 ```
 
-The script starts its own headless AVD on port 5580 with synthetic snippets and no accounts. Use this AVD only for media. It enables accessibility there, records the test field and refreshes the English and Spanish Fastlane screenshots. The MP4s stay under `outputs/launch/`. Review timing and language before sharing. The social clip does not cover the separate Play consent review.
+The script starts its own headless AVD on port 5580 with synthetic snippets and no accounts. Use this AVD only for media. It enables accessibility there, records the test field and refreshes the English and Spanish Fastlane screenshots. The MP4s stay under `outputs/launch/`.
+
+The README GIFs come from a separate take inside the AOSP Messaging app. On the same AVD, load `scripts/media/scenes.yml` as `base.yml`, turn on **All actions**, then run `scripts/media/scenes.py` with `LANGUAGE_TAG=en-US` and again with `es-ES`. Finish with `scripts/media/package-scenes.sh`.
+
+ Review timing and language before sharing. The social clip does not cover the separate Play consent review.

@@ -118,7 +118,8 @@ class ExpandaUiAutomatorTest {
     fun webViewExpansion() {
         scrollToBottom()
         // Chromium can omit aria-label. The first editable in this fixture is contenteditable.
-        val web = By.res(HOST, "input_webview")
+        // Once Chromium's accessibility provider starts, the WebView node drops its Android resource id.
+        val web = By.clazz("android.webkit.WebView")
         val fields = By.clazz(EditText::class.java).hasAncestor(web)
         assertTrue(device.wait(Until.hasObject(fields), TIMEOUT))
         val editor = checkNotNull(device.findObjects(fields).minByOrNull { it.visibleBounds.top })
@@ -177,7 +178,10 @@ class ExpandaUiAutomatorTest {
     }
 
     private fun expect(name: String, text: String) {
-        assertTrue("Unexpected text in $name", device.wait(Until.hasObject(By.res(HOST, name).text(text)), TIMEOUT))
+        val matched = device.wait(Until.hasObject(By.res(HOST, name).text(text)), TIMEOUT)
+        // Fixture text is synthetic, so the actual value is safe to print.
+        val actual = if (matched) text else device.findObject(By.res(HOST, name))?.text
+        assertTrue("Unexpected text in $name: expected <$text> but was <$actual>", matched)
     }
 
     private fun type(value: String) {

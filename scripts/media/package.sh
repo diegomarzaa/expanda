@@ -34,4 +34,3 @@ for lang in en es; do
   vf+=",drawtext=fontfile=$font:text='github.com/diegomarzaa/expanda':fontsize=27:x=(w-text_w)/2:y=619:fontcolor=0xe6dfff"
   ffmpeg -y -v error -filter_threads 1 -i "$out/demo.mp4" -t 9.5 -vf "$vf" -an -c:v libx264 -threads 2 -crf 17 -pix_fmt yuv420p -movflags +faststart "$out/expanda-$lang.mp4"
 done
-ffmpeg -y -v error -filter_complex_threads 1 -i "$out/expanda-en.mp4" -filter_complex 'fps=10,scale=540:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' -loop 0 docs/media/expanda-beta.gif

@@ -1,0 +1,23 @@
+matches:
+  - trigger: ";late"
+    label: Running late
+    replace: "Running five minutes late, see you soon!"
+  - trigger: ";tarde"
+    label: Llego tarde
+    replace: "Llego cinco minutos tarde, ¡ahora nos vemos!"
+  - trigger: ";meet"
+    label: Plan a meeting
+    replace: "Hi {{meeting.name}}! Are you free on {{meeting.day}} at {{meeting.time}}?"
+    vars:
+      - name: meeting
+        type: form
+        params:
+          layout: "Hi [[name]]! Are you free on [[day]] at [[time]]?"
+  - trigger: ";cita"
+    label: Proponer una cita
+    replace: "Hola, {{cita.nombre}}. ¿Te viene bien el {{cita.día}} a las {{cita.hora}}?"
+    vars:
+      - name: cita
+        type: form
+        params:
+          layout: "Hola, [[nombre]]. ¿Te viene bien el [[día]] a las [[hora]]?"
