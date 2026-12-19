@@ -60,4 +60,14 @@ jobs:
             adb shell "run-as dev.diego.expanda.dev sh -c 'cat > files/espanso-match/base.yml'" < test-host/fixtures/base.yml
             adb shell settings put secure enabled_accessibility_services dev.diego.expanda.dev/dev.diego.expanda.service.ExpansionAccessibilityService
             adb shell settings put secure accessibility_enabled 1
-            ./gradlew --no-daemon --console=plain :test-host:connectedDebugAndroidTest
+            ./gradlew --no-daemon --console=plain :test-host:connectedDebugAndroidTest || { mkdir -p e2e-debug; adb exec-out screencap -p > e2e-debug/screen.png; adb logcat -d > e2e-debug/logcat.txt; adb shell dumpsys accessibility > e2e-debug/accessibility.txt; exit 1; }
+
+      - name: Upload failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-debug-api-${{ matrix.api-level }}
+          path: |
+            e2e-debug/
+            test-host/build/reports/androidTests/
+          if-no-files-found: ignore

@@ -45,7 +45,9 @@ class ExpandaUiAutomatorTest {
             "Install the Expanda debug APK first"
         }
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertTrue("Expanda did not open", device.wait(Until.hasObject(By.pkg(EXPANDA)), LAUNCH_TIMEOUT))
+        val opened = device.wait(Until.hasObject(By.pkg(EXPANDA)), LAUNCH_TIMEOUT)
+        val visible = device.findObjects(By.clazz("android.widget.TextView")).mapNotNull { it.text }.take(6)
+        assertTrue("Expanda did not open. ${device.currentPackageName} shows $visible", opened)
         // The disposable emulator loads test-host/fixtures/base.yml before starting Expanda Dev.
         val deadline = SystemClock.elapsedRealtime() + 20_000
         while (SystemClock.elapsedRealtime() < deadline && !fixtureVisible()) {
@@ -127,7 +129,9 @@ class ExpandaUiAutomatorTest {
         val editor = checkNotNull(device.findObjects(fields).minByOrNull { it.visibleBounds.top })
         editor.click()
         type(";hello")
-        assertTrue(device.wait(Until.hasObject(fields.text(HELLO)), TIMEOUT))
+        val matched = device.wait(Until.hasObject(fields.text(HELLO)), TIMEOUT)
+        val actual = device.findObjects(fields).map { it.text }
+        assertTrue("WebView fields were <$actual>", matched)
     }
 
     @Test
