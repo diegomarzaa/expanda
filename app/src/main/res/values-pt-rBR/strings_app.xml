@@ -161,6 +161,8 @@
     <string name="ui_page_general">Geral</string>
     <string name="ui_paste_fallback_summary">Alguns editores recusam a substituição direta. O Expanda então usa a área de transferência por um momento e a restaura.</string>
     <string name="ui_paste_fallback_title">Colar pela área de transferência se um campo recusar o texto</string>
+    <string name="ui_undo_expansion_title">Desfazer expansão com Backspace</string>
+    <string name="ui_undo_expansion_summary">Pressionar Backspace logo após uma expansão restaura o atalho original.</string>
     <string name="ui_pause_hour">Pausar por uma hora</string>
     <string name="ui_pause_summary">A expansão fica desligada por uma hora.</string>
     <string name="ui_paused_summary">A expansão está pausada.</string>

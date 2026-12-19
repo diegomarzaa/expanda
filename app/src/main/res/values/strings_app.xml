@@ -161,6 +161,8 @@
     <string name="ui_page_general">General</string>
     <string name="ui_paste_fallback_summary">Some editors reject direct replacement. Expanda then uses the clipboard briefly and restores it.</string>
     <string name="ui_paste_fallback_title">Paste through the clipboard if a field rejects the text</string>
+    <string name="ui_undo_expansion_title">Undo expansion on backspace</string>
+    <string name="ui_undo_expansion_summary">Pressing Backspace right after an expansion restores the original shortcut.</string>
     <string name="ui_pause_hour">Pause for one hour</string>
     <string name="ui_pause_summary">Expansion stays off for one hour.</string>
     <string name="ui_paused_summary">Expansion is paused.</string>

@@ -147,6 +147,7 @@ object BackupCodec {
         put("statisticsEnabled", settings.statisticsEnabled)
         put("hapticFeedback", settings.hapticFeedback)
         put("pasteFallbackEnabled", settings.pasteFallbackEnabled)
+        put("undoExpansionOnBackspace", settings.undoExpansionOnBackspace)
         put("suggestionEnabled", settings.suggestionEnabled)
         put("suggestionShowActions", settings.suggestionShowActions)
         put("matchFromBeginning", settings.matchFromBeginning)
@@ -173,6 +174,8 @@ object BackupCodec {
         statisticsEnabled = json.optBoolean("statisticsEnabled", true),
         hapticFeedback = json.optBoolean("hapticFeedback"),
         pasteFallbackEnabled = json.optBoolean("pasteFallbackEnabled"),
+        // Older backups had no toggle; undo was always on then, so default to true.
+        undoExpansionOnBackspace = json.optBoolean("undoExpansionOnBackspace", true),
         suggestionEnabled = json.optBoolean("suggestionEnabled", true),
         suggestionShowActions = json.optBoolean("suggestionShowActions", true),
         matchFromBeginning = json.optBoolean("matchFromBeginning", true),

@@ -161,6 +161,8 @@
     <string name="ui_page_general">General</string>
     <string name="ui_paste_fallback_summary">Algunos editores rechazan el reemplazo directo. Expanda usa el portapapeles un momento y luego lo restaura.</string>
     <string name="ui_paste_fallback_title">Pegar con el portapapeles si un campo rechaza el texto</string>
+    <string name="ui_undo_expansion_title">Deshacer expansión con retroceso</string>
+    <string name="ui_undo_expansion_summary">Pulsar Retroceso justo después de una expansión restaura el atajo original.</string>
     <string name="ui_pause_hour">Pausar durante una hora</string>
     <string name="ui_pause_summary">La expansión queda desactivada durante una hora.</string>
     <string name="ui_paused_summary">La expansión está en pausa.</string>

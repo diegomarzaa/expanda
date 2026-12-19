@@ -148,4 +148,11 @@ fun ExpansionSettingsPage(state: MainUiState, viewModel: MainViewModel) {
         checked = state.settings.pasteFallbackEnabled,
         onCheckedChange = viewModel::setPasteFallbackEnabled,
     )
+    SettingsSwitchRow(
+        icon = Icons.Default.Keyboard,
+        title = stringResource(R.string.ui_undo_expansion_title),
+        summary = stringResource(R.string.ui_undo_expansion_summary),
+        checked = state.settings.undoExpansionOnBackspace,
+        onCheckedChange = viewModel::setUndoExpansionOnBackspace,
+    )
 }

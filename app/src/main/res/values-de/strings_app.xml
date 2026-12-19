@@ -161,6 +161,8 @@
     <string name="ui_page_general">Allgemein</string>
     <string name="ui_paste_fallback_summary">Manche Editoren lehnen direkten Ersatz ab. Expanda nutzt dann kurz die Zwischenablage und stellt sie wieder her.</string>
     <string name="ui_paste_fallback_title">Über die Zwischenablage einfügen, wenn ein Feld den Text ablehnt</string>
+    <string name="ui_undo_expansion_title">Erweiterung mit Rücktaste rückgängig machen</string>
+    <string name="ui_undo_expansion_summary">Die Rücktaste direkt nach einer Erweiterung stellt die ursprüngliche Abkürzung wieder her.</string>
     <string name="ui_pause_hour">Eine Stunde pausieren</string>
     <string name="ui_pause_summary">Die Erweiterung bleibt eine Stunde aus.</string>
     <string name="ui_paused_summary">Die Erweiterung ist pausiert.</string>

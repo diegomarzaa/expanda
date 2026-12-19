@@ -224,8 +224,16 @@ class ExpansionAccessibilityService : AccessibilityService() {
             )
             val selectionStart = node.textSelectionStart.takeIf { it in 0..text.length } ?: cursor
             val activeAnchor = createSuggestionAnchor(node, packageName)
+            // Turning the setting off discards any pending undo immediately.
+            if (!settings.undoExpansionOnBackspace) reversibleExpansion = null
             when (reversibleExpansion?.let {
-                ExpansionUndoPolicy.backspaceDecision(it, activeAnchor, text, cursor)
+                ExpansionUndoPolicy.backspaceDecision(
+                    it,
+                    activeAnchor,
+                    text,
+                    cursor,
+                    enabled = settings.undoExpansionOnBackspace,
+                )
             }) {
                 ExpansionUndoDecision.Restore -> {
                     val expansion = reversibleExpansion ?: return
@@ -519,15 +527,19 @@ class ExpansionAccessibilityService : AccessibilityService() {
         val restoredText = originalText.replaceRange(
             match.replaceFrom, match.replaceTo, match.matchedText,
         )
-        reversibleExpansion = ReversibleExpansion(
-            anchor = createSuggestionAnchor(node, packageName),
-            appliedText = finalText,
-            appliedCursor = finalCursor,
-            restoredText = restoredText,
-            restoredCursor = match.replaceFrom + match.matchedText.length,
-            matchId = match.match.id,
-            matchedText = match.matchedText,
-        )
+        reversibleExpansion = if (settings.undoExpansionOnBackspace) {
+            ReversibleExpansion(
+                anchor = createSuggestionAnchor(node, packageName),
+                appliedText = finalText,
+                appliedCursor = finalCursor,
+                restoredText = restoredText,
+                restoredCursor = match.replaceFrom + match.matchedText.length,
+                matchId = match.match.id,
+                matchedText = match.matchedText,
+            )
+        } else {
+            null
+        }
         suppressedExpansion = null
         lastAppliedText = finalText
         lastAppliedAt = SystemClock.elapsedRealtime()
@@ -1423,9 +1435,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
         lastAppliedAt = SystemClock.elapsedRealtime()
         val deferred = outcome.deferred
         if (deferred == null) {
-            reversibleExpansion = ExpansionUndoPolicy.forAction(
-                anchor, originalText, originalCursor, outcome, outcome.definition.shortcut,
-            )
+            reversibleExpansion = if (settings.undoExpansionOnBackspace) {
+                ExpansionUndoPolicy.forAction(
+                    anchor, originalText, originalCursor, outcome, outcome.definition.shortcut,
+                )
+            } else {
+                null
+            }
             handleActionRequest(outcome.request, outcome.text)
             return
         }
@@ -1489,7 +1505,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
             lastAppliedText = merged.text
             lastAppliedAt = SystemClock.elapsedRealtime()
             // Backspace right away brings back the shortcut and whatever was typed meanwhile.
-            reversibleExpansion = merged.typedAtCaret?.let { typed ->
+            reversibleExpansion = if (!settings.undoExpansionOnBackspace) null else merged.typedAtCaret?.let { typed ->
                 ReversibleExpansion(
                     anchor = anchor,
                     appliedText = merged.text,

@@ -304,6 +304,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setStatisticsEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setStatisticsEnabled(enabled) }
     fun setHapticFeedback(enabled: Boolean) = viewModelScope.launch { settingsRepository.setHapticFeedback(enabled) }
     fun setPasteFallbackEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setPasteFallbackEnabled(enabled) }
+    fun setUndoExpansionOnBackspace(enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.setUndoExpansionOnBackspace(enabled)
+    }
     fun setSuggestionEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSuggestionEnabled(enabled) }
     fun setSuggestionShowActions(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSuggestionShowActions(enabled) }
     fun setMatchFromBeginning(enabled: Boolean) = viewModelScope.launch { settingsRepository.setMatchFromBeginning(enabled) }

@@ -161,6 +161,8 @@
     <string name="ui_page_general">Général</string>
     <string name="ui_paste_fallback_summary">Certains éditeurs refusent le remplacement direct. Expanda utilise brièvement le presse-papiers puis le restaure.</string>
     <string name="ui_paste_fallback_title">Coller via le presse-papiers si un champ refuse le texte</string>
+    <string name="ui_undo_expansion_title">Annuler le développement avec Retour arrière</string>
+    <string name="ui_undo_expansion_summary">Appuyer sur Retour arrière juste après un développement restaure le raccourci d\'origine.</string>
     <string name="ui_pause_hour">Mettre en pause pendant une heure</string>
     <string name="ui_pause_summary">L\'expansion reste désactivée pendant une heure.</string>
     <string name="ui_paused_summary">L\'expansion est en pause.</string>
