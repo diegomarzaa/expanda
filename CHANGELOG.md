@@ -4,41 +4,31 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.4.0-beta] - 2026-12-18
+## [0.4.1-beta] - 2026-12-19
 
-Beta of the 0.4.0 architecture, extensibility and UX release.
+### What's new since 0.3.2
 
-### Added
-- **Plugins tab:** built-in capabilities, each with its own settings page: *Suggestions* (on by default), *Command Palette* (`,,`, with the search trigger on the same page), *Text actions*, *Clipboard history*, *Quick Capture to Markdown* (Obsidian/Logseq folders), opt-in *Usage statistics* and the experimental *Image snippets*. **Safe Mode** dims and pauses the optional ones.
-- **External companion plugins (IPC v1):** separate apps that declare `dev.diego.expanda.action.PLUGIN_PROVIDER`, with consent per capability, SHA-256 certificate pinning, a 2 s timeout and a 3-failure circuit breaker. AI or network features belong there, never in core.
-- **Snippet pack catalog:** categorized packs (getting started, replies in English and Spanish, dates, work email, development & Markdown, personal details, quick-capture notes) with multi-select, installed state and a YAML preview with highlighted triggers. Declarative `.zip` packs install from the same import button.
-- **Multi-file import:** pick several YAML, CSV, Texpand, Typing Hero or Espanso Hub files at once; they share one review, one conflict strategy and one undo.
-- **Snippet editor:** insert chips with icons for every variable type (date, counter, random, ask, clipboard, form, nested snippet, transforms), presets in a full-width sheet, Material Symbols pills inside the text, tap a pill to edit it, and separate "Other triggers" and "Alternative texts".
-- **In-app language picker** (Android 13+ system picker, preference on Android 8-12) for English, Spanish, French, German and Brazilian Portuguese.
-- **Engine:** shared `DateFormatMapper` with POSIX locales and relative offsets (#3), `{{counter}}`, `{{uuid}}`, `{{plugin}}` and transform pipes, `BigDecimal` math, inline snippet search (#15), per-app *Only in / Except* scopes, smart case (#11) and URL decode (#12).
-- **Import conflict preview & undo:** overwrite / skip / keep-both, lossless `x_expanda:` metadata with a *Strict Espanso export* option, persistent *Undo last import* and crash-safe snapshot recovery.
-- **Verification:** `foss` and `play` flavors, `:test-host` cross-app UI Automator module, JVM benchmarks (100 / 1,000 / 10,000 snippets) and split CI.
+**Snippets · Actions · Plugins · Settings**
 
-### Changed
-- Three-tab navigation: **Snippets · Plugins · Settings**. The playground ("Test snippets") is a compact icon on the Snippets screen.
-- `O(L_max)` reversed suffix trie and a 128-entry regex LRU cache replace linear trigger scanning.
-- The command palette opens with its filter focused and the keyboard docked below it, Cancel always visible; Back or a tap outside closes it.
+- **Actions gets its own tab.** Clean up pasted text, format JSON or turn a CSV into a Markdown table. Chain steps under one shortcut, preview each result and press Backspace immediately to undo.
+- **Make your own actions.** Edit built-ins, use plain text or regex replacements, or write JavaScript on supported devices. Choose the whole field, current line or text before the cursor. Share actions as `.expanda-actions.json`.
+- **Snippets gets a visual editor.** Tap a variable to edit it, add alternate triggers and replies, or limit a snippet to specific apps. Try smart capitalization, relative dates, counters and nested snippets.
+- **Snippet packs replace the old examples button.** Preview replies, dates and Markdown templates before installing. Import several files together, review conflicts and undo the batch in one step.
 
-### Removed
-- Tasker/Termux automation bridge, the recipe gallery and the experimental helper keyboard.
+### Where things moved
 
-### Fixed
-- **#18:** Persistent Espanso YAML source files (`_imports.yml`, `x_expanda:`) across imports (Backup JSON, CSV, Texpand, Typing Hero, Espanso Hub), edits, cold-start DB projection rebuilds, and v5 (`0.3.2`) -> v6 schema upgrades (preserving `{foo}` literals).
-- **#17 / Password bitmask collision:** Separated `InputType` class checks so `TYPE_TEXT_VARIATION_URI` (`0x10`) and date/email variations are no longer misclassified as `TYPE_NUMBER_VARIATION_PASSWORD` (`0x10`).
-- **#6:** Lazy clipboard reads (`requiresClipboard`) and `EXTRA_IS_SENSITIVE` clipboard filtering to prevent premature OS clipboard access and IME dismissal.
-- **#8:** Android 14+ (API 34+) Accessibility IME support (`onCreateInputMethod()`).
-- **#16:** Case-insensitive prefix lookup in `SuggestionApplyLocator`.
-- **#9:** The Espanso `comment` field no longer raises a warning.
-- Saving a snippet in the visual editor keeps the file's trailing line break, and flow-style trigger lists such as `[":br", ":regards"]` no longer break the source editor.
-- Fixed multi-marker `$|$` cursor selection math in `ClipboardPasteSupport`, doubled `''` scalar escaping in `EspansoSourceText`, and `syncWorkspaceMatches` match priority.
+- **Snippets → Test snippets** shows why a shortcut matched or failed.
+- **Plugins → Clipboard history** and **Usage statistics** are opt-in. Configure suggestions and inline search here too, or enable **Command Palette** and type `,,` in an editor.
+- **Plugins** also includes Markdown Quick Capture, experimental image snippets, companion apps and Safe Mode. **Settings** lets you choose English, Spanish, French, German or Brazilian Portuguese.
+
+### Reliability
+
+Faster matching for large libraries, better cursor placement and Android 14+ text insertion, and more reliable URL and password detection. Espanso YAML edits survive restarts and imports. Strict export leaves out Android-specific metadata.
+
+[Previous 0.4.0 preview](https://github.com/diegomarzaa/expanda/releases/tag/v0.4.0-beta)
 
 ### Contributors & Attribution
-Special thanks to everyone who filed issues, contributed PRs, or inspired improvements in v0.4.0:
+Special thanks to everyone who filed issues, contributed PRs, or inspired improvements in the 0.4 series.
 `@sdjc84`, `@Crunchbits`, `@Narendraparidwal`, `@barccelo` ([`barccelo/expanda`](https://github.com/barccelo/expanda), GPLv3 — single-letter smart-case, test harness patterns, and local-PNG image snippet storage pattern), `@andersoal`, `@tamim282`, `@k3b`, `@hlecuanda`, `@taufanpr`, `@ahips`, `@shonilchi` (CSV import report, #1), `@dio985` (example snippets button, #7), and `@MitchSchwartz` (excluded-apps picker on Android 11+ in #13 and optional Git sync in #14, both still under review).
 
 ## [0.3.2] - 2026-09-09

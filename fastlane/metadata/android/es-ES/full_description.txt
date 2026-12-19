@@ -4,6 +4,7 @@
 
 <p>Funciones:</p>
 <ul>
+  <li>Encadena acciones, previsualiza sustituciones con expresiones regulares y ejecuta JavaScript local en dispositivos compatibles</li>
   <li>Expansión instantánea o por delimitador con deshacer inmediato pulsando retroceso</li>
   <li>Almacenamiento YAML compatible con Espanso, sincronización SAF y vista previa de conflictos al importar con deshacer</li>
   <li>Formularios, fechas con locales POSIX y desplazamientos relativos, contadores, UUID, listas aleatorias y snippets anidados</li>

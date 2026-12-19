@@ -1,0 +1,21 @@
+matches:
+  - trigger: ";hello"
+    replace: "Hello! Thanks for getting in touch."
+  - trigger: ";address"
+    replace: "Street and number\nCity, postcode\nCountry"
+  - triggers: [";bye", ";goodbye"]
+    replace: "See you soon!"
+  - trigger: ";follow"
+    replace: "Hi $|$,\n\nJust following up on this."
+  - trigger: ";clip"
+    replace: "Clipboard: {{clipboard}}"
+    vars:
+      - name: clipboard
+        type: clipboard
+  - trigger: ";priority"
+    replace: "Priority: {{priority}}"
+    vars:
+      - name: priority
+        type: choice
+        params:
+          values: ["Low", "Medium", "High"]

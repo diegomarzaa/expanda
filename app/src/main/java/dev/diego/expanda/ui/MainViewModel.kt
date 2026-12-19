@@ -38,12 +38,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.diego.expanda.data.sortedForDisplay
 
+private data class ActionUiSettings(
+    val enabledIds: Set<String>,
+    val shortcutOverrides: Map<String, String>,
+    val user: dev.diego.expanda.engine.UserActions,
+    val options: Map<String, String>,
+)
+
 data class MainUiState(
     val matches: List<TextMatch> = emptyList(),
     val settings: AppSettings = AppSettings(),
     val clipboardEntries: List<ClipboardEntry> = emptyList(),
     val enabledActionIds: Set<String> = emptySet(),
     val actionShortcutOverrides: Map<String, String> = emptyMap(),
+    val userActions: dev.diego.expanda.engine.UserActions = dev.diego.expanda.engine.UserActions.EMPTY,
+    val actionOptions: Map<String, String> = emptyMap(),
     val matchesLoaded: Boolean = false,
     val onboarding: OnboardingState = OnboardingState(),
     val search: String = "",
@@ -152,7 +161,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val actionSettings = combine(
         actionSettingsStore.enabledIds,
         actionSettingsStore.shortcutOverrides,
-    ) { enabledIds, shortcutOverrides -> enabledIds to shortcutOverrides }
+        actionSettingsStore.userActions,
+        actionSettingsStore.options,
+    ) { enabledIds, shortcutOverrides, user, options -> ActionUiSettings(enabledIds, shortcutOverrides, user, options) }
 
     private val matchContent = combine(
         repository.matches,
@@ -171,8 +182,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             matches = content.first,
             settings = settings,
             clipboardEntries = clipboard,
-            enabledActionIds = actions.first,
-            actionShortcutOverrides = actions.second,
+            enabledActionIds = actions.enabledIds,
+            actionShortcutOverrides = actions.shortcutOverrides,
+            userActions = actions.user,
+            actionOptions = actions.options,
             matchesLoaded = content.second,
             onboarding = content.third,
             search = search,
@@ -320,6 +333,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAllActionsEnabled(enabled: Boolean) = actionSettingsStore.setAllEnabled(enabled)
     fun setActionShortcut(id: String, shortcut: String) = actionSettingsStore.setShortcut(id, shortcut)
     fun resetActionShortcut(id: String) = actionSettingsStore.resetShortcut(id)
+    fun saveCustomReplacement(rule: dev.diego.expanda.engine.CustomReplacement) = actionSettingsStore.saveCustom(rule)
+    fun saveUserScript(script: dev.diego.expanda.engine.UserScript) = actionSettingsStore.saveScript(script)
+    fun saveActionChain(chain: dev.diego.expanda.engine.ActionChain) = actionSettingsStore.saveChain(chain)
+    fun deleteUserAction(id: String) = actionSettingsStore.deleteUserAction(id)
+    fun scriptsConsented(): Boolean = actionSettingsStore.scriptsConsented
+    fun consentToScripts() { actionSettingsStore.scriptsConsented = true }
+
+    /** The file "Share" sends: [ids] and the replacements and scripts their chains use. */
+    fun shareActionsJson(ids: Collection<String>): String =
+        actionSettingsStore.userActions.value.subset(ids).toShareJson().toString(2)
+
+    private val mutablePendingActionImport = kotlinx.coroutines.flow.MutableStateFlow<dev.diego.expanda.engine.UserActions?>(null)
+    /** A shared actions file waiting for the user to review and confirm it. */
+    val pendingActionImport: StateFlow<dev.diego.expanda.engine.UserActions?> = mutablePendingActionImport
+
+    /** Queues [text] for review when it is a shared actions file; false when it is something else. */
+    fun offerActionImport(text: String): Boolean {
+        if (!dev.diego.expanda.engine.UserActions.isShareFile(text)) return false
+        mutablePendingActionImport.value = runCatching { dev.diego.expanda.engine.UserActions.fromShareJson(text) }
+            .getOrNull() ?: return false
+        return true
+    }
+
+    fun dismissActionImport() { mutablePendingActionImport.value = null }
+
+    fun confirmActionImport(): dev.diego.expanda.engine.UserActions.MergeResult? {
+        val incoming = mutablePendingActionImport.value ?: return null
+        mutablePendingActionImport.value = null
+        return importUserActions(incoming)
+    }
+
+    /** Adds the actions of a shared file; returns how many came in and how many were switched off. */
+    fun importUserActions(incoming: dev.diego.expanda.engine.UserActions): dev.diego.expanda.engine.UserActions.MergeResult {
+        val builtIn = dev.diego.expanda.engine.ActionEngine.definitions.map {
+            actionSettingsStore.shortcutOverrides.value[it.id] ?: it.shortcut
+        }
+        val result = actionSettingsStore.userActions.value.merge(incoming, builtIn)
+        actionSettingsStore.replaceUserActions(result.actions)
+        if (incoming.scripts.isNotEmpty()) actionSettingsStore.scriptsConsented = true
+        return result
+    }
+    fun setActionOption(key: String, value: String) = actionSettingsStore.setOption(key, value)
+    fun resetActionOption(key: String) = actionSettingsStore.removeOption(key)
     fun pauseFor(durationMillis: Long) = viewModelScope.launch { settingsRepository.pauseFor(durationMillis) }
     fun resume() = viewModelScope.launch { settingsRepository.resume() }
     fun captureClipboard(text: String) = viewModelScope.launch { clipboardRepository.add(text) }
@@ -362,10 +418,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportBackup(): String = BackupCodec.encode(
         matches = repository.matches.value,
         settings = settingsRepository.settings.value,
-        actions = BackupCodec.ActionSnapshot(
-            enabledIds = actionSettingsStore.enabledIds.value,
-            shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
-        ),
+        actions = actionSettingsStore.snapshot(),
         sourceFiles = sourceRepository.files.value,
         plugins = pluginRegistry.exportSnapshot(),
         counters = repository.readCounters(),
@@ -559,10 +612,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ImportSummary(count, issues)
             } else if (prepared.replacesExistingData) {
                 previousFullBackupSettings = settingsRepository.settings.value
-                previousFullBackupActions = BackupCodec.ActionSnapshot(
-                    enabledIds = actionSettingsStore.enabledIds.value,
-                    shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
-                )
+                previousFullBackupActions = actionSettingsStore.snapshot()
                 sourceRepository.recordUndoSnapshot(prepared.sourceName)
                 if (prepared.sourceFiles.isEmpty()) sourceRepository.reset()
                 else sourceRepository.restoreFiles(prepared.sourceFiles)

@@ -147,12 +147,14 @@ class ExpansionCoordinator(
         enabledActionIds: Set<String>,
         shortcutOverrides: Map<String, String>,
         clipboardReader: () -> String,
+        user: dev.diego.expanda.engine.UserActions = dev.diego.expanda.engine.UserActions.EMPTY,
     ): ActionOutcome? {
-        if (enabledActionIds.isEmpty()) return null
+        if (enabledActionIds.isEmpty() && user.isEmpty) return null
         return actionEngine.execute(
             context = ActionContext(text = text, cursor = cursor, clipboard = clipboardReader()),
             enabledActionIds = enabledActionIds,
             shortcutOverrides = shortcutOverrides,
+            user = user,
         )
     }
 

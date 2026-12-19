@@ -33,6 +33,8 @@ class ExpandaApplication : Application() {
     }
     val onboardingStore by lazy { dev.diego.expanda.data.OnboardingStore(this, applicationScope) }
     val actionSettingsStore by lazy { dev.diego.expanda.data.ActionSettingsStore(this) }
+    /** Runs user JavaScript actions in an isolated sandbox; connects on first use. */
+    val scriptRunner by lazy { dev.diego.expanda.engine.script.SandboxScriptRunner(this, applicationScope) }
     val pluginRegistry by lazy { dev.diego.expanda.plugin.PluginRegistry(this) }
 
     fun consumePendingTutorialAfterUpgrade(): Boolean = database.consumePendingTutorialAfterUpgrade()

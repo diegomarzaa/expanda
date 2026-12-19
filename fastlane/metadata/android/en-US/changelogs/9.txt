@@ -1,0 +1,5 @@
+0.4.1 beta · Since 0.3.2
+• Actions has its own tab. Chain edits, try regex replacements and run JavaScript on supported devices.
+• Tap variables to edit snippets. Preview packs and import several files with one undo.
+• Find clipboard history, statistics and the command palette under Plugins. Test shortcuts from Snippets.
+• Faster matching, more reliable YAML imports and better cursor placement.

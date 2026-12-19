@@ -20,6 +20,40 @@ sealed interface ExpansionUndoDecision {
 
 /** Pure decisions for the one-step, Espanso-style expansion undo. */
 object ExpansionUndoPolicy {
+    /** matchId used for text actions, which are not snippets. */
+    const val ACTION_MATCH_ID = -1L
+
+    /**
+     * Undo state for a text action, or null when Backspace has nothing to undo: actions that
+     * only remove their shortcut (copy, share, open, move the caret) or leave a selection.
+     * Undo brings back exactly what the user had, shortcut included, like a snippet trigger.
+     */
+    fun forAction(
+        anchor: SuggestionAnchor,
+        originalText: String,
+        originalCursor: Int,
+        outcome: dev.diego.expanda.engine.ActionOutcome,
+        shortcut: String,
+    ): ReversibleExpansion? {
+        if (outcome.selectionStart != outcome.selectionEnd) return null
+        if (originalCursor !in 0..originalText.length || outcome.text == originalText) return null
+        val shortcutStart = originalCursor - shortcut.length
+        if (shortcutStart >= 0 && originalText.regionMatches(shortcutStart, shortcut, 0, shortcut.length) &&
+            outcome.text == originalText.removeRange(shortcutStart, originalCursor)
+        ) {
+            return null
+        }
+        return ReversibleExpansion(
+            anchor = anchor,
+            appliedText = outcome.text,
+            appliedCursor = outcome.selectionStart,
+            restoredText = originalText,
+            restoredCursor = originalCursor,
+            matchId = ACTION_MATCH_ID,
+            matchedText = shortcut,
+        )
+    }
+
     fun backspaceDecision(
         state: ReversibleExpansion,
         activeAnchor: SuggestionAnchor,

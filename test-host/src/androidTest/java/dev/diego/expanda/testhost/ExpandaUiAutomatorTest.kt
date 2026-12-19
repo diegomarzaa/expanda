@@ -29,7 +29,7 @@ class ExpandaUiAutomatorTest {
     private lateinit var host: Activity
 
     companion object {
-        private const val EXPANDA = "dev.diego.expanda"
+        private const val EXPANDA = "dev.diego.expanda.dev"
         private const val HOST = "dev.diego.expanda.testhost"
         private const val HELLO = "Hello! Thanks for getting in touch."
         private const val TIMEOUT = 6_000L
@@ -44,27 +44,15 @@ class ExpandaUiAutomatorTest {
         }
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         assertTrue(device.wait(Until.hasObject(By.pkg(EXPANDA)), TIMEOUT))
-        // Handle fresh and previously initialized installs. Dismiss disclosure instead
-        // of following its Continue button into Android accessibility settings.
+        // The disposable emulator loads test-host/fixtures/base.yml before starting Expanda Dev.
         val deadline = SystemClock.elapsedRealtime() + 20_000
-        var requested = false
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (SystemClock.elapsedRealtime() < deadline && !fixtureVisible()) {
             device.waitForIdle(500)
-            val dialog = listOf("Not now", "I've configured it", "Skip", "Continue")
-                .firstNotNullOfOrNull { device.findObject(By.text(it)) }
-            if (dialog != null) {
-                dialog.click()
-            } else if (examplesVisible()) {
-                break
-            } else if (!requested) {
-                device.findObject(By.text("Add example snippets"))?.let {
-                    it.click()
-                    requested = true
-                }
-            }
+            listOf("Not now", "I've configured it", "Skip", "Continue")
+                .firstNotNullOfOrNull { device.findObject(By.text(it)) }?.click()
             SystemClock.sleep(120)
         }
-        check(examplesVisible()) { "Example snippets were not installed" }
+        check(fixtureVisible()) { "Load test-host/fixtures/base.yml in Expanda Dev first" }
         host = instrumentation.startActivitySync(
             Intent().setClassName(HOST, "$HOST.TestHostActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -72,10 +60,8 @@ class ExpandaUiAutomatorTest {
         assertTrue(device.wait(Until.hasObject(By.pkg(HOST)), TIMEOUT))
     }
 
-    // The remove button is below the fold in a lazy list. The example tag remains at the top.
-    private fun examplesVisible() = device.hasObject(By.text("examples")) ||
-        device.hasObject(By.textContains("#examples")) ||
-        device.hasObject(By.text("Remove example snippets"))
+    private fun fixtureVisible() = device.hasObject(By.textContains(";hello")) ||
+        device.hasObject(By.textContains(";address"))
 
     @Test
     fun expansionAndUndoRestoreTheExactTrigger() {

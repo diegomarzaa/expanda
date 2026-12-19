@@ -24,6 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.ExpandaApplication
 import dev.diego.expanda.R
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import dev.diego.expanda.engine.ActionDefinition
 import dev.diego.expanda.engine.ActionEngine
 import dev.diego.expanda.ui.settings.AppLocale
@@ -48,8 +52,12 @@ class ProcessTextActivity : ComponentActivity() {
         setContent {
             val settings by (application as ExpandaApplication).settingsRepository.settings.collectAsState()
             ExpandaTheme(settings) {
+                val user by (application as ExpandaApplication).actionSettingsStore.userActions.collectAsState()
+                val options by (application as ExpandaApplication).actionSettingsStore.options.collectAsState()
                 ActionChooser(
                     text = selectedText,
+                    user = user,
+                    options = options,
                     readOnly = isReadOnly,
                     select = { value ->
                         if (isReadOnly) {
@@ -80,17 +88,34 @@ class ProcessTextActivity : ComponentActivity() {
 @Composable
 private fun ActionChooser(
     text: String,
+    user: dev.diego.expanda.engine.UserActions,
+    options: Map<String, String>,
     readOnly: Boolean,
     select: (String) -> Unit,
     dismiss: () -> Unit,
 ) {
-    val engine = ActionEngine()
-    val actions = ActionEngine.definitions.filter(ActionDefinition::supportsSelectedText)
-    val results = actions.mapNotNull { action ->
-        engine.processSelectedText(action.id, text)
-            ?.takeIf { it != text }
-            ?.let { action to it }
-    }
+    val engine = remember { ActionEngine() }
+    val runner = (androidx.compose.ui.platform.LocalContext.current.applicationContext as ExpandaApplication).scriptRunner
+    // The user's own actions first: they are what they reach for most.
+    val actions = ActionEngine.userDefinitions(user).toList() +
+        ActionEngine.definitions.filter(ActionDefinition::supportsSelectedText)
+    // Scripts run asynchronously: their rows show a spinner until the result is ready.
+    val results = actions.map { action -> androidx.compose.runtime.key(action.id) {
+        val plan = ActionEngine.planFor(action.id, user, options)?.takeIf { it.isAsync }
+        val result by if (plan != null && plan.isAsync) {
+            produceState<ChooserResult>(ChooserResult.Loading, plan, text) {
+                value = (plan.run(text, runner, java.util.Locale.getDefault().toLanguageTag()) as? dev.diego.expanda.engine.TransformResult.Done)
+                    ?.text?.let { ChooserResult.Ready(it) } ?: ChooserResult.None
+            }
+        } else {
+            remember(action.id, text, user, options) {
+                mutableStateOf(
+                    engine.processSelectedText(action.id, text, user, options)?.let { ChooserResult.Ready(it) } ?: ChooserResult.None,
+                )
+            }
+        }
+        action to result
+    } }.filter { (_, result) -> result == ChooserResult.Loading || (result as? ChooserResult.Ready)?.text?.let { it != text } == true }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.act_process_title)) },
@@ -102,12 +127,19 @@ private fun ActionChooser(
                 if (results.isEmpty()) Text(stringResource(R.string.act_process_no_change))
                 results.forEach { (action, result) ->
                     ListItem(
-                        headlineContent = { Text(stringResource(action.titleRes)) },
+                        headlineContent = { Text(action.label ?: stringResource(action.titleRes)) },
                         supportingContent = { Text(stringResource(action.descriptionRes)) },
                         modifier = Modifier.fillMaxWidth(),
                         trailingContent = {
-                            TextButton(onClick = { select(result) }) {
-                                Text(stringResource(if (readOnly) R.string.act_copy else R.string.act_use))
+                            if (result is ChooserResult.Ready) {
+                                TextButton(onClick = { select(result.text) }) {
+                                    Text(stringResource(if (readOnly) R.string.act_copy else R.string.act_use))
+                                }
+                            } else {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
                             }
                         },
                     )
@@ -116,4 +148,10 @@ private fun ActionChooser(
         },
         confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+private sealed interface ChooserResult {
+    data object Loading : ChooserResult
+    data object None : ChooserResult
+    data class Ready(val text: String) : ChooserResult
 }

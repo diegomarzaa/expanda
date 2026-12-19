@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.diego.expanda.R
+import dev.diego.expanda.ui.actions.shareActionsFile
 import dev.diego.expanda.data.OnboardingStatus
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.engine.ActionEngine
@@ -71,6 +73,7 @@ import androidx.compose.runtime.setValue
 
 private enum class Destination(val labelRes: Int, val icon: ImageVector) {
     SNIPPETS(R.string.nav_snippets, Icons.Default.TextFields),
+    ACTIONS(R.string.nav_actions, Icons.Default.Bolt),
     PLUGINS(R.string.nav_plugins, Icons.Default.Extension),
     SETTINGS(R.string.nav_settings, Icons.Default.Settings),
 }
@@ -138,6 +141,22 @@ fun ExpandaApp(
     val genericError = stringResource(R.string.ui_error_generic)
     val consentError = stringResource(R.string.ui_consent_failed)
 
+    val pendingActionImport by viewModel.pendingActionImport.collectAsState()
+    val actionImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.getOrNull()
+            }
+            if (text == null || !viewModel.offerActionImport(text)) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.act_import_failed))
+            }
+        }
+    }
+
     fun exitSelection() { selectedSnippetIds = null }
 
     fun openSource(path: String? = null, matchIndex: Int? = null) {
@@ -157,6 +176,12 @@ fun ExpandaApp(
     }
 
     fun openPlugin(id: String?) {
+        // Text actions have their own tab now; their plugin entry just leads there.
+        if (id == BuiltInPlugins.TEXT_ACTIONS) {
+            pluginDetailId = null
+            navigateTo(Destination.ACTIONS)
+            return
+        }
         pluginDetailId = id
         navigateTo(Destination.PLUGINS)
     }
@@ -170,6 +195,28 @@ fun ExpandaApp(
                 exitSelection()
             }
         }
+    }
+    // A shared actions file opened from anywhere is reviewed in the Actions tab.
+    LaunchedEffect(pendingActionImport != null) {
+        if (pendingActionImport != null) pagerState.animateScrollToPage(Destination.ACTIONS.ordinal)
+    }
+    pendingActionImport?.let { incoming ->
+        dev.diego.expanda.ui.actions.ActionImportDialog(
+            incoming = incoming,
+            onConfirm = {
+                val result = viewModel.confirmActionImport()
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        when {
+                            result == null || result.added == 0 -> resources.getString(R.string.act_import_nothing)
+                            result.switchedOff > 0 -> resources.getString(R.string.act_import_done_off, result.added, result.switchedOff)
+                            else -> resources.getString(R.string.act_import_done, result.added)
+                        },
+                    )
+                }
+            },
+            onDismiss = viewModel::dismissActionImport,
+        )
     }
     LaunchedEffect(visibleIds) {
         selectedSnippetIds?.let { selectedSnippetIds = it intersect visibleIds }
@@ -380,6 +427,29 @@ fun ExpandaApp(
                     onCreate = { creating = true },
                     onImport = onImport,
                 )
+                Destination.ACTIONS -> ActionCatalogScreen(
+                    enabledIds = state.enabledActionIds,
+                    shortcutOverrides = state.actionShortcutOverrides,
+                    onSetEnabled = viewModel::setActionEnabled,
+                    onSetAllEnabled = viewModel::setAllActionsEnabled,
+                    onSetShortcut = viewModel::setActionShortcut,
+                    onResetShortcut = viewModel::resetActionShortcut,
+                    userActions = state.userActions,
+                    onSaveCustom = viewModel::saveCustomReplacement,
+                    onSaveScript = viewModel::saveUserScript,
+                    onSaveChain = viewModel::saveActionChain,
+                    onDeleteUserAction = viewModel::deleteUserAction,
+                    scriptsConsented = viewModel::scriptsConsented,
+                    onConsentScripts = viewModel::consentToScripts,
+                    onShareActions = { ids, name ->
+                        runCatching { shareActionsFile(context, viewModel.shareActionsJson(ids), name) }
+                            .onFailure { err -> scope.launch { snackbarHostState.showSnackbar(err.message ?: genericError) } }
+                    },
+                    onImportActions = { actionImportLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    actionOptions = state.actionOptions,
+                    onSetOption = viewModel::setActionOption,
+                    onResetOption = viewModel::resetActionOption,
+                )
                 Destination.PLUGINS -> PluginsScreen(
                     plugins = plugins,
                     safeMode = safeMode,
@@ -393,19 +463,9 @@ fun ExpandaApp(
                     ),
                     captureTargets = captureTargets,
                     detailId = pluginDetailId,
-                    onDetailIdChange = { pluginDetailId = it },
+                    onDetailIdChange = { if (it == BuiltInPlugins.TEXT_ACTIONS) openPlugin(it) else pluginDetailId = it },
                     embeds = PluginEmbeds(
-                        textActions = { modifier ->
-                            ActionCatalogScreen(
-                                enabledIds = state.enabledActionIds,
-                                shortcutOverrides = state.actionShortcutOverrides,
-                                onSetEnabled = viewModel::setActionEnabled,
-                                onSetAllEnabled = viewModel::setAllActionsEnabled,
-                                onSetShortcut = viewModel::setActionShortcut,
-                                onResetShortcut = viewModel::resetActionShortcut,
-                                modifier = modifier,
-                            )
-                        },
+                        textActions = {},
                         clipboard = { modifier ->
                             ClipboardScreen(
                                 entries = state.clipboardEntries,

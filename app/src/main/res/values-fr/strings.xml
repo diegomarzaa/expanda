@@ -6,6 +6,7 @@
     <string name="qs_tile_label">Expanda activé/désactivé</string>
 
     <string name="nav_snippets">Extraits</string>
+    <string name="nav_actions">Actions</string>
     <string name="nav_plugins">Plugins</string>
     <string name="nav_settings">Paramètres</string>
     <string name="source_open_action">Ouvrir les fichiers Espanso</string>

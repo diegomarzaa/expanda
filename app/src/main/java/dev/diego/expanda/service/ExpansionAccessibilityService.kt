@@ -51,6 +51,7 @@ import dev.diego.expanda.engine.ActionCategory
 import dev.diego.expanda.engine.ActionContext
 import dev.diego.expanda.engine.ActionDefinition
 import dev.diego.expanda.engine.ActionEngine
+import dev.diego.expanda.engine.TransformResult
 import dev.diego.expanda.engine.ActionOutcome
 import dev.diego.expanda.engine.ActionRequest
 import dev.diego.expanda.engine.ExpansionEngine
@@ -151,6 +152,12 @@ class ExpansionAccessibilityService : AccessibilityService() {
         activeService = WeakReference(this)
         connected.value = true
         clipboardMonitor.start()
+        // Connect the script sandbox ahead of time so the first script action is quick.
+        if (actionSettingsStore.userActions.value.scripts.any { it.enabled } ||
+            actionSettingsStore.options.value.keys.any { it.startsWith("script.") }
+        ) {
+            app.scriptRunner.warmUp()
+        }
         // The system keeps a hidden-keyboard mode across service restarts; never inherit it.
         restorePaletteKeyboard()
     }
@@ -284,18 +291,16 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     selectionStart = selectionStart.coerceAtMost(cursor),
                     selectionEnd = cursor,
                     clipboard = readClipboardTextCached(),
+                    options = actionSettingsStore.options.value,
                 ),
                 enabledActionIds = actionSettingsStore.enabledIds.value,
                 shortcutOverrides = actionSettingsStore.shortcutOverrides.value,
+                user = actionSettingsStore.userActions.value,
             )
             if (action != null) {
                 suppressedExpansion = null
                 hideSuggestions()
-                if (applyAction(node, text, action, settings)) {
-                    lastAppliedText = action.text
-                    lastAppliedAt = SystemClock.elapsedRealtime()
-                    handleActionRequest(action.request, action.text)
-                }
+                deliverAction(node, activeAnchor, text, cursor, action, settings)
                 return
             }
             val candidates = coordinator.findMatches(text, cursor, repository.matches.value, packageName, settings)
@@ -345,6 +350,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        pendingScriptJobs.toList().forEach { it.cancel() }
+        hideActionSpinner()
         clearExpansionUndo()
         hideSuggestions()
         hideFormOverlay()
@@ -1399,6 +1406,171 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     /** Apply an action as one atomic field update, with the existing fallback for editors that reject ACTION_SET_TEXT. */
+    /**
+     * Writes an action's result and arms Backspace undo. An action that runs a script first
+     * removes its shortcut, shows a spinner at the caret and finishes when the script returns.
+     */
+    private fun deliverAction(
+        node: AccessibilityNodeInfo,
+        anchor: SuggestionAnchor,
+        originalText: String,
+        originalCursor: Int,
+        outcome: ActionOutcome,
+        settings: AppSettings,
+    ) {
+        if (!applyAction(node, originalText, outcome, settings)) return
+        lastAppliedText = outcome.text
+        lastAppliedAt = SystemClock.elapsedRealtime()
+        val deferred = outcome.deferred
+        if (deferred == null) {
+            reversibleExpansion = ExpansionUndoPolicy.forAction(
+                anchor, originalText, originalCursor, outcome, outcome.definition.shortcut,
+            )
+            handleActionRequest(outcome.request, outcome.text)
+            return
+        }
+        reversibleExpansion = null
+        showActionSpinner(node, deferred.baseCursor, settings)
+        val shortcut = outcome.definition.shortcut
+        val locale = java.util.Locale.getDefault().toLanguageTag()
+        val job = scope.launch {
+            val runner = app.scriptRunner
+            val segment = deferred.baseText.substring(deferred.range.first, deferred.range.last + 1)
+            val caretInSegment = (deferred.baseCursor - deferred.range.first).coerceIn(0, segment.length)
+            val result = deferred.plan.run(segment, runner, locale)
+            // Where the caret goes: after the transformed text that preceded it.
+            val resultCursor = when {
+                result !is TransformResult.Done -> 0
+                caretInSegment == segment.length -> result.text.length
+                else -> (deferred.plan.run(segment.substring(0, caretInSegment), runner, locale) as? TransformResult.Done)
+                    ?.text?.length?.coerceAtMost(result.text.length) ?: result.text.length
+            }
+            finishDeferredAction(anchor, deferred, shortcut, result, resultCursor)
+        }
+        job.invokeOnCompletion { mainHandler.post { if (pendingScriptJobs.remove(job) && pendingScriptJobs.isEmpty()) hideActionSpinner() } }
+        pendingScriptJobs += job
+    }
+
+    private val pendingScriptJobs = mutableSetOf<kotlinx.coroutines.Job>()
+
+    private fun finishDeferredAction(
+        anchor: SuggestionAnchor,
+        deferred: dev.diego.expanda.engine.DeferredTransform,
+        shortcut: String,
+        result: TransformResult,
+        resultCursor: Int,
+    ) {
+        if (result !is TransformResult.Done) {
+            val error = (result as TransformResult.Failed).error
+            when (error?.kind) {
+                dev.diego.expanda.engine.ScriptException.Kind.TIMEOUT -> showNotice(R.string.act_script_timeout)
+                dev.diego.expanda.engine.ScriptException.Kind.UNAVAILABLE -> showNotice(R.string.act_script_unavailable)
+                else -> showNotice(R.string.act_script_failed, error?.message.orEmpty())
+            }
+            return
+        }
+        clearAccessibilityCache()
+        val node = findAnchoredEditor(anchor) ?: return showNotice(R.string.act_script_field_gone)
+        try {
+            if (!node.isEditable || coordinator.isPasswordField(node.inputType, node.isPassword)) return
+            runCatching { node.refresh() }
+            val current = node.text?.toString().orEmpty()
+            val merged = DeferredActionMerge.merge(
+                base = deferred.baseText,
+                baseCursor = deferred.baseCursor,
+                range = deferred.range,
+                result = result.text,
+                resultCursor = resultCursor,
+                current = current,
+            ) ?: return showNotice(R.string.act_script_text_changed)
+            if (merged.text == current) return
+            val settings = settingsRepository.settings.value
+            if (!setFieldText(node, current, merged.text, merged.cursor, merged.cursor, settings)) return
+            lastAppliedText = merged.text
+            lastAppliedAt = SystemClock.elapsedRealtime()
+            // Backspace right away brings back the shortcut and whatever was typed meanwhile.
+            reversibleExpansion = merged.typedAtCaret?.let { typed ->
+                ReversibleExpansion(
+                    anchor = anchor,
+                    appliedText = merged.text,
+                    appliedCursor = merged.cursor,
+                    restoredText = current.replaceRange(deferred.baseCursor, deferred.baseCursor, shortcut),
+                    restoredCursor = deferred.baseCursor + shortcut.length + typed.length,
+                    matchId = ExpansionUndoPolicy.ACTION_MATCH_ID,
+                    matchedText = shortcut,
+                )
+            }
+        } finally {
+            node.recycle()
+        }
+    }
+
+    private var actionSpinner: View? = null
+    private val overlayWindowManager get() = getSystemService(WINDOW_SERVICE) as WindowManager
+
+    /** A small spinner right after the caret while a script action runs. */
+    private fun showActionSpinner(node: AccessibilityNodeInfo, caret: Int, settings: AppSettings) {
+        hideActionSpinner()
+        val size = dp(18)
+        val pad = dp(5)
+        val box = size + pad * 2
+        val field = Rect().also(node::getBoundsInScreen)
+        val caretRect = caretBounds(node, caret)
+        val x = (caretRect?.right ?: (field.right - box - dp(8))) + dp(2)
+        val centerY = caretRect?.centerY() ?: field.centerY()
+        val ui = dev.diego.expanda.service.overlay.OverlayViews(this, resolveNativeTheme(this, settings))
+        val spinner = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(resolveNativeTheme(this@ExpansionAccessibilityService, settings).primary)
+            contentDescription = getString(R.string.act_script_running)
+        }
+        val container = FrameLayout(this).apply {
+            setPadding(pad, pad, pad, pad)
+            background = ui.panel(box / 2)
+            elevation = dp(4).toFloat()
+            addView(spinner, FrameLayout.LayoutParams(size, size))
+        }
+        val params = WindowManager.LayoutParams(
+            box,
+            box,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            this.x = x.coerceIn(0, (resources.displayMetrics.widthPixels - box).coerceAtLeast(0))
+            this.y = (centerY - box / 2).coerceAtLeast(0)
+        }
+        runCatching {
+            overlayWindowManager.addView(container, params)
+            actionSpinner = container
+        }
+    }
+
+    private fun hideActionSpinner() {
+        actionSpinner?.let { view -> runCatching { overlayWindowManager.removeView(view) } }
+        actionSpinner = null
+    }
+
+    /** Screen bounds of the character before [caret], from editors that report them. */
+    private fun caretBounds(node: AccessibilityNodeInfo, caret: Int): Rect? = runCatching {
+        val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+        if (key !in node.availableExtraData) return null
+        val index = (caret - 1).coerceAtLeast(0)
+        val args = Bundle().apply {
+            putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, index)
+            putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 1)
+        }
+        if (!node.refreshWithExtraData(key, args)) return null
+        @Suppress("DEPRECATION")
+        val box = node.extras.getParcelableArray(key)?.firstOrNull() as? android.graphics.RectF ?: return null
+        Rect().also { rect ->
+            box.roundOut(rect)
+            if (caret == 0) rect.right = rect.left
+        }
+    }.getOrNull()
+
     private fun applyAction(
         node: AccessibilityNodeInfo,
         originalText: String,
@@ -1978,16 +2150,11 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 }
                 .mapTo(this) { (match, trigger) -> PopupSuggestion.TextSnippet(match, trigger, typed) }
             if (settings.suggestionShowActions && !showAll) {
-                val enabledActions = actionSettingsStore.enabledIds.value
-                val shortcutOverrides = actionSettingsStore.shortcutOverrides.value
-                ActionEngine.definitions.asSequence()
-                    .filter { it.id in enabledActions }
-                    .map { definition ->
-                        shortcutOverrides[definition.id]
-                            ?.takeIf(String::isNotBlank)
-                            ?.let { definition.copy(shortcut = it) }
-                            ?: definition
-                    }
+                ActionEngine.activeDefinitions(
+                    actionSettingsStore.enabledIds.value,
+                    actionSettingsStore.shortcutOverrides.value,
+                    actionSettingsStore.userActions.value,
+                )
                     .mapNotNull { definition ->
                         actionSuggestionPrefix(
                             shortcut = definition.shortcut,
@@ -2289,7 +2456,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         isClickable = true
         isFocusable = true
         background = ui.surface(SuggestionOverlaySpec.ROW_RADIUS_DP, emphasized = true)
-        contentDescription = "${getString(definition.titleRes)}, ${definition.shortcut}"
+        contentDescription = "${(definition.label ?: getString(definition.titleRes))}, ${definition.shortcut}"
         setOnClickListener { applyActionSuggestion(definition) }
 
         addView(TextView(this@ExpansionAccessibilityService).apply {
@@ -2310,7 +2477,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
             addView(TextView(this@ExpansionAccessibilityService).apply {
-                text = getString(definition.titleRes)
+                text = (definition.label ?: getString(definition.titleRes))
                 setTextColor(ui.theme.onSecondaryContainer)
                 textSize = ui.scaled(12f)
                 maxLines = 1
@@ -2328,6 +2495,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
     }
 
     private fun actionCategoryGlyph(category: ActionCategory): String = when (category) {
+        ActionCategory.CUSTOM -> "⇄"
         ActionCategory.NUMBER -> "∑"
         ActionCategory.TEXT -> "T"
         ActionCategory.SELECTION -> "◉"
@@ -2416,14 +2584,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
             runCatching { node.refresh() }
             val currentSettings = settingsRepository.settings.value
             val enabledActions = actionSettingsStore.enabledIds.value
-            if (!currentSettings.suggestionShowActions || shownDefinition.id !in enabledActions) return
-
-            val baseDefinition = ActionEngine.definitions.firstOrNull { it.id == shownDefinition.id } ?: return
-            val shortcutOverrides = actionSettingsStore.shortcutOverrides.value
-            val definition = shortcutOverrides[baseDefinition.id]
-                ?.takeIf(String::isNotBlank)
-                ?.let { baseDefinition.copy(shortcut = it) }
-                ?: baseDefinition
+            if (!currentSettings.suggestionShowActions) return
+            val user = actionSettingsStore.userActions.value
+            val definition = ActionEngine.activeDefinitions(enabledActions, actionSettingsStore.shortcutOverrides.value, user)
+                .firstOrNull { it.id == shownDefinition.id } ?: return
             val originalText = node.text?.toString() ?: ""
             val cursor = node.textSelectionEnd.takeIf { it in 0..originalText.length } ?: originalText.length
             val minimumCharacters = currentSettings.suggestionMinChars.coerceIn(1, MAX_SUGGESTION_LENGTH)
@@ -2448,15 +2612,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     selectionStart = commandCursor,
                     selectionEnd = commandCursor,
                     clipboard = readClipboardText(),
+                    options = actionSettingsStore.options.value,
                 ),
                 enabledActionIds = setOf(definition.id),
                 shortcutOverrides = mapOf(definition.id to definition.shortcut),
+                user = user,
             ) ?: return
-            if (applyAction(node, originalText, outcome, currentSettings)) {
-                lastAppliedText = outcome.text
-                lastAppliedAt = SystemClock.elapsedRealtime()
-                handleActionRequest(outcome.request, outcome.text)
-            }
+            deliverAction(node, anchor, originalText, cursor, outcome, currentSettings)
         } finally {
             node.recycle()
             hideSuggestions()

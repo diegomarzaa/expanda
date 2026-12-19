@@ -1,0 +1,5 @@
+0.4.1 beta · Novedades desde 0.3.2
+• Acciones tiene pestaña propia. Encadena cambios, usa expresiones regulares y ejecuta JavaScript en dispositivos compatibles.
+• Toca las variables para editarlas. Previsualiza paquetes e importa varios archivos con una sola opción de deshacer.
+• El historial, las estadísticas y la paleta están en Plugins. Prueba atajos desde Snippets.
+• Mejoras de velocidad, importación YAML y posición del cursor.

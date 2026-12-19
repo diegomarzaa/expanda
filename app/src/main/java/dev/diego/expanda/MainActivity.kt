@@ -162,6 +162,8 @@ class MainActivity : ComponentActivity() {
                             val (sourceName, bytes) = readImportFile(uri)
                             if (sourceName.lowercase().endsWith(".zip") && isDeclarativeSnippetPack(bytes)) {
                                 packSnippets += viewModel.installSnippetPackZip(bytes)
+                            } else if (viewModel.offerActionImport(bytes.toString(Charsets.UTF_8))) {
+                                // Shared text actions get their own review in the Actions tab.
                             } else {
                                 prepared += viewModel.prepareImportBytes(bytes, sourceName)
                                     .getOrElse { error -> throw IllegalStateException("$sourceName: ${error.message}", error) }

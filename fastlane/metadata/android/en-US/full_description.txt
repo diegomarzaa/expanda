@@ -4,6 +4,7 @@
 
 <p>Features:</p>
 <ul>
+  <li>Chain actions, preview regex replacements and run local JavaScript on supported devices</li>
   <li>Instant and delimiter-triggered expansion with immediate Backspace undo</li>
   <li>Espanso-compatible YAML source storage with bidirectional SAF folder sync and conflict/undo import controls</li>
   <li>Forms, dates with POSIX locales and relative offsets, counters, UUIDs, random picks, and nested snippets</li>

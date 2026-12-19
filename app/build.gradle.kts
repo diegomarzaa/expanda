@@ -18,8 +18,8 @@ android {
         applicationId = "dev.diego.expanda"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.0-beta"
+        versionCode = 9
+        versionName = "0.4.1-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -113,6 +113,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.datastore:datastore-preferences:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // User JavaScript actions run in WebView's isolated V8 sandbox: no network, files or Android APIs.
+    implementation("androidx.javascriptengine:javascriptengine:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
     implementation("org.snakeyaml:snakeyaml-engine:2.10")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -24,7 +24,7 @@ Expanda stores no account, advertising identifier, or remote analytics identifie
 
 ## Clipboard access
 
-With clipboard history enabled, Expanda reads available text on clipboard changes and when the app resumes. Disable history to stop automatic collection. Explicit clipboard actions and templates can still read text. Clips marked sensitive are excluded from history and invalidate cached text. You can clear or unpin items in the **Clipboard** tab or Settings.
+With clipboard history enabled, Expanda reads available text on clipboard changes and when the app resumes. Disable history to stop automatic collection. Explicit clipboard actions and templates can still read text. Clips marked sensitive are excluded from history and invalidate cached text. You can clear or unpin items under **Plugins → Clipboard history**.
 
 The optional paste fallback temporarily places the replacement on the system clipboard, marked sensitive. It skips paste if the previous clip is unavailable or marked sensitive. Restoration is best effort, and only attempted while the temporary clip is still identifiable. If Android blocks access or the process stops, the temporary text may remain on the clipboard.
 
@@ -33,6 +33,10 @@ The optional paste fallback temporarily places the replacement on the system cli
 - **Built-in modules & declarative `.zip` packs:** Execute locally with no network permission and no dynamic executable code (`.dex`/`.jar`/`.apk`/`.so` blocked).
 - **Quick Capture:** Writes Markdown notes exclusively to app-private notes or the SAF folder you choose.
 - **External companion APK plugins (IPC v1):** Require explicit review of requested capabilities (`PluginCapability`), pin the provider APK's SHA-256 signing digest, enforce 2s call timeouts + circuit breakers, and can be paused immediately via **Safe Mode**.
+
+## Custom actions
+
+Scripts receive the text in the scope you choose and run locally in an isolated JavaScript sandbox. Review imported scripts before enabling them. Shared action files may include your code and sample text.
 
 ## Network access and sharing
 

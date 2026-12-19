@@ -6,6 +6,7 @@
     <string name="qs_tile_label">Expanda ativar/desativar</string>
 
     <string name="nav_snippets">Snippets</string>
+    <string name="nav_actions">Ações</string>
     <string name="nav_plugins">Plugins</string>
     <string name="nav_settings">Ajustes</string>
     <string name="source_open_action">Abrir arquivos do Espanso</string>

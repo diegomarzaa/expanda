@@ -10,7 +10,14 @@ object BackupCodec {
     data class ActionSnapshot(
         val enabledIds: Set<String> = emptySet(),
         val shortcutOverrides: Map<String, String> = emptyMap(),
-    )
+        val customReplacements: List<dev.diego.expanda.engine.CustomReplacement> = emptyList(),
+        val options: Map<String, String> = emptyMap(),
+        val scripts: List<dev.diego.expanda.engine.UserScript> = emptyList(),
+        val chains: List<dev.diego.expanda.engine.ActionChain> = emptyList(),
+        val scriptsConsented: Boolean = false,
+    ) {
+        val userActions get() = dev.diego.expanda.engine.UserActions(customReplacements, scripts, chains)
+    }
 
     data class PluginSnapshot(
         val enabledIds: Set<String> = emptySet(),
@@ -198,6 +205,15 @@ object BackupCodec {
         put("shortcutOverrides", JSONObject().apply {
             actions.shortcutOverrides.toSortedMap().forEach { (id, shortcut) -> put(id, shortcut) }
         })
+        if (actions.options.isNotEmpty()) {
+            put("options", JSONObject().apply { actions.options.toSortedMap().forEach { (k, v) -> put(k, v) } })
+        }
+        if (actions.customReplacements.isNotEmpty()) {
+            put("customReplacements", dev.diego.expanda.engine.CustomReplacement.listToJson(actions.customReplacements))
+        }
+        if (actions.scripts.isNotEmpty()) put("scripts", dev.diego.expanda.engine.UserActions.scriptsToJson(actions.scripts))
+        if (actions.chains.isNotEmpty()) put("chains", dev.diego.expanda.engine.UserActions.chainsToJson(actions.chains))
+        if (actions.scriptsConsented) put("scriptsConsented", true)
     }
 
     private fun actionsFromJson(json: JSONObject): ActionSnapshot {
@@ -209,6 +225,13 @@ object BackupCodec {
                     shortcuts.optString(id).takeIf(String::isNotBlank)?.let { put(id, it) }
                 }
             },
+            customReplacements = dev.diego.expanda.engine.CustomReplacement.listFromJson(json.optJSONArray("customReplacements")),
+            scripts = dev.diego.expanda.engine.UserActions.scriptsFromJson(json.optJSONArray("scripts")),
+            chains = dev.diego.expanda.engine.UserActions.chainsFromJson(json.optJSONArray("chains")),
+            scriptsConsented = json.optBoolean("scriptsConsented", false),
+            options = json.optJSONObject("options")?.let { obj ->
+                buildMap { obj.keys().forEach { key -> obj.optString(key).takeIf(String::isNotBlank)?.let { put(key, it) } } }
+            }.orEmpty(),
         )
     }
 

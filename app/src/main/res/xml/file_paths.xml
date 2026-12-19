@@ -3,4 +3,7 @@
     <files-path
         name="plugin_images"
         path="plugin-images/" />
+    <cache-path
+        name="shared_actions"
+        path="shared-actions/" />
 </paths>

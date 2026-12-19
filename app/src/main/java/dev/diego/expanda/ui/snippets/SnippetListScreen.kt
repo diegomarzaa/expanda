@@ -232,52 +232,18 @@ private fun SnippetSearchRow(
     onSortChange: (SnippetSortMode) -> Unit,
     onOpenPacks: () -> Unit,
 ) {
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        dev.diego.expanda.ui.components.ExpandaSearchField(
+            value = search,
+            onValueChange = onSearchChange,
+            placeholder = stringResource(R.string.ui_search_snippets),
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                Modifier.padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                BasicTextField(
-                    value = search,
-                    onValueChange = onSearchChange,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    decorationBox = { inner ->
-                        if (search.isEmpty()) {
-                            Text(
-                                stringResource(R.string.ui_search_snippets),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        inner()
-                    },
-                )
-                if (search.isNotEmpty()) {
-                    IconButton(onClick = {
-                        onSearchChange("")
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                    }) {
-                        Icon(Icons.Default.Clear, stringResource(R.string.ui_clear_search))
-                    }
-                }
-                SnippetSortButton(mode = sortMode, onModeChange = onSortChange)
-            }
+            SnippetSortButton(mode = sortMode, onModeChange = onSortChange)
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
