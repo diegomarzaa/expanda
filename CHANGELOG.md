@@ -4,6 +4,10 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.
+
 ## [0.4.1-beta] - 2026-12-19
 
 ### What's new since 0.3.2

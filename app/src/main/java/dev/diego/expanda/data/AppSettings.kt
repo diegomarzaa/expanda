@@ -95,7 +95,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         }
     }
 
-    val settings: StateFlow<AppSettings> = store.data.map { values ->
+    private val persistedSettings = store.data.map { values ->
         AppSettings(
             expansionEnabled = values[Keys.ENABLED] ?: true,
             consentAccepted = values[Keys.CONSENT] ?: false,
@@ -140,9 +140,14 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             lastWorkspaceFingerprint = values[Keys.LAST_WORKSPACE_FINGERPRINT].orEmpty(),
             espansoFolderUri = values[Keys.ESPANSO_FOLDER_URI]?.takeIf(String::isNotBlank),
         )
-    }.onEach { loaded.value = true }
+    }
+
+    val settings: StateFlow<AppSettings> = persistedSettings.onEach { loaded.value = true }
         // Never start background clipboard collection before the persisted preference arrives.
         .stateIn(scope, SharingStarted.Eagerly, AppSettings(clipboardHistoryEnabled = false))
+
+    /** One-shot storage operations must observe completed writes, independently of the UI collector. */
+    suspend fun currentSettings(): AppSettings = persistedSettings.first()
 
     suspend fun awaitLoaded() {
         loaded.filter { it }.first()
