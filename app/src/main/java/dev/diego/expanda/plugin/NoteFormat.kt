@@ -100,6 +100,14 @@ object NoteFormat {
         return null
     }
 
+    /** Browsers share a link with its page title apart; together they make a Markdown link. */
+    fun fromShare(text: String, title: String?): String {
+        val body = text.trim()
+        val name = title?.trim()?.replace('[', '(')?.replace(']', ')')?.replace(Regex("\\s+"), " ").orEmpty()
+        val isLink = Regex("""https?://\S+""").matches(body)
+        return if (isLink && name.isNotEmpty() && name != body) "[$name]($body)" else body
+    }
+
     private fun fill(template: String, text: String, now: LocalDateTime): String =
         TOKEN.replace(template) { match -> runCatching { value(match, text, now) }.getOrDefault(match.value) }
 

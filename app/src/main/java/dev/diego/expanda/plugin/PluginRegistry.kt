@@ -40,6 +40,9 @@ class PluginRegistry(
     private val mutableCaptureTargets = MutableStateFlow(stateStore.getCaptureTargets())
     val captureTargets: StateFlow<List<CaptureTargetConfig>> = mutableCaptureTargets.asStateFlow()
 
+    private val mutableNoteMenus = MutableStateFlow(stateStore.getNoteMenus())
+    val noteMenus: StateFlow<NoteMenus> = mutableNoteMenus.asStateFlow()
+
     init {
         refresh()
     }
@@ -93,6 +96,7 @@ class PluginRegistry(
         }
 
         mutablePlugins.value = builtIns + packStates + externalStates
+        mutableNoteMenus.value = stateStore.getNoteMenus()
         mutableCaptureTargets.value = stateStore.getCaptureTargets()
     }
 
@@ -170,6 +174,11 @@ class PluginRegistry(
     fun saveCaptureTargets(targets: List<CaptureTargetConfig>) {
         stateStore.saveCaptureTargets(targets)
         mutableCaptureTargets.value = stateStore.getCaptureTargets()
+    }
+
+    fun setNoteMenus(menus: NoteMenus) {
+        stateStore.saveNoteMenus(menus)
+        mutableNoteMenus.value = menus
     }
 
     fun resolveVariable(pluginId: String, key: String, paramsJson: String): String? {

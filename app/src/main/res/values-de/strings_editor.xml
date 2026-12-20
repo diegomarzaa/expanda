@@ -88,13 +88,11 @@
     <string name="editor_form_new_field">Neues Feld</string>
     <string name="editor_form_new_field_example">Empfänger</string>
     <string name="editor_global_title">In jedem Snippet verfügbar</string>
-    <string name="editor_hook_capture_empty">Noch keine Ziele. Lege eines unter Plugins an.</string>
     <string name="editor_hook_capture_title">In einer Notiz speichern</string>
     <string name="editor_hook_image_attach">PNG-Bild wählen</string>
     <string name="editor_hook_image_preview">Bildvorschau</string>
     <string name="editor_hook_image_remove">Entfernen</string>
     <string name="editor_hook_image_title">Bild kopieren</string>
-    <string name="editor_hook_open_plugins">Plugins öffnen</string>
     <string name="editor_hooks_title">Beim Expandieren</string>
     <string name="editor_inject_title">Variablen in diesem Wert auflösen</string>
     <string name="editor_insert">Einfügen</string>
@@ -249,7 +247,6 @@
     <string name="editor_customize_less">Weniger anzeigen</string>
     <string name="editor_customize_more">Mehr anzeigen</string>
     <string name="editor_hook_capture_destination">Ziel</string>
-    <string name="editor_hook_capture_remove">Entfernen</string>
     <string name="editor_row_other_triggers">Weitere Auslöser</string>
     <string name="editor_shortcut_counter_padded">Mit führenden Nullen</string>
     <string name="editor_shortcut_counter_plain">Ab 1</string>
@@ -266,4 +263,6 @@
         <item quantity="one">%1$d Auslöser</item>
         <item quantity="other">%1$d Auslöser</item>
     </plurals>
+    <string name="editor_hook_save_only">Nur speichern, nicht schreiben</string>
+    <string name="editor_hook_save_only_body">Das Kürzel verschwindet und der Text landet nur in der Notiz.</string>
 </resources>

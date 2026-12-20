@@ -175,4 +175,17 @@
     <string name="qn_delete">Excluir destino</string>
     <string name="qn_delete_title">Excluir “%1$s”?</string>
     <string name="qn_delete_body">As notas já salvas são mantidas. Os snippets que o usam salvarão no destino principal.</string>
+    <string name="qn_use_selection">No menu do texto selecionado</string>
+    <string name="qn_use_selection_body">Selecione texto em qualquer app e escolha “Salvar em notas”.</string>
+    <string name="qn_use_share">Em Compartilhar</string>
+    <string name="qn_use_share_body">Compartilhe texto ou um link de outro app.</string>
+    <string name="qn_use_tile">Nas configurações rápidas</string>
+    <string name="qn_use_tile_body">O botão “Nova nota” do painel que se abre de cima.</string>
+    <string name="qn_tile_label">Nova nota</string>
+    <string name="qn_menu_label">Salvar em notas</string>
+    <string name="qn_turned_off">As notas rápidas estão desativadas. Ative em Expanda → Plugins.</string>
+    <string name="qn_trigger">Atalho</string>
+    <string name="qn_trigger_label">Atalho (opcional)</string>
+    <string name="qn_trigger_help">Digite em qualquer app para escrever uma nota neste destino.</string>
+    <string name="qn_trigger_taken">Ele entra em conflito com outro atalho ou snippet.</string>
 </resources>

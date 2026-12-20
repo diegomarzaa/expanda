@@ -143,6 +143,11 @@ fun ExpandaApp(
     val workspaceState by viewModel.workspaceState.collectAsState()
     val actionIds = remember { ActionEngine.definitions.map { it.id }.toSet() }
     val actionShortcuts = remember { ActionEngine.definitions.map { it.shortcut } }
+    // Everything that already reacts to typing, so a note shortcut cannot hide it.
+    val reservedTriggers = remember(state.matches, state.settings.commandPaletteTrigger, state.settings.searchTrigger) {
+        (actionShortcuts + state.settings.commandPaletteTrigger + state.settings.searchTrigger +
+            state.matches.flatMap(TextMatch::textTriggers)).map(String::trim).filter(String::isNotEmpty)
+    }
     val activePluginIds = remember(plugins) {
         plugins.filter { it.isActive }.mapTo(hashSetOf()) { it.descriptor.id }
     }
@@ -255,13 +260,9 @@ fun ExpandaApp(
             snackbarHostState = snackbarHostState,
             activePluginIds = activePluginIds,
             captureTargets = captureTargets,
+            onSaveCaptureTargets = viewModel::saveCaptureTargets,
+            reservedTriggers = reservedTriggers,
             onSaveImageBytes = viewModel::saveImageSnippetPng,
-            onOpenPlugins = {
-                creating = false
-                editing = null
-                pendingReplacement = null
-                openPlugin(null)
-            },
             initialReplacement = pendingReplacement,
             onDismiss = { creating = false; editing = null; pendingReplacement = null },
             onSave = { match, onError ->
@@ -522,13 +523,14 @@ fun ExpandaApp(
                                 snackbarHostState = snackbarHostState,
                                 paletteTrigger = state.settings.commandPaletteTrigger.trim()
                                     .takeIf { it.isNotEmpty() && BuiltInPlugins.COMMAND_PALETTE in activePluginIds },
+                                reservedTriggers = reservedTriggers,
                                 onOpenPalette = { openPlugin(BuiltInPlugins.COMMAND_PALETTE) },
                             )
                         },
                     ),
                     paletteTrigger = state.settings.commandPaletteTrigger,
                     searchTrigger = state.settings.searchTrigger,
-                    actionShortcuts = actionShortcuts,
+                    actionShortcuts = actionShortcuts + captureTargets.map { it.trigger }.filter(String::isNotBlank),
                     snackbarHostState = snackbarHostState,
                     onSaveTriggers = { search, palette ->
                         viewModel.setSearchTrigger(search)

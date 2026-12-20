@@ -189,6 +189,18 @@ class PluginStateStore(context: Context) {
         prefs.edit().putString(KEY_CAPTURE_TARGETS, CaptureTargetJson.encode(targets).toString()).commit()
     }
 
+    fun getNoteMenus(): NoteMenus = NoteMenus(
+        selectedText = prefs.getBoolean(KEY_NOTES_SELECTED_TEXT, true),
+        share = prefs.getBoolean(KEY_NOTES_SHARE, true),
+    )
+
+    fun saveNoteMenus(menus: NoteMenus) {
+        prefs.edit()
+            .putBoolean(KEY_NOTES_SELECTED_TEXT, menus.selectedText)
+            .putBoolean(KEY_NOTES_SHARE, menus.share)
+            .commit()
+    }
+
     fun exportSnapshot(): BackupCodec.PluginSnapshot {
         val enabledIds = BuiltInPlugins.storeBacked
             .filter(::isBuiltInEnabled)
@@ -247,6 +259,8 @@ class PluginStateStore(context: Context) {
         private const val KEY_ENABLED_EXTERNAL = "enabled_external"
         private const val KEY_CONSENTS_JSON = "external_consents_json"
         private const val KEY_FAULTS_JSON = "faults_json"
+        private const val KEY_NOTES_SELECTED_TEXT = "notes_selected_text"
+        private const val KEY_NOTES_SHARE = "notes_share"
         private const val KEY_CAPTURE_TARGETS = "capture_targets_json"
     }
 }

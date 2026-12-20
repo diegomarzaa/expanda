@@ -2,6 +2,7 @@ package dev.diego.expanda.data.packs
 
 import dev.diego.expanda.data.CompatibilitySeverity
 import dev.diego.expanda.data.EspansoYamlCodec
+import dev.diego.expanda.data.MatchJsonCodec
 import dev.diego.expanda.data.SourceEditMode
 import dev.diego.expanda.data.EspansoSourceText
 import dev.diego.expanda.plugin.BuiltInPlugins
@@ -94,7 +95,10 @@ class SnippetPackCatalogTest {
         assertFalse(yaml.contains(SnippetPackCatalog.CAPTURE_TARGET_PLACEHOLDER))
         val matches = EspansoYamlCodec.decode(yaml, importsResolved = true).matches
         assertTrue(matches.isNotEmpty())
-        assertTrue(matches.all { it.captureTargetId == "inbox" })
+        assertTrue(matches.all { it.captureTargetId == "inbox" && it.captureOnly })
+        val rewritten = EspansoYamlCodec.decode(EspansoYamlCodec.encode(matches).yaml, importsResolved = true).matches
+        assertEquals(matches.map { it.captureOnly }, rewritten.map { it.captureOnly })
+        assertTrue(matches.all { MatchJsonCodec.decode(MatchJsonCodec.encode(it)).captureOnly })
 
         assertTrue(runCatching { library.yaml(capture, captureTargetId = null) }.isFailure)
         assertTrue(runCatching { library.yaml(capture, captureTargetId = "bad id!") }.isFailure)

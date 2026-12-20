@@ -84,6 +84,8 @@ data class TextMatch(
     val imagePath: String? = null,
     /** Quick Capture plugin target id. */
     val captureTargetId: String? = null,
+    /** With a [captureTargetId], saves the text as a note and leaves nothing in the field. */
+    val captureOnly: Boolean = false,
     /** Automation Bridge plugin action spec (broadcast/activity/termux/tasker). */
     val intentAction: String? = null,
 ) {

@@ -88,13 +88,11 @@
     <string name="editor_form_new_field">Nuevo campo</string>
     <string name="editor_form_new_field_example">destinatario</string>
     <string name="editor_global_title">Disponible en todos los snippets</string>
-    <string name="editor_hook_capture_empty">Aún no hay destinos. Créalo en Plugins.</string>
     <string name="editor_hook_capture_title">Guardar en una nota</string>
     <string name="editor_hook_image_attach">Elegir imagen PNG</string>
     <string name="editor_hook_image_preview">Vista previa de la imagen</string>
     <string name="editor_hook_image_remove">Quitar</string>
     <string name="editor_hook_image_title">Copiar imagen</string>
-    <string name="editor_hook_open_plugins">Abrir plugins</string>
     <string name="editor_hooks_title">Al expandir</string>
     <string name="editor_inject_title">Expandir variables dentro de este valor</string>
     <string name="editor_insert">Insertar</string>
@@ -249,7 +247,6 @@
     <string name="editor_customize_less">Mostrar menos</string>
     <string name="editor_customize_more">Mostrar más</string>
     <string name="editor_hook_capture_destination">Destino</string>
-    <string name="editor_hook_capture_remove">Quitar</string>
     <string name="editor_row_other_triggers">Otros triggers</string>
     <string name="editor_shortcut_counter_padded">Con ceros delante</string>
     <string name="editor_shortcut_counter_plain">Desde 1</string>
@@ -266,4 +263,6 @@
         <item quantity="one">%1$d trigger</item>
         <item quantity="other">%1$d triggers</item>
     </plurals>
+    <string name="editor_hook_save_only">Solo guardar, sin escribirlo</string>
+    <string name="editor_hook_save_only_body">El atajo desaparece y el texto va solo a la nota.</string>
 </resources>

@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.diego.expanda.R
 import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.CommandTriggerRules
 import dev.diego.expanda.plugin.NoteFormat
 import dev.diego.expanda.plugin.NotePlacement
 import dev.diego.expanda.ui.components.ConfirmationDialog
@@ -57,6 +58,8 @@ internal const val NEW_DESTINATION = "new"
 internal fun DestinationEditor(
     initial: CaptureTargetConfig?,
     targets: List<CaptureTargetConfig>,
+    /** Triggers used by snippets, actions and the palettes. */
+    reservedTriggers: Collection<String>,
     onDismiss: () -> Unit,
     onSave: (List<CaptureTargetConfig>) -> Unit,
 ) {
@@ -69,6 +72,7 @@ internal fun DestinationEditor(
     var format by rememberSaveable { mutableStateOf(start.format) }
     var placement by rememberSaveable { mutableStateOf(start.placement) }
     var heading by rememberSaveable { mutableStateOf(start.heading) }
+    var trigger by rememberSaveable { mutableStateOf(start.trigger) }
     var permissionFailed by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -81,11 +85,17 @@ internal fun DestinationEditor(
         format = format,
         placement = placement,
         heading = heading.trim(),
+        trigger = trigger.trim(),
     )
     val fileValid = fileName.isNotBlank() && NoteFormat.isValid(fileName) && "{text}" !in fileName
     val formatValid = NoteFormat.hasText(format) && NoteFormat.isValid(format)
     val headingValid = placement != NotePlacement.HEADING || heading.trim().trimStart('#').isNotBlank()
-    val canSave = name.isNotBlank() && fileValid && formatValid && headingValid
+    val triggerProblem = CommandTriggerRules.check(
+        trigger,
+        other = "",
+        actionShortcuts = reservedTriggers + targets.filter { it.id != id }.map { it.trigger }.filter(String::isNotBlank),
+    )
+    val canSave = name.isNotBlank() && fileValid && formatValid && headingValid && triggerProblem == null
     val changed = edited != start.copy(name = start.name.trim())
 
     fun close() {
@@ -237,6 +247,29 @@ internal fun DestinationEditor(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+
+                Title(R.string.qn_trigger)
+                OutlinedTextField(
+                    value = trigger,
+                    onValueChange = { trigger = it },
+                    label = { Text(stringResource(R.string.qn_trigger_label)) },
+                    placeholder = { Text(";n") },
+                    singleLine = true,
+                    isError = triggerProblem != null,
+                    supportingText = {
+                        Text(
+                            when (triggerProblem) {
+                                null -> stringResource(R.string.qn_trigger_help)
+                                CommandTriggerRules.Problem.TOO_SHORT -> stringResource(R.string.plg_trigger_err_short)
+                                CommandTriggerRules.Problem.TOO_LONG ->
+                                    stringResource(R.string.plg_trigger_err_long, CommandTriggerRules.MAX_LENGTH)
+                                CommandTriggerRules.Problem.HAS_SPACE -> stringResource(R.string.plg_trigger_err_space)
+                                else -> stringResource(R.string.qn_trigger_taken)
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 Title(R.string.qn_preview)
                 Surface(

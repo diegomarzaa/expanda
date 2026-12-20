@@ -134,8 +134,10 @@ internal fun SnippetEditorScreen(
     snackbarHostState: SnackbarHostState,
     activePluginIds: Set<String> = emptySet(),
     captureTargets: List<CaptureTargetConfig> = emptyList(),
+    onSaveCaptureTargets: (List<CaptureTargetConfig>) -> Unit = {},
+    /** Triggers already in use, so a new note destination cannot take one of them. */
+    reservedTriggers: Collection<String> = emptyList(),
     onSaveImageBytes: ((String, ByteArray) -> Result<String>)? = null,
-    onOpenPlugins: (() -> Unit)? = null,
     initialReplacement: String? = null,
     onDismiss: () -> Unit,
     onSave: (match: TextMatch, onError: (String) -> Unit) -> Unit,
@@ -198,6 +200,7 @@ internal fun SnippetEditorScreen(
 
     var imagePath by remember(initial) { mutableStateOf(initial?.imagePath) }
     var captureTargetId by remember(initial) { mutableStateOf(initial?.captureTargetId) }
+    var captureOnly by remember(initial) { mutableStateOf(initial?.captureOnly == true) }
 
     val imagePluginActive = BuiltInPlugins.IMAGE_SNIPPETS in activePluginIds
     val quickCaptureActive = BuiltInPlugins.QUICK_CAPTURE in activePluginIds
@@ -457,6 +460,7 @@ internal fun SnippetEditorScreen(
             options = caseOptions,
             imagePath = imagePath?.takeIf(String::isNotBlank),
             captureTargetId = captureTargetId?.takeIf(String::isNotBlank),
+            captureOnly = captureOnly && !captureTargetId.isNullOrBlank(),
             // intentAction is kept as stored: the automation bridge has no editor any more.
         )
     }
@@ -831,7 +835,10 @@ internal fun SnippetEditorScreen(
                 captureTargets = captureTargets,
                 captureTargetId = captureTargetId,
                 onCaptureTargetChanged = { captureTargetId = it },
-                onOpenPlugins = onOpenPlugins,
+                captureOnly = captureOnly,
+                onCaptureOnlyChanged = { captureOnly = it },
+                onSaveCaptureTargets = onSaveCaptureTargets,
+                reservedTriggers = reservedTriggers,
             )
         }
         null -> Unit

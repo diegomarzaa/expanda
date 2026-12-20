@@ -848,6 +848,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val recentNotes: StateFlow<List<SavedNote>> = pluginRegistry.quickCapture.recentNotes
 
+    val noteMenus: StateFlow<dev.diego.expanda.plugin.NoteMenus> = pluginRegistry.noteMenus
+
+    fun setNoteMenus(menus: dev.diego.expanda.plugin.NoteMenus) = pluginRegistry.setNoteMenus(menus)
+
     fun saveNote(text: String, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
         viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.appendNote(text, target) }) }
 

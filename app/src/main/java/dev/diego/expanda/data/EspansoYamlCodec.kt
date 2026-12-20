@@ -384,6 +384,7 @@ object EspansoYamlCodec {
             sourceMatchIndex = index,
             imagePath = xExpanda?.get("image_path")?.let(::stringValue)?.takeIf(String::isNotBlank),
             captureTargetId = xExpanda?.get("capture_target")?.let(::stringValue)?.takeIf(String::isNotBlank),
+            captureOnly = booleanValue(xExpanda?.get("capture_only")),
             intentAction = xExpanda?.get("intent_action")?.let(::stringValue)?.takeIf(String::isNotBlank),
         )
     }
@@ -574,6 +575,7 @@ object EspansoYamlCodec {
                 )
             } else {
                 xExpanda["capture_target"] = match.captureTargetId
+                if (match.captureOnly) xExpanda["capture_only"] = true
             }
         }
         if (!match.intentAction.isNullOrBlank()) {

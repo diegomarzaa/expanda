@@ -88,13 +88,11 @@
     <string name="editor_form_new_field">New field</string>
     <string name="editor_form_new_field_example">recipient</string>
     <string name="editor_global_title">Available in every snippet</string>
-    <string name="editor_hook_capture_empty">No destinations yet. Create one in Plugins.</string>
     <string name="editor_hook_capture_title">Save to a note</string>
     <string name="editor_hook_image_attach">Choose PNG image</string>
     <string name="editor_hook_image_preview">Image preview</string>
     <string name="editor_hook_image_remove">Remove</string>
     <string name="editor_hook_image_title">Copy image</string>
-    <string name="editor_hook_open_plugins">Open plugins</string>
     <string name="editor_hooks_title">On expansion</string>
     <string name="editor_inject_title">Expand variables inside this value</string>
     <string name="editor_insert">Insert</string>
@@ -249,7 +247,6 @@
     <string name="editor_customize_less">Show less</string>
     <string name="editor_customize_more">Show more</string>
     <string name="editor_hook_capture_destination">Destination</string>
-    <string name="editor_hook_capture_remove">Remove</string>
     <string name="editor_row_other_triggers">Other triggers</string>
     <string name="editor_shortcut_counter_padded">With leading zeros</string>
     <string name="editor_shortcut_counter_plain">From 1</string>
@@ -266,4 +263,6 @@
         <item quantity="one">%1$d trigger</item>
         <item quantity="other">%1$d triggers</item>
     </plurals>
+    <string name="editor_hook_save_only">Only save, do not write it</string>
+    <string name="editor_hook_save_only_body">The shortcut disappears and the text goes only to the note.</string>
 </resources>

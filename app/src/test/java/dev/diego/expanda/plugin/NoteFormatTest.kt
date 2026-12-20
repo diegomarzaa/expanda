@@ -82,4 +82,11 @@ class NoteFormatTest {
         assertEquals("- ab\n", NoteFormat.remove("- ab\n- a", "- a"))
         assertNull(NoteFormat.remove("- ab\n", "- a"))
     }
+
+    @Test
+    fun `shared links keep their page title`() {
+        assertEquals("[A (b) c](https://x.org/1)", NoteFormat.fromShare(" https://x.org/1 ", "A [b]\nc"))
+        assertEquals("see https://x.org", NoteFormat.fromShare("see https://x.org", "Title"))
+        assertEquals("https://x.org", NoteFormat.fromShare("https://x.org", null))
+    }
 }

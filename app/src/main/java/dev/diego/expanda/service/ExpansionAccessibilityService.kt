@@ -276,7 +276,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
             val paletteTrigger = settings.commandPaletteTrigger.trim()
                 .takeIf { pluginRegistry.isEnabled(BuiltInPlugins.COMMAND_PALETTE) }
                 .orEmpty()
-            val matchedOverlayTrigger = listOf(paletteTrigger, searchTrigger)
+            val noteTriggers = noteTargets().filter { it.trigger.isNotBlank() }.associateBy { it.trigger.trim() }
+            val matchedOverlayTrigger = (listOf(paletteTrigger, searchTrigger) + noteTriggers.keys)
                 .filter(String::isNotEmpty)
                 .sortedByDescending(String::length)
                 .firstOrNull { trig ->
@@ -284,6 +285,18 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 }
             if (matchedOverlayTrigger != null) {
                 hideSuggestions()
+                val noteTarget = noteTriggers[matchedOverlayTrigger]
+                    ?.takeIf { matchedOverlayTrigger != paletteTrigger && matchedOverlayTrigger != searchTrigger }
+                if (noteTarget != null) {
+                    val from = cursor - matchedOverlayTrigger.length
+                    val clean = text.removeRange(from, cursor)
+                    if (setFieldText(node, text, clean, from, from, settings)) {
+                        lastAppliedText = clean
+                        lastAppliedAt = SystemClock.elapsedRealtime()
+                    }
+                    showQuickNoteOverlay(settings, targetId = noteTarget.id)
+                    return
+                }
                 @Suppress("DEPRECATION")
                 showCommandPaletteOverlay(
                     node = AccessibilityNodeInfo.obtain(node),
@@ -464,12 +477,18 @@ class ExpansionAccessibilityService : AccessibilityService() {
             // Preserve the trigger if the clipboard is private or still inaccessible.
             return false
         }
-        val (replacement, relativeCursor) = if (hasMarkers) {
+        val (output, outputCursor) = if (hasMarkers) {
             substituteClipboardMarkers(inserted, applied.cursor - match.replaceFrom, clipboardText.orEmpty())
         } else {
             inserted to (applied.cursor - match.replaceFrom)
         }
-        val finalText = if (hasMarkers) {
+        val noteTarget = noteTargetOf(match.match)
+        val saveOnly = match.match.captureOnly && noteTarget != null && output.isNotBlank()
+        // Saved before touching the field: what the user wrote must survive even if the app rejects the edit.
+        if (saveOnly && noteTarget != null) saveNote(output, noteTarget, settings)
+        val replacement = if (saveOnly) "" else output
+        val relativeCursor = if (saveOnly) 0 else outputCursor
+        val finalText = if (hasMarkers || saveOnly) {
             originalText.replaceRange(match.replaceFrom, match.replaceTo, replacement)
         } else applied.text
         val finalCursor = match.replaceFrom + relativeCursor
@@ -519,14 +538,14 @@ class ExpansionAccessibilityService : AccessibilityService() {
             }
         }
         // Optional Quick Capture hook attached to match
-        val noteTarget = noteTargetOf(match.match)
-        if (noteTarget != null && replacement.isNotBlank()) saveNote(replacement, noteTarget, settings)
+        if (noteTarget != null && !saveOnly && replacement.isNotBlank()) saveNote(replacement, noteTarget, settings)
 
         // ── book-keeping ────────────────────────────────────────────────
         val restoredText = originalText.replaceRange(
             match.replaceFrom, match.replaceTo, match.matchedText,
         )
-        reversibleExpansion = if (settings.undoExpansionOnBackspace) {
+        // A note that was only saved is undone from its notice; Backspace must not bring the trigger back.
+        reversibleExpansion = if (settings.undoExpansionOnBackspace && !saveOnly) {
             ReversibleExpansion(
                 anchor = createSuggestionAnchor(node, packageName),
                 appliedText = finalText,

@@ -6,6 +6,8 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Save notes from anywhere.** Use “Save to notes” on selected text or in Share, add a New note button to quick settings, or give each destination its own shortcut.
+- **Snippets that only save.** A snippet can now send its text to a note without writing it in the app. The Quick notes snippet pack works this way.
 - **Optional Backspace undo** in Settings → Expansion. Turn it off to keep Backspace deleting normally after an expansion. It stays on by default and is included in backups. Contributed by `@rorotheworld` ([#22](https://github.com/diegomarzaa/expanda/pull/22)).
 - **Espanso files from the Snippets tab.** A button next to + opens your YAML files directly.
 

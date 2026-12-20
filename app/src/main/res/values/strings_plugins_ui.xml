@@ -175,4 +175,17 @@
     <string name="qn_delete">Delete destination</string>
     <string name="qn_delete_title">Delete “%1$s”?</string>
     <string name="qn_delete_body">Notes you already saved are kept. Snippets that use it will save to the main destination.</string>
+    <string name="qn_use_selection">In the selected text menu</string>
+    <string name="qn_use_selection_body">Select text in any app and choose “Save to notes”.</string>
+    <string name="qn_use_share">In Share</string>
+    <string name="qn_use_share_body">Share text or a link from another app.</string>
+    <string name="qn_use_tile">In quick settings</string>
+    <string name="qn_use_tile_body">The “New note” button in the panel that slides down from the top.</string>
+    <string name="qn_tile_label">New note</string>
+    <string name="qn_menu_label">Save to notes</string>
+    <string name="qn_turned_off">Quick notes are off. Turn them on in Expanda → Plugins.</string>
+    <string name="qn_trigger">Shortcut</string>
+    <string name="qn_trigger_label">Shortcut (optional)</string>
+    <string name="qn_trigger_help">Type it in any app to write a note for this destination.</string>
+    <string name="qn_trigger_taken">It clashes with another shortcut or snippet.</string>
 </resources>

@@ -1,6 +1,7 @@
 package dev.diego.expanda.ui.notes
 
 import android.content.Intent
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
@@ -59,6 +63,8 @@ import dev.diego.expanda.ui.MainViewModel
 import dev.diego.expanda.ui.localFolderName
 import dev.diego.expanda.ui.settings.SettingsRow
 import dev.diego.expanda.ui.settings.SettingsSectionTitle
+import dev.diego.expanda.ui.settings.SettingsSwitchRow
+import dev.diego.expanda.service.QuickNoteTileService
 import java.io.File
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +82,7 @@ internal fun QuickNotesPanel(
     snackbarHostState: SnackbarHostState,
     /** Null while the command palette is off or has no trigger. */
     paletteTrigger: String?,
+    reservedTriggers: Collection<String>,
     onOpenPalette: () -> Unit,
 ) {
     val resources = LocalResources.current
@@ -83,6 +90,8 @@ internal fun QuickNotesPanel(
     val targets by viewModel.captureTargets.collectAsState()
     val recent by viewModel.recentNotes.collectAsState()
     val packs by viewModel.snippetPackCatalog.collectAsState()
+    val menus by viewModel.noteMenus.collectAsState()
+    val context = LocalContext.current
     // Holds the id being edited, or NEW_DESTINATION.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var openNoteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -152,6 +161,31 @@ internal fun QuickNotesPanel(
             )
         }
 
+        SettingsSwitchRow(
+            icon = Icons.Default.TextFields,
+            title = stringResource(R.string.qn_use_selection),
+            summary = stringResource(R.string.qn_use_selection_body),
+            checked = menus.selectedText,
+            onCheckedChange = { viewModel.setNoteMenus(menus.copy(selectedText = it)) },
+        )
+        SettingsSwitchRow(
+            icon = Icons.Default.Share,
+            title = stringResource(R.string.qn_use_share),
+            summary = stringResource(R.string.qn_use_share_body),
+            checked = menus.share,
+            onCheckedChange = { viewModel.setNoteMenus(menus.copy(share = it)) },
+        )
+        SettingsRow(
+            icon = Icons.Default.Dashboard,
+            title = stringResource(R.string.qn_use_tile),
+            summary = stringResource(R.string.qn_use_tile_body),
+            trailing = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                { TextButton(onClick = { QuickNoteTileService.requestAdd(context) }) { Text(stringResource(R.string.qn_add)) } }
+            } else {
+                null
+            },
+        )
+
         SettingsSectionTitle(stringResource(R.string.qn_section_destinations))
         targets.forEachIndexed { index, target ->
             SettingsRow(
@@ -202,6 +236,7 @@ internal fun QuickNotesPanel(
         DestinationEditor(
             initial = targets.firstOrNull { it.id == id },
             targets = targets,
+            reservedTriggers = reservedTriggers,
             onDismiss = { editing = null },
             onSave = { updated ->
                 viewModel.saveCaptureTargets(updated)
@@ -295,7 +330,8 @@ internal fun DestinationChips(targets: List<CaptureTargetConfig>, selectedId: St
 @Composable
 internal fun destinationSummary(target: CaptureTargetConfig): String {
     val path = remember(target.fileNameTemplate) { NoteFormat.filePath(target.fileNameTemplate, LocalDateTime.now()) }
-    return folderLabel(target.treeUri) + " · " + path
+    val place = folderLabel(target.treeUri) + " · " + path
+    return if (target.trigger.isBlank()) place else "${target.trigger}  →  $place"
 }
 
 @Composable

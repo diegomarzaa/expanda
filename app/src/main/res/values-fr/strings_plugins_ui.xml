@@ -175,4 +175,17 @@
     <string name="qn_delete">Supprimer la destination</string>
     <string name="qn_delete_title">Supprimer « %1$s » ?</string>
     <string name="qn_delete_body">Les notes déjà enregistrées sont conservées. Les snippets qui l\'utilisent enregistreront dans la destination principale.</string>
+    <string name="qn_use_selection">Dans le menu du texte sélectionné</string>
+    <string name="qn_use_selection_body">Sélectionnez du texte dans une app et choisissez « Enregistrer en note ».</string>
+    <string name="qn_use_share">Dans Partager</string>
+    <string name="qn_use_share_body">Partagez du texte ou un lien depuis une autre app.</string>
+    <string name="qn_use_tile">Dans les réglages rapides</string>
+    <string name="qn_use_tile_body">Le bouton « Nouvelle note » du panneau qui s\'ouvre depuis le haut.</string>
+    <string name="qn_tile_label">Nouvelle note</string>
+    <string name="qn_menu_label">Enregistrer en note</string>
+    <string name="qn_turned_off">Les notes rapides sont désactivées. Activez-les dans Expanda → Plugins.</string>
+    <string name="qn_trigger">Raccourci</string>
+    <string name="qn_trigger_label">Raccourci (facultatif)</string>
+    <string name="qn_trigger_help">Tapez-le dans n\'importe quelle app pour écrire une note ici.</string>
+    <string name="qn_trigger_taken">Il entre en conflit avec un autre raccourci ou snippet.</string>
 </resources>

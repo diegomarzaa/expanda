@@ -15,7 +15,8 @@ object CaptureTargetJson {
                     .put("fileNameTemplate", target.fileNameTemplate)
                     .put("format", target.format)
                     .put("placement", target.placement.name)
-                    .put("heading", target.heading),
+                    .put("heading", target.heading)
+                    .put("trigger", target.trigger),
             )
         }
     }
@@ -33,6 +34,7 @@ object CaptureTargetJson {
             },
             placement = NotePlacement.entries.firstOrNull { it.name == item.optString("placement") } ?: NotePlacement.END,
             heading = item.optString("heading"),
+            trigger = item.optString("trigger"),
         )
     }.distinctBy(CaptureTargetConfig::id)
 }

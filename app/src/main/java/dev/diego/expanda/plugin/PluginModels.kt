@@ -80,4 +80,9 @@ data class CaptureTargetConfig(
     val placement: NotePlacement = NotePlacement.END,
     /** Heading that receives the notes when [placement] is [NotePlacement.HEADING]. */
     val heading: String = "",
+    /** Typing this in any app opens a note box for this destination. Empty means none. */
+    val trigger: String = "",
 )
+
+/** System menus where "Save to notes" is offered. */
+data class NoteMenus(val selectedText: Boolean = true, val share: Boolean = true)

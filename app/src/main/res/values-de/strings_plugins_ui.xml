@@ -175,4 +175,17 @@
     <string name="qn_delete">Ziel löschen</string>
     <string name="qn_delete_title">„%1$s“ löschen?</string>
     <string name="qn_delete_body">Bereits gespeicherte Notizen bleiben erhalten. Snippets, die es nutzen, speichern ins Standardziel.</string>
+    <string name="qn_use_selection">Im Menü für markierten Text</string>
+    <string name="qn_use_selection_body">Markiere Text in einer App und wähle „In Notizen speichern“.</string>
+    <string name="qn_use_share">Unter Teilen</string>
+    <string name="qn_use_share_body">Teile Text oder einen Link aus einer anderen App.</string>
+    <string name="qn_use_tile">In den Schnelleinstellungen</string>
+    <string name="qn_use_tile_body">Die Taste „Neue Notiz“ im Feld, das du von oben öffnest.</string>
+    <string name="qn_tile_label">Neue Notiz</string>
+    <string name="qn_menu_label">In Notizen speichern</string>
+    <string name="qn_turned_off">Schnelle Notizen sind aus. Schalte sie unter Expanda → Plugins ein.</string>
+    <string name="qn_trigger">Kürzel</string>
+    <string name="qn_trigger_label">Kürzel (optional)</string>
+    <string name="qn_trigger_help">Tippe es in einer App, um eine Notiz für dieses Ziel zu schreiben.</string>
+    <string name="qn_trigger_taken">Es kollidiert mit einem anderen Kürzel oder Snippet.</string>
 </resources>
