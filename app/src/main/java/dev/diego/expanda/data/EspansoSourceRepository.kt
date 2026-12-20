@@ -81,13 +81,14 @@ class EspansoSourceRepository(
     )
 
     suspend fun initialize() = withContext(io) {
-        settings.awaitLoaded()
         mutation.withLock {
+            val currentSettings = settings.currentSettings()
             recoverInterruptedSnapshotIfNeeded()
             root.mkdirs()
             mutableCanUndoLastImport.value = undoFile.exists()
-            val linked = linkedUri()
+            val linked = currentSettings.espansoFolderUri?.let(Uri::parse)
             var sourceFiles = if (linked == null) {
+                mutableWorkspace.value = SourceWorkspaceState(linked = false)
                 readInternalFiles()
             } else {
                 runCatching { EspansoFolderAccess.read(context, linked) }
@@ -113,7 +114,7 @@ class EspansoSourceRepository(
                     }
                     .getOrElse { readInternalFiles() }
             }
-            val firstMigration = !settings.settings.value.legacyMigrationCompleted
+            val firstMigration = !currentSettings.legacyMigrationCompleted
             if (firstMigration && linked == null) {
                 sourceFiles = migrateLegacySyntaxInFiles(sourceFiles, null)
             }
@@ -128,7 +129,7 @@ class EspansoSourceRepository(
                 val legacyOnly = firstMigration && sourceFiles.isEmpty()
                 val encoded = EspansoYamlCodec.encode(
                     if (legacyOnly) migrateLegacyMatches(unbacked) else splitTriggers(unbacked),
-                    settings.settings.value.globalVariables,
+                    currentSettings.globalVariables,
                 )
                 check(encoded.issues.none { it.severity == CompatibilitySeverity.ERROR }) {
                     "Could not safely migrate all local snippets. SQLite was left intact."
@@ -161,7 +162,7 @@ class EspansoSourceRepository(
             val createdBase = ensured.second
             val fingerprint = computeFingerprint(sourceFiles)
             val alreadyFresh = unbacked.isEmpty() && !createdBase &&
-                fingerprint == settings.settings.value.lastWorkspaceFingerprint &&
+                fingerprint == currentSettings.lastWorkspaceFingerprint &&
                 matches.matches.value.isNotEmpty()
             if (!alreadyFresh) {
                 rebuildProjection(sourceFiles)
@@ -767,7 +768,7 @@ class EspansoSourceRepository(
         )
     }
 
-    private fun readAuthoritative(): List<EspansoSourceFile> = linkedUri()?.let { uri ->
+    private suspend fun readAuthoritative(): List<EspansoSourceFile> = linkedUri()?.let { uri ->
         normalize(EspansoFolderAccess.read(context, uri))
     } ?: readInternalFiles()
 
@@ -1153,7 +1154,7 @@ class EspansoSourceRepository(
         current.filterNot { old -> incoming.any { it.relativePath == old.relativePath } } + incoming
         ).sortedBy(EspansoSourceFile::relativePath)
 
-    private fun linkedUri(): Uri? = settings.settings.value.espansoFolderUri?.let(Uri::parse)
+    private suspend fun linkedUri(): Uri? = settings.currentSettings().espansoFolderUri?.let(Uri::parse)
 
     private fun readInternalFiles(): List<EspansoSourceFile> {
         if (!root.exists()) return emptyList()
@@ -1310,14 +1311,15 @@ class EspansoSourceRepository(
         val workspace: String,
     )
 
-    private fun saveUndoSnapshotLocked(
+    private suspend fun saveUndoSnapshotLocked(
         current: List<EspansoSourceFile>,
         sourceName: String,
         expectedFingerprint: String? = null,
     ) {
+        val currentSettings = settings.currentSettings()
         val payload = JSONObject().apply {
             put("sourceName", sourceName)
-            put("workspace", linkedUri()?.toString().orEmpty())
+            put("workspace", currentSettings.espansoFolderUri.orEmpty())
             put("expectedFingerprint", expectedFingerprint.orEmpty())
             put("files", JSONArray().apply {
                 current.forEach { file ->
@@ -1327,7 +1329,7 @@ class EspansoSourceRepository(
                     })
                 }
             })
-            put("globals", TemplateVariableJsonCodec.toJsonArray(settings.settings.value.globalVariables))
+            put("globals", TemplateVariableJsonCodec.toJsonArray(currentSettings.globalVariables))
             put("counters", JSONObject().apply {
                 matches.readCounters().forEach { (k, v) -> put(k, v) }
             })

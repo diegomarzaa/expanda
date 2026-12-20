@@ -40,6 +40,8 @@ data class AppSettings(
     val statisticsEnabled: Boolean = true,
     val hapticFeedback: Boolean = false,
     val pasteFallbackEnabled: Boolean = false,
+    /** Pressing Backspace right after an expansion restores the original shortcut. */
+    val undoExpansionOnBackspace: Boolean = true,
     val suggestionEnabled: Boolean = true,
     val suggestionShowActions: Boolean = true,
     val matchFromBeginning: Boolean = true,
@@ -95,7 +97,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         }
     }
 
-    val settings: StateFlow<AppSettings> = store.data.map { values ->
+    private val persistedSettings = store.data.map { values ->
         AppSettings(
             expansionEnabled = values[Keys.ENABLED] ?: true,
             consentAccepted = values[Keys.CONSENT] ?: false,
@@ -119,6 +121,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             statisticsEnabled = values[Keys.STATISTICS] ?: true,
             hapticFeedback = values[Keys.HAPTIC] ?: false,
             pasteFallbackEnabled = values[Keys.PASTE_FALLBACK] ?: false,
+            undoExpansionOnBackspace = values[Keys.UNDO_ON_BACKSPACE] ?: true,
             suggestionEnabled = values[Keys.SUGGESTIONS] ?: true,
             suggestionShowActions = values[Keys.SUGGESTION_SHOW_ACTIONS] ?: true,
             matchFromBeginning = values[Keys.MATCH_BEGINNING] ?: true,
@@ -140,9 +143,14 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             lastWorkspaceFingerprint = values[Keys.LAST_WORKSPACE_FINGERPRINT].orEmpty(),
             espansoFolderUri = values[Keys.ESPANSO_FOLDER_URI]?.takeIf(String::isNotBlank),
         )
-    }.onEach { loaded.value = true }
+    }
+
+    val settings: StateFlow<AppSettings> = persistedSettings.onEach { loaded.value = true }
         // Never start background clipboard collection before the persisted preference arrives.
         .stateIn(scope, SharingStarted.Eagerly, AppSettings(clipboardHistoryEnabled = false))
+
+    /** One-shot storage operations must observe completed writes, independently of the UI collector. */
+    suspend fun currentSettings(): AppSettings = persistedSettings.first()
 
     suspend fun awaitLoaded() {
         loaded.filter { it }.first()
@@ -176,6 +184,9 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setStatisticsEnabled(enabled: Boolean) = store.edit { it[Keys.STATISTICS] = enabled }
     suspend fun setHapticFeedback(enabled: Boolean) = store.edit { it[Keys.HAPTIC] = enabled }
     suspend fun setPasteFallbackEnabled(enabled: Boolean) = store.edit { it[Keys.PASTE_FALLBACK] = enabled }
+    suspend fun setUndoExpansionOnBackspace(enabled: Boolean) = store.edit {
+        it[Keys.UNDO_ON_BACKSPACE] = enabled
+    }
     suspend fun setSuggestionEnabled(enabled: Boolean) = store.edit { it[Keys.SUGGESTIONS] = enabled }
     suspend fun setSuggestionShowActions(enabled: Boolean) = store.edit { it[Keys.SUGGESTION_SHOW_ACTIONS] = enabled }
     suspend fun setMatchFromBeginning(enabled: Boolean) = store.edit { it[Keys.MATCH_BEGINNING] = enabled }
@@ -261,6 +272,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val STATISTICS = booleanPreferencesKey("statistics")
         val HAPTIC = booleanPreferencesKey("haptic_feedback")
         val PASTE_FALLBACK = booleanPreferencesKey("paste_fallback")
+        val UNDO_ON_BACKSPACE = booleanPreferencesKey("undo_expansion_on_backspace")
         val SUGGESTIONS = booleanPreferencesKey("suggestions")
         val SUGGESTION_SHOW_ACTIONS = booleanPreferencesKey("suggestion_show_actions")
         val MATCH_BEGINNING = booleanPreferencesKey("match_beginning")
@@ -295,6 +307,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         values[Keys.STATISTICS] = snapshot.statisticsEnabled
         values[Keys.HAPTIC] = snapshot.hapticFeedback
         values[Keys.PASTE_FALLBACK] = snapshot.pasteFallbackEnabled
+        values[Keys.UNDO_ON_BACKSPACE] = snapshot.undoExpansionOnBackspace
         values[Keys.SUGGESTIONS] = snapshot.suggestionEnabled
         values[Keys.SUGGESTION_SHOW_ACTIONS] = snapshot.suggestionShowActions
         values[Keys.MATCH_BEGINNING] = snapshot.matchFromBeginning

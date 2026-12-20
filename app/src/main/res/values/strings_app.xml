@@ -161,6 +161,8 @@
     <string name="ui_page_general">General</string>
     <string name="ui_paste_fallback_summary">Some editors reject direct replacement. Expanda then uses the clipboard briefly and restores it.</string>
     <string name="ui_paste_fallback_title">Paste through the clipboard if a field rejects the text</string>
+    <string name="ui_undo_expansion_title">Undo expansion on backspace</string>
+    <string name="ui_undo_expansion_summary">Pressing Backspace right after an expansion restores the original shortcut.</string>
     <string name="ui_pause_hour">Pause for one hour</string>
     <string name="ui_pause_summary">Expansion stays off for one hour.</string>
     <string name="ui_paused_summary">Expansion is paused.</string>
@@ -198,6 +200,8 @@
     <string name="ui_selection_hint">Tip: long-press a snippet to select several.</string>
     <string name="ui_service_off_body">Turn on Expanda in Accessibility to expand text in other apps.</string>
     <string name="ui_service_off_title">Expansion is off</string>
+    <string name="ui_service_disconnected_body">Service disconnected. Turn Expanda off and on in Accessibility.</string>
+    <string name="ui_service_disconnected_title">Service disconnected</string>
     <string name="ui_service_on_body">Expanda can expand text in other apps.</string>
     <string name="ui_service_status_title">Expansion in other apps</string>
     <string name="ui_snack_examples_failed">Could not add example snippets</string>

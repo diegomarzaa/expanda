@@ -59,7 +59,10 @@ object ExpansionUndoPolicy {
         activeAnchor: SuggestionAnchor,
         text: String,
         cursor: Int,
+        enabled: Boolean = true,
     ): ExpansionUndoDecision {
+        // The setting is off: never restore, and drop any pending undo state.
+        if (!enabled) return ExpansionUndoDecision.Clear
         if (!sameEditor(state.anchor, activeAnchor)) {
             return ExpansionUndoDecision.Clear
         }

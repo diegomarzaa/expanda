@@ -161,6 +161,8 @@
     <string name="ui_page_general">General</string>
     <string name="ui_paste_fallback_summary">Algunos editores rechazan el reemplazo directo. Expanda usa el portapapeles un momento y luego lo restaura.</string>
     <string name="ui_paste_fallback_title">Pegar con el portapapeles si un campo rechaza el texto</string>
+    <string name="ui_undo_expansion_title">Deshacer expansión con retroceso</string>
+    <string name="ui_undo_expansion_summary">Pulsar Retroceso justo después de una expansión restaura el atajo original.</string>
     <string name="ui_pause_hour">Pausar durante una hora</string>
     <string name="ui_pause_summary">La expansión queda desactivada durante una hora.</string>
     <string name="ui_paused_summary">La expansión está en pausa.</string>
@@ -198,6 +200,8 @@
     <string name="ui_selection_hint">Consejo: mantén pulsado un snippet para seleccionar varios.</string>
     <string name="ui_service_off_body">Activa Expanda en Accesibilidad para expandir texto en otras apps.</string>
     <string name="ui_service_off_title">La expansión está desactivada</string>
+    <string name="ui_service_disconnected_body">Servicio desconectado. Desactiva y activa Expanda en Accesibilidad.</string>
+    <string name="ui_service_disconnected_title">Servicio desconectado</string>
     <string name="ui_service_on_body">Expanda puede expandir texto en otras apps.</string>
     <string name="ui_service_status_title">Expansión en otras apps</string>
     <string name="ui_snack_examples_failed">No se pudieron añadir los snippets de ejemplo</string>

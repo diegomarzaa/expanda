@@ -15,11 +15,14 @@ import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.data.SourceWorkspaceState
+import dev.diego.expanda.service.ExpansionAccessibilityService
 import dev.diego.expanda.ui.MainUiState
 import dev.diego.expanda.ui.MainViewModel
 
@@ -60,12 +63,14 @@ fun SettingsScreen(
     onPageChange: (SettingsPage) -> Unit,
     actions: SettingsActions,
 ) {
+    val serviceConnected by ExpansionAccessibilityService.isConnected.collectAsState()
     BackHandler(enabled = page != SettingsPage.ROOT) { onPageChange(SettingsPage.ROOT) }
 
     if (page == SettingsPage.ROOT) {
         SettingsCategoryList(
             state = state,
             serviceEnabled = serviceEnabled,
+            serviceConnected = serviceConnected,
             onOpen = onPageChange,
             onOpenAbout = actions.openAbout,
         )
@@ -80,6 +85,7 @@ fun SettingsScreen(
                     state = state,
                     viewModel = viewModel,
                     serviceEnabled = serviceEnabled,
+                    serviceConnected = serviceConnected,
                     backgroundAllowed = backgroundAllowed,
                     actions = actions,
                 )
@@ -109,6 +115,7 @@ fun SettingsScreen(
 private fun SettingsCategoryList(
     state: MainUiState,
     serviceEnabled: Boolean,
+    serviceConnected: Boolean,
     onOpen: (SettingsPage) -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -117,7 +124,11 @@ private fun SettingsCategoryList(
             icon = Icons.Default.Settings,
             title = stringResource(R.string.ui_page_general),
             summary = stringResource(
-                if (serviceEnabled) R.string.ui_summary_service_on else R.string.ui_summary_service_off,
+                when {
+                    !serviceEnabled -> R.string.ui_summary_service_off
+                    !serviceConnected -> R.string.ui_service_disconnected_title
+                    else -> R.string.ui_summary_service_on
+                },
             ),
             onClick = { onOpen(SettingsPage.GENERAL) },
         )

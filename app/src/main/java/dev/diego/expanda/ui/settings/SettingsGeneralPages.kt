@@ -38,6 +38,7 @@ fun GeneralSettingsPage(
     state: MainUiState,
     viewModel: MainViewModel,
     serviceEnabled: Boolean,
+    serviceConnected: Boolean,
     backgroundAllowed: Boolean,
     actions: SettingsActions,
 ) {
@@ -53,11 +54,17 @@ fun GeneralSettingsPage(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            stringResource(if (serviceEnabled) R.string.ui_service_on_body else R.string.ui_service_off_body),
+            stringResource(
+                when {
+                    !serviceEnabled -> R.string.ui_service_off_body
+                    !serviceConnected -> R.string.ui_service_disconnected_body
+                    else -> R.string.ui_service_on_body
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!serviceEnabled) {
+        if (!serviceEnabled || !serviceConnected) {
             Button(onClick = actions.openAccessibility, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_open_accessibility))
             }
@@ -147,5 +154,12 @@ fun ExpansionSettingsPage(state: MainUiState, viewModel: MainViewModel) {
         summary = stringResource(R.string.ui_paste_fallback_summary),
         checked = state.settings.pasteFallbackEnabled,
         onCheckedChange = viewModel::setPasteFallbackEnabled,
+    )
+    SettingsSwitchRow(
+        icon = Icons.Default.Keyboard,
+        title = stringResource(R.string.ui_undo_expansion_title),
+        summary = stringResource(R.string.ui_undo_expansion_summary),
+        checked = state.settings.undoExpansionOnBackspace,
+        onCheckedChange = viewModel::setUndoExpansionOnBackspace,
     )
 }

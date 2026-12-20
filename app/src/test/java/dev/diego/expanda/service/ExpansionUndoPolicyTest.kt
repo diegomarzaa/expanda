@@ -75,6 +75,19 @@ class ExpansionUndoPolicyTest {
         )
     }
 
+    @Test fun `disabled undo clears state instead of restoring`() {
+        assertEquals(
+            ExpansionUndoDecision.Clear,
+            ExpansionUndoPolicy.backspaceDecision(
+                state,
+                anchor,
+                "Before expanded text",
+                20,
+                enabled = false,
+            ),
+        )
+    }
+
     @Test fun `first delimiter after undo is suppressed exactly once`() {
         val match = ExpansionMatch(
             match = TextMatch(

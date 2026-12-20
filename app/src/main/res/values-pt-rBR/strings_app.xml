@@ -161,6 +161,8 @@
     <string name="ui_page_general">Geral</string>
     <string name="ui_paste_fallback_summary">Alguns editores recusam a substituição direta. O Expanda então usa a área de transferência por um momento e a restaura.</string>
     <string name="ui_paste_fallback_title">Colar pela área de transferência se um campo recusar o texto</string>
+    <string name="ui_undo_expansion_title">Desfazer expansão com Backspace</string>
+    <string name="ui_undo_expansion_summary">Pressionar Backspace logo após uma expansão restaura o atalho original.</string>
     <string name="ui_pause_hour">Pausar por uma hora</string>
     <string name="ui_pause_summary">A expansão fica desligada por uma hora.</string>
     <string name="ui_paused_summary">A expansão está pausada.</string>
@@ -198,6 +200,8 @@
     <string name="ui_selection_hint">Dica: toque e segure um snippet para selecionar vários.</string>
     <string name="ui_service_off_body">Ative o Expanda na Acessibilidade para expandir texto em outros apps.</string>
     <string name="ui_service_off_title">A expansão está desligada</string>
+    <string name="ui_service_disconnected_body">Serviço desconectado. Desative e ative o Expanda em Acessibilidade.</string>
+    <string name="ui_service_disconnected_title">Serviço desconectado</string>
     <string name="ui_service_on_body">O Expanda pode expandir texto em outros apps.</string>
     <string name="ui_service_status_title">Expansão em outros apps</string>
     <string name="ui_snack_examples_failed">Não foi possível adicionar os snippets de exemplo</string>

@@ -60,6 +60,23 @@ class BackupCodecTest {
         assertFalse(root.getJSONObject("settings").has("suggestionPositionX"))
     }
 
+    @Test fun `undo on backspace round-trips and defaults to true for older backups`() {
+        val original = TextMatch(triggers = listOf(MatchTrigger("/x")), replacements = listOf("hello"))
+        val off = AppSettings(undoExpansionOnBackspace = false)
+        val encodedOff = BackupCodec.encode(listOf(original), off, BackupCodec.ActionSnapshot())
+        assertEquals(false, BackupCodec.decodeWithGlobals(encodedOff).settings?.undoExpansionOnBackspace)
+
+        val on = AppSettings(undoExpansionOnBackspace = true)
+        val encodedOn = BackupCodec.encode(listOf(original), on, BackupCodec.ActionSnapshot())
+        assertEquals(true, BackupCodec.decodeWithGlobals(encodedOn).settings?.undoExpansionOnBackspace)
+
+        // Simulate an older backup that predates the setting.
+        val legacyRoot = JSONObject(encodedOn)
+        legacyRoot.getJSONObject("settings").remove("undoExpansionOnBackspace")
+        val decodedLegacy = BackupCodec.decodeWithGlobals(legacyRoot.toString())
+        assertEquals(true, decodedLegacy.settings?.undoExpansionOnBackspace)
+    }
+
     @Test fun `v1 backup is adapted to canonical model`() {
         val json = """
             {

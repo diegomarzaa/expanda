@@ -161,6 +161,8 @@
     <string name="ui_page_general">Général</string>
     <string name="ui_paste_fallback_summary">Certains éditeurs refusent le remplacement direct. Expanda utilise brièvement le presse-papiers puis le restaure.</string>
     <string name="ui_paste_fallback_title">Coller via le presse-papiers si un champ refuse le texte</string>
+    <string name="ui_undo_expansion_title">Annuler le développement avec Retour arrière</string>
+    <string name="ui_undo_expansion_summary">Appuyer sur Retour arrière juste après un développement restaure le raccourci d\'origine.</string>
     <string name="ui_pause_hour">Mettre en pause pendant une heure</string>
     <string name="ui_pause_summary">L\'expansion reste désactivée pendant une heure.</string>
     <string name="ui_paused_summary">L\'expansion est en pause.</string>
@@ -198,6 +200,8 @@
     <string name="ui_selection_hint">Astuce : appuyez longuement sur un snippet pour en sélectionner plusieurs.</string>
     <string name="ui_service_off_body">Activez Expanda dans l\'accessibilité pour développer le texte dans les autres apps.</string>
     <string name="ui_service_off_title">L\'expansion est désactivée</string>
+    <string name="ui_service_disconnected_body">Service déconnecté. Désactivez puis réactivez Expanda dans les paramètres d’accessibilité.</string>
+    <string name="ui_service_disconnected_title">Service déconnecté</string>
     <string name="ui_service_on_body">Expanda peut développer le texte dans les autres apps.</string>
     <string name="ui_service_status_title">Expansion dans les autres apps</string>
     <string name="ui_snack_examples_failed">Impossible d\'ajouter les snippets d\'exemple</string>

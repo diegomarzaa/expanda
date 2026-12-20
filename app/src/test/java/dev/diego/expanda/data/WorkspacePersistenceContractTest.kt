@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -224,6 +226,43 @@ class WorkspacePersistenceContractTest {
 
             sourceRepo.undoLastImport()
             assertEquals("Original", matchRepo.matches.value.first { it.trigger == ":sig" }.replace)
+        }
+    }
+
+    @Test
+    fun `workspace initialization reads persisted settings even when the UI collector is delayed`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // Deliberately never run this dispatcher: file persistence must not depend on UI collection.
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher())
+        val db = ExpandaDatabase(context)
+        val matchRepo = MatchRepository(db, Dispatchers.IO)
+        val settingsRepo = SettingsRepository(context, scope)
+        val sourceRepo = EspansoSourceRepository(context, matchRepo, settingsRepo, Dispatchers.IO)
+        try {
+            withTimeout(10_000) {
+                settingsRepo.clearAllForTest()
+                settingsRepo.markLegacyMigrationCompleted()
+                val root = File(context.filesDir, "espanso-match")
+                root.deleteRecursively()
+                File(context.filesDir, "espanso-match-old").deleteRecursively()
+                root.mkdirs()
+                File(root, "base.yml").writeText("matches:\n  - trigger: \":safe\"\n    replace: \"Keep me\"\n")
+                matchRepo.refresh()
+
+                settingsRepo.setEspansoFolderUri("content://com.android.externalstorage.documents/tree/primary%3ARevoked")
+                assertEquals(null, settingsRepo.settings.value.espansoFolderUri)
+                sourceRepo.initialize()
+                assertTrue(sourceRepo.workspace.value.linked)
+                assertEquals("Keep me", matchRepo.matches.value.first { it.trigger == ":safe" }.replace)
+
+                settingsRepo.reset()
+                sourceRepo.initialize()
+                assertFalse(sourceRepo.workspace.value.linked)
+                assertEquals("Keep me", matchRepo.matches.value.first { it.trigger == ":safe" }.replace)
+            }
+        } finally {
+            scope.cancel()
+            db.close()
         }
     }
 
