@@ -200,6 +200,8 @@
     <string name="ui_selection_hint">Astuce : appuyez longuement sur un snippet pour en sélectionner plusieurs.</string>
     <string name="ui_service_off_body">Activez Expanda dans l\'accessibilité pour développer le texte dans les autres apps.</string>
     <string name="ui_service_off_title">L\'expansion est désactivée</string>
+    <string name="ui_service_disconnected_body">Service déconnecté. Désactivez puis réactivez Expanda dans les paramètres d’accessibilité.</string>
+    <string name="ui_service_disconnected_title">Service déconnecté</string>
     <string name="ui_service_on_body">Expanda peut développer le texte dans les autres apps.</string>
     <string name="ui_service_status_title">Expansion dans les autres apps</string>
     <string name="ui_snack_examples_failed">Impossible d\'ajouter les snippets d\'exemple</string>

@@ -27,6 +27,7 @@ import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.SnippetSortMode
 import dev.diego.expanda.data.ThemeMode
 import dev.diego.expanda.data.TemplateVariable
+import dev.diego.expanda.service.ExpansionAccessibilityService
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -874,6 +875,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Accessibility service: ${if (serviceEnabled) "enabled" else "disabled"}")
+        appendLine("Accessibility connection: ${if (ExpansionAccessibilityService.isConnected.value) "connected" else "disconnected"}")
         appendLine("Background access: ${if (backgroundAllowed) "allowed" else "not allowed"}")
         appendLine("Matches: ${repository.matches.value.size}")
         appendLine("Global variables: ${settingsRepository.settings.value.globalVariables.size}")
