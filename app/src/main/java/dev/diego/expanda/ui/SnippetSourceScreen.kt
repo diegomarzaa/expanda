@@ -368,17 +368,21 @@ internal fun SnippetSourceScreen(
                     supportingText = if (imeVisible) null else { { Text("${draft.text.length} characters") } },
                 )
             }
-            if (!imeVisible) {
+            if (!imeVisible || status?.error == true) {
                 status?.let { current ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
                         color = if (current.error) MaterialTheme.colorScheme.errorContainer
                         else MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = if (current.error) MaterialTheme.colorScheme.onErrorContainer
                         else MaterialTheme.colorScheme.onSecondaryContainer,
                         shape = MaterialTheme.shapes.medium,
                     ) {
-                        Text(current.text, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            current.text,
+                            modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
