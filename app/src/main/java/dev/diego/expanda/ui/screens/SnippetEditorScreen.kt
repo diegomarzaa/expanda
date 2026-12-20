@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
+import dev.diego.expanda.data.CaseMode
 import dev.diego.expanda.data.MatchOptions
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.TemplateSelectionMode
@@ -137,6 +138,8 @@ internal fun SnippetEditorScreen(
     onSaveCaptureTargets: (List<CaptureTargetConfig>) -> Unit = {},
     /** Starts a new snippet that only saves its text in this destination. */
     initialCaptureTargetId: String? = null,
+    /** Capitals rule of a new snippet. */
+    newSnippetCase: CaseMode = CaseMode.ANY,
     /** Triggers already in use, so a new note destination cannot take one of them. */
     reservedTriggers: Collection<String> = emptyList(),
     onSaveImageBytes: ((String, ByteArray) -> Result<String>)? = null,
@@ -176,10 +179,9 @@ internal fun SnippetEditorScreen(
     var instant by remember(initial) {
         mutableStateOf(initial?.options?.activation?.let { it == TriggerActivation.IMMEDIATE } ?: true)
     }
-    var caseSensitive by remember(initial) { mutableStateOf(initial?.options?.caseSensitive ?: true) }
+    var caseMode by remember(initial) { mutableStateOf(initial?.options?.caseMode ?: newSnippetCase) }
     var leftWord by remember(initial) { mutableStateOf(initial?.options?.leftWord ?: false) }
     var rightWord by remember(initial) { mutableStateOf(initial?.options?.rightWord ?: false) }
-    var propagateCase by remember(initial) { mutableStateOf(initial?.options?.propagateCase ?: false) }
     var uppercaseStyle by remember(initial) {
         mutableStateOf(initial?.options?.uppercaseStyle ?: UppercaseStyle.CAPITALIZE)
     }
@@ -239,13 +241,6 @@ internal fun SnippetEditorScreen(
             "Variable type '${variable.type}' is retained but is not executed on Android."
         }
         ).distinct()
-
-    LaunchedEffect(caseSensitive) {
-        if (caseSensitive) propagateCase = false
-    }
-    LaunchedEffect(propagateCase) {
-        if (propagateCase) caseSensitive = false
-    }
 
     val captureCatalog = remember(triggerKind, triggerText) {
         if (triggerKind == TriggerKind.REGEX) regexCaptureCatalog(triggerText) else null
@@ -426,12 +421,10 @@ internal fun SnippetEditorScreen(
         val caseOptions = MatchOptions(
             activation = if (instant) TriggerActivation.IMMEDIATE else TriggerActivation.DELIMITER,
             delimiters = delimiters,
-            caseSensitive = caseSensitive,
             leftWord = leftWord,
             rightWord = rightWord,
-            propagateCase = propagateCase,
             uppercaseStyle = uppercaseStyle,
-        ).normalizedCase()
+        ).withCase(caseMode)
         return (initial ?: TextMatch(
             triggers = listOf(MatchTrigger(triggerText.trim())),
             replacements = replacements,
@@ -514,10 +507,10 @@ internal fun SnippetEditorScreen(
         stringResource(R.string.editor_opt_after_separator)
     }
     val caseSummary = stringResource(
-        when {
-            propagateCase -> R.string.editor_case_copy
-            caseSensitive -> R.string.editor_case_exact
-            else -> R.string.editor_case_any
+        when (caseMode) {
+            CaseMode.COPY -> R.string.editor_case_copy
+            CaseMode.EXACT -> R.string.editor_case_exact
+            CaseMode.ANY -> R.string.editor_case_any
         },
     )
     val appsSummary = when {
@@ -779,12 +772,9 @@ internal fun SnippetEditorScreen(
         }
         EditorPanel.CASE -> EditorBottomSheet(stringResource(R.string.editor_opt_case), { activePanel = null }) {
             CasePanel(
-                caseSensitive = caseSensitive,
-                propagateCase = propagateCase,
-                onCaseModeChanged = { newCaseSensitive, newPropagateCase ->
-                    caseSensitive = newCaseSensitive
-                    propagateCase = newPropagateCase
-                },
+                mode = caseMode,
+                onModeChanged = { caseMode = it },
+                oneLetterTrigger = (otherTriggers.lines() + triggerText).any { it.count(Char::isLetter) == 1 },
                 uppercaseStyle = uppercaseStyle,
                 onUppercaseStyleChanged = { uppercaseStyle = it },
             )

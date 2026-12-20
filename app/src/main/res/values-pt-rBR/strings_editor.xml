@@ -12,7 +12,7 @@
     <string name="editor_capture_preview">Gatilho</string>
     <string name="editor_capture_title_edit">Editar captura regex</string>
     <string name="editor_capture_title_new">Inserir captura regex</string>
-    <string name="editor_case_any">Qualquer</string>
+    <string name="editor_case_any">Qualquer uma</string>
     <string name="editor_case_copy">Copiar as minhas</string>
     <string name="editor_case_exact">Exata</string>
     <string name="editor_choice_help">Cada opção aparece com seu texto. Se você der um valor, ele será inserido no lugar.</string>
@@ -265,4 +265,7 @@
     </plurals>
     <string name="editor_hook_save_only">Só salvar, sem escrever</string>
     <string name="editor_hook_save_only_body">O atalho some e o texto vai só para a nota.</string>
+    <string name="editor_case_any_example">;oi, ;Oi e ;OI escrevem “bom dia”</string>
+    <string name="editor_case_copy_example">;Oi escreve “Bom dia” e ;OI, “BOM DIA”</string>
+    <string name="editor_case_exact_example">Só ;oi funciona, não ;Oi</string>
 </resources>

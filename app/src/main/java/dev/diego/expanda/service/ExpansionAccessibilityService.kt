@@ -2704,7 +2704,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 cursor = cursor,
                 trigger = trigger,
                 browseMode = browseMode,
-                caseSensitive = textMatch.options.caseSensitive,
+                fromBeginning = settingsRepository.settings.value.matchFromBeginning,
             ) ?: run {
                 Log.d(TAG, "applySuggestion: cursor $cursor out of range for text of length ${text.length}")
                 return
@@ -2716,6 +2716,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 replaceTo = range.end,
                 trailingDelimiter = "",
                 matchedText = range.matchedText,
+                caseText = SuggestionApplyLocator.caseText(trigger, range.matchedText),
             )
             if (textMatch.selectionMode == TemplateSelectionMode.MANUAL && textMatch.replacements.size > 1) {
                 @Suppress("DEPRECATION")

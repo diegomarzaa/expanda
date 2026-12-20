@@ -32,6 +32,8 @@ data class AppSettings(
     val customColor: Int = 0xFF6750A4.toInt(),
     val textScale: Float = SettingsRepository.DEFAULT_TEXT_SCALE,
     val snippetSortMode: SnippetSortMode = SnippetSortMode.RECENTLY_EDITED,
+    /** Capitals rule for new snippets. Phone keyboards capitalize on their own, so any capitals work. */
+    val newSnippetCase: CaseMode = CaseMode.ANY,
     val pausedUntil: Long = 0L,
     val globallyExcludedPackages: Set<String> = emptySet(),
     val globalVariables: List<TemplateVariable> = emptyList(),
@@ -110,6 +112,8 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             customColor = values[Keys.CUSTOM_COLOR] ?: 0xFF6750A4.toInt(),
             textScale = (values[Keys.TEXT_SCALE] ?: legacyTextScale(values[Keys.TEXT_SIZE]))
                 .coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
+            newSnippetCase = values[Keys.NEW_SNIPPET_CASE]?.let { runCatching { CaseMode.valueOf(it) }.getOrNull() }
+                ?: CaseMode.ANY,
             snippetSortMode = values[Keys.SNIPPET_SORT]?.let {
                 runCatching { SnippetSortMode.valueOf(it) }.getOrNull()
             } ?: SnippetSortMode.RECENTLY_EDITED,
@@ -169,6 +173,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         it[Keys.TEXT_SCALE] = scale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         it.remove(Keys.TEXT_SIZE)
     }
+    suspend fun setNewSnippetCase(mode: CaseMode) = store.edit { it[Keys.NEW_SNIPPET_CASE] = mode.name }
     suspend fun setSnippetSort(mode: SnippetSortMode) = store.edit { it[Keys.SNIPPET_SORT] = mode.name }
     suspend fun pauseFor(durationMillis: Long) = store.edit {
         it[Keys.PAUSED_UNTIL] = System.currentTimeMillis() + durationMillis
@@ -264,6 +269,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val CUSTOM_COLOR = intPreferencesKey("custom_color")
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val TEXT_SCALE = floatPreferencesKey("text_scale")
+        val NEW_SNIPPET_CASE = stringPreferencesKey("new_snippet_case")
         val SNIPPET_SORT = stringPreferencesKey("snippet_sort")
         val PAUSED_UNTIL = longPreferencesKey("paused_until")
         val EXCLUDED = stringPreferencesKey("globally_excluded_packages")
@@ -300,6 +306,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         values[Keys.CUSTOM_COLOR] = snapshot.customColor
         values[Keys.TEXT_SCALE] = snapshot.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         values.remove(Keys.TEXT_SIZE)
+        values[Keys.NEW_SNIPPET_CASE] = snapshot.newSnippetCase.name
         values[Keys.SNIPPET_SORT] = snapshot.snippetSortMode.name
         values[Keys.EXCLUDED] = snapshot.globallyExcludedPackages.sorted().joinToString(SEPARATOR)
         values[Keys.GLOBAL_VARIABLES] = TemplateVariableJsonCodec.encode(snapshot.globalVariables)

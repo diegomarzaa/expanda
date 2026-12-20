@@ -396,6 +396,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         clipboardRepository.setPinned(id, pinned)
     }
 
+    fun setNewSnippetCase(mode: dev.diego.expanda.data.CaseMode) =
+        viewModelScope.launch { settingsRepository.setNewSnippetCase(mode) }
+
+    /** [onResult] gets how many snippets changed and how many can only be edited from Source. */
+    fun setCaseMode(ids: Set<Long>, mode: dev.diego.expanda.data.CaseMode, onResult: (Result<Pair<Int, Int>>) -> Unit) =
+        viewModelScope.launch { onResult(runCatching { sourceRepository.updateOptions(ids) { it.withCase(mode) } }) }
+
     fun updateTags(ids: Set<Long>, add: Set<String>, remove: Set<String>) = viewModelScope.launch {
         repository.matches.value.filter { it.id in ids }.forEach { match ->
             val removed = match.tags.filterNot { current -> remove.any { it.equals(current, ignoreCase = true) } }

@@ -13,6 +13,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Capitals are easier to choose.** Each option shows an example, new snippets accept any capitals by default, and you can change the rule for many snippets at once. The default is in Settings → Expansion. (#17)
 - **Quick notes have their own screen.** Create snippets that save notes, choose other ways to save, set up destinations and read what you saved. It is in Plugins and in the Snippets menu.
 - **Your notes, your way.** Create as many destinations as you want, each with its folder, file name, format and position in the file. Destinations are now part of full backups; folders have to be chosen again on another phone.
 - **Save a quick note with a snippet.** Type its shortcut and the text goes to your note. A short notice lets you undo it or view the file in your editor. Saving from the `,,` palette is optional and off by default.
@@ -21,6 +22,9 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Tapping a suggestion always removes what you typed, whatever its capitals, also when suggestions search inside shortcuts. (#16)
+- Copied capitals now follow Espanso: `;Ols` capitalizes the first letter and `;OLS` writes everything in capitals.
+- Two snippets whose shortcuts only differ in capitals, such as `;a` and `;A`, no longer ask which one to use.
 - Quick notes no longer risk replacing a file they could not read, and a note that fails to save is kept so you can try again.
 - Quick notes keep tasks as tasks, no longer write the time twice, and go to the destination you pick in the command palette.
 - Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.

@@ -579,6 +579,41 @@ class EspansoSourceRepository(
         }
     }
 
+    /**
+     * Changes the options of many snippets in one write. Snippets that only Source can edit are left
+     * alone. Returns how many changed and how many were left.
+     */
+    suspend fun updateOptions(ids: Set<Long>, transform: (MatchOptions) -> MatchOptions): Pair<Int, Int> = withContext(io) {
+        mutation.withLock {
+            val selected = matches.matches.value.filter { it.id in ids && transform(it.options) != it.options }
+            val paths = selected.mapNotNull { it.sourceFile }.distinct()
+            if (paths.isEmpty()) return@withLock 0 to selected.size
+            var current = emptyList<EspansoSourceFile>()
+            paths.forEach { current = readAuthoritativeForEdit(it) }
+            var changed = 0
+            val updated = paths.map { path ->
+                val original = current.firstOrNull { it.relativePath == path }
+                    ?: throw EspansoFolderAccess.SourceConflictException("'$path' was removed. Sync and try again.")
+                var content = original.content
+                // Replacing an item keeps the position of the others, so the stored indexes stay valid.
+                selected.filter { it.sourceFile == path && it.runsOnAndroid && it.canEditVisually }.forEach { match ->
+                    val index = match.sourceMatchIndex ?: return@forEach
+                    if (EspansoSourceText.visualEditMode(content, index) != SourceEditMode.VISUAL) return@forEach
+                    val encoded = EspansoYamlCodec.encodeMatchItems(
+                        match.copy(options = transform(match.options).normalizedCase()),
+                        strictEspanso = false,
+                    )
+                    if (encoded.issues.any { it.severity == CompatibilitySeverity.ERROR }) return@forEach
+                    content = EspansoSourceText.replaceMatch(content, index, encoded.yaml)
+                    changed++
+                }
+                original.copy(content = content)
+            }.filter { file -> current.first { it.relativePath == file.relativePath }.content != file.content }
+            if (updated.isNotEmpty()) commit(current, merge(current, updated), updated, emptyList())
+            changed to selected.size - changed
+        }
+    }
+
     suspend fun deleteMatch(match: TextMatch) = withContext(io) {
         mutation.withLock {
             val path = match.sourceFile ?: return@withLock matches.delete(match.id)

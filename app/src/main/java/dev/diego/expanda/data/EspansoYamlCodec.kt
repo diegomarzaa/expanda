@@ -469,7 +469,9 @@ object EspansoYamlCodec {
         }
         if (options.propagateCase) {
             base["propagate_case"] = true
-            if (options.uppercaseStyle != UppercaseStyle.CAPITALIZE) {
+            // With one letter Espanso would write everything in capitals unless the style is explicit.
+            val oneLetter = literalTriggers.any { it.count(Char::isLetter) == 1 }
+            if (oneLetter || options.uppercaseStyle != UppercaseStyle.CAPITALIZE) {
                 base["uppercase_style"] = when (options.uppercaseStyle) {
                     UppercaseStyle.CAPITALIZE_WORDS -> "capitalize_words"
                     UppercaseStyle.UPPERCASE -> "uppercase"

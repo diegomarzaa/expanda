@@ -265,4 +265,7 @@
     </plurals>
     <string name="editor_hook_save_only">Only save, do not write it</string>
     <string name="editor_hook_save_only_body">The shortcut disappears and the text goes only to the note.</string>
+    <string name="editor_case_any_example">;hi, ;Hi and ;HI all write “good morning”</string>
+    <string name="editor_case_copy_example">;Hi writes “Good morning” and ;HI writes “GOOD MORNING”</string>
+    <string name="editor_case_exact_example">Only ;hi works, not ;Hi</string>
 </resources>

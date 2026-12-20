@@ -181,7 +181,8 @@ class MatchIndex(
             }
         }
         val maxLen = bestByMatch.values.maxOf { it.typedTrigger.length }
-        return bestByMatch.values.filter { it.typedTrigger.length == maxLen }
+        val longest = bestByMatch.values.filter { it.typedTrigger.length == maxLen }
+        return longest.filter { it.match.hasExactTrigger(it.typedTrigger) }.ifEmpty { longest }
     }
 
     /**

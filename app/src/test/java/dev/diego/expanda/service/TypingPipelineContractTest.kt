@@ -118,7 +118,7 @@ class TypingPipelineContractTest {
 
     @Test
     fun `suggestion locator (#16) replaces case-insensitive prefix and undo policy (#19) handles delimiter regex undo`() {
-        val range = SuggestionApplyLocator.locate("Write to :EM", 12, ":email", browseMode = false, caseSensitive = false)!!
+        val range = SuggestionApplyLocator.locate("Write to :EM", 12, ":email", browseMode = false)!!
         assertEquals(9, range.start)
         assertEquals(12, range.end)
         assertEquals(":EM", range.matchedText)

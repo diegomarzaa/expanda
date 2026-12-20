@@ -147,6 +147,7 @@ object BackupCodec {
         put("colorSchemeMode", settings.colorSchemeMode.name)
         put("customColor", settings.customColor)
         put("textScale", settings.textScale.toDouble())
+        put("newSnippetCase", settings.newSnippetCase.name)
         put("snippetSortMode", settings.snippetSortMode.name)
         put("globallyExcludedPackages", JSONArray(settings.globallyExcludedPackages.sorted()))
         put("clipboardHistoryEnabled", settings.clipboardHistoryEnabled)
@@ -174,6 +175,7 @@ object BackupCodec {
         customColor = json.optInt("customColor", 0xFF6750A4.toInt()),
         textScale = json.optDouble("textScale", SettingsRepository.DEFAULT_TEXT_SCALE.toDouble()).toFloat()
             .coerceIn(SettingsRepository.MIN_TEXT_SCALE, SettingsRepository.MAX_TEXT_SCALE),
+        newSnippetCase = enumOrDefault(json.optString("newSnippetCase"), CaseMode.ANY),
         snippetSortMode = enumOrDefault(json.optString("snippetSortMode"), SnippetSortMode.RECENTLY_EDITED),
         globallyExcludedPackages = json.stringList("globallyExcludedPackages").toSet(),
         clipboardHistoryEnabled = json.optBoolean("clipboardHistoryEnabled", true),

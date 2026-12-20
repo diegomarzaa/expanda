@@ -265,4 +265,7 @@
     </plurals>
     <string name="editor_hook_save_only">Solo guardar, sin escribirlo</string>
     <string name="editor_hook_save_only_body">El atajo desaparece y el texto va solo a la nota.</string>
+    <string name="editor_case_any_example">;hola, ;Hola y ;HOLA escriben «buenos días»</string>
+    <string name="editor_case_copy_example">;Hola escribe «Buenos días» y ;HOLA, «BUENOS DÍAS»</string>
+    <string name="editor_case_exact_example">Solo funciona ;hola, no ;Hola</string>
 </resources>

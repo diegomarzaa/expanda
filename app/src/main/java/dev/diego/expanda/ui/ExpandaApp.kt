@@ -121,6 +121,7 @@ fun ExpandaApp(
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDeleteTags by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
+    var showCaseEditor by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var sourceInitialPath by remember { mutableStateOf<String?>(null) }
     var sourceInitialMatchIndex by remember { mutableStateOf<Int?>(null) }
@@ -264,6 +265,7 @@ fun ExpandaApp(
             captureTargets = captureTargets,
             onSaveCaptureTargets = viewModel::saveCaptureTargets,
             initialCaptureTargetId = creatingNoteFor,
+            newSnippetCase = state.settings.newSnippetCase,
             reservedTriggers = reservedTriggers,
             onSaveImageBytes = viewModel::saveImageSnippetPng,
             initialReplacement = pendingReplacement,
@@ -388,6 +390,7 @@ fun ExpandaApp(
                             viewModel.setEnabled(selectedVisibleIds, enable)
                             exitSelection()
                         },
+                        onEditCase = { showCaseEditor = true },
                         onEditTags = { showTagEditor = true },
                         onDeleteTags = { confirmDeleteTags = true },
                     )
@@ -618,6 +621,25 @@ fun ExpandaApp(
         onConfirm = {
             viewModel.clearTags(selectedVisibleIds)
             confirmDeleteTags = false
+            exitSelection()
+        },
+    )
+    if (showCaseEditor) CaseModeDialog(
+        title = stringResource(R.string.editor_opt_case),
+        selected = selectedSnippets.map { it.options.caseMode }.distinct().singleOrNull(),
+        onDismiss = { showCaseEditor = false },
+        onSelect = { mode ->
+            viewModel.setCaseMode(selectedVisibleIds, mode) { result ->
+                val text = result.fold(
+                    onSuccess = { (changed, left) ->
+                        if (left > 0) resources.getString(R.string.ui_case_changed_some, changed, left)
+                        else resources.getString(R.string.ui_case_changed, changed)
+                    },
+                    onFailure = { it.message ?: resources.getString(R.string.ui_case_failed) },
+                )
+                scope.launch { snackbarHostState.showSnackbar(text) }
+            }
+            showCaseEditor = false
             exitSelection()
         },
     )

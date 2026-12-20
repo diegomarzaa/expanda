@@ -265,4 +265,7 @@
     </plurals>
     <string name="editor_hook_save_only">Nur speichern, nicht schreiben</string>
     <string name="editor_hook_save_only_body">Das Kürzel verschwindet und der Text landet nur in der Notiz.</string>
+    <string name="editor_case_any_example">;hallo, ;Hallo und ;HALLO schreiben „guten Morgen“</string>
+    <string name="editor_case_copy_example">;Hallo schreibt „Guten Morgen“ und ;HALLO „GUTEN MORGEN“</string>
+    <string name="editor_case_exact_example">Nur ;hallo funktioniert, nicht ;Hallo</string>
 </resources>

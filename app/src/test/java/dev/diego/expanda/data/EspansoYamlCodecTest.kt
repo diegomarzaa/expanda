@@ -289,4 +289,16 @@ class EspansoYamlCodecTest {
         val error = runCatching { EspansoYamlCodec.decode("just text") }.exceptionOrNull()!!
         assertEquals(null, EspansoYamlCodec.syntaxProblem(error))
     }
+
+    @Test
+    fun `every case mode and style survives YAML, JSON and CSV`() {
+        for (mode in CaseMode.entries) for (style in UppercaseStyle.entries) {
+            val options = MatchOptions(uppercaseStyle = if (mode == CaseMode.COPY) style else UppercaseStyle.CAPITALIZE).withCase(mode)
+            val match = TextMatch(triggers = listOf(MatchTrigger(";A")), replacements = listOf("x"), options = options)
+            val yaml = EspansoYamlCodec.decode(EspansoYamlCodec.encode(listOf(match)).yaml).matches.single()
+            assertEquals("yaml $mode $style", options, yaml.options)
+            assertEquals("json $mode $style", options, MatchJsonCodec.decode(MatchJsonCodec.encode(match)).options)
+            assertEquals("csv $mode $style", options, CsvCodec.decode(CsvCodec.encode(listOf(match))).single().options)
+        }
+    }
 }

@@ -333,4 +333,8 @@
     <string name="ui_safe_mode_summary">Pauses extra plugins while you fix a problem. Snippets, palette and text actions keep working.</string>
     <string name="ui_import_backup_alone">Import full backups and linked folders on their own.</string>
     <string name="ui_import_several_title">%1$d files</string>
+    <string name="ui_new_snippet_case">Capitals in new snippets</string>
+    <string name="ui_case_changed">Changed: %1$d</string>
+    <string name="ui_case_changed_some">Changed: %1$d. Edit from Source: %2$d</string>
+    <string name="ui_case_failed">Could not change the snippets.</string>
 </resources>
