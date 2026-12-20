@@ -12,6 +12,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **A simpler Espanso files screen.** The open file is highlighted and marked while it has unsaved changes, and it stays open after saving or syncing. Save is always at the top, the linked folder takes one line, and the rest moved to a menu. Saving no longer asks twice, switching files offers to save or discard, and YAML errors show the line.
+- **Change folder without losing track of your files.** Tap the folder on the Espanso files screen to pick another one, then copy your files there, use only what it contains or start from scratch. The previous folder is left as it was.
 
 ### Fixed
 

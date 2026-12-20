@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
@@ -57,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -64,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -284,14 +288,12 @@ internal fun SnippetSourceScreen(
                 .imePadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
-            if (!imeVisible) {
-                SourceFolderRow(
-                    linkedFolderUri = linkedFolderUri,
-                    busy = busy,
-                    onLinkFolder = { afterSaving(onChooseFolder) },
-                    onSyncFolder = { afterSaving(::syncFolder) },
-                )
-            }
+            SourceFolderRow(
+                linkedFolderUri = linkedFolderUri,
+                busy = busy,
+                onChooseFolder = { afterSaving(onChooseFolder) },
+                onSyncFolder = { afterSaving(::syncFolder) },
+            )
             if (selected == null) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -484,12 +486,12 @@ private fun SourceFileTabs(
     }
 }
 
-/** Where the files live, in one line: the linked folder and its sync button, or a way to link one. */
+/** Where the files live, in one line: the linked folder (tap to change it) and its sync button, or a way to link one. */
 @Composable
 private fun SourceFolderRow(
     linkedFolderUri: String?,
     busy: Boolean,
-    onLinkFolder: () -> Unit,
+    onChooseFolder: () -> Unit,
     onSyncFolder: () -> Unit,
 ) {
     val linked = linkedFolderUri != null
@@ -499,25 +501,49 @@ private fun SourceFolderRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            if (linked) Icons.Default.Folder else Icons.Default.PhoneAndroid,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            folderName ?: stringResource(if (linked) R.string.ui_folder_linked_title else R.string.ui_stored_in_app),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    enabled = !busy,
+                    onClickLabel = stringResource(
+                        if (linked) R.string.ui_change_folder_title else R.string.ui_link_folder_action,
+                    ),
+                    role = Role.Button,
+                    onClick = onChooseFolder,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (linked) Icons.Default.Folder else Icons.Default.PhoneAndroid,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                folderName ?: stringResource(if (linked) R.string.ui_folder_linked_title else R.string.ui_stored_in_app),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (linked) {
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (linked) {
             IconButton(onClick = onSyncFolder, enabled = !busy) {
                 Icon(Icons.Default.Sync, stringResource(R.string.ui_sync_folder))
             }
         } else {
-            TextButton(onClick = onLinkFolder, enabled = !busy) {
+            TextButton(onClick = onChooseFolder, enabled = !busy) {
                 Text(stringResource(R.string.ui_link_folder_action))
             }
         }

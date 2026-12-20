@@ -100,6 +100,8 @@ data class PreparedImport(
     val issues: List<CompatibilityIssue> = emptyList(),
     val sourceFiles: List<EspansoSourceFile> = emptyList(),
     val linkedFolderUri: String? = null,
+    /** Only for a linked folder: copy the current files into it. */
+    val bringFiles: Boolean = false,
     val sourceName: String = "imported",
     val counters: Map<String, Long> = emptyMap(),
     val plugins: BackupCodec.PluginSnapshot? = null,
@@ -637,11 +639,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else if (prepared.kind == ImportKind.ESPANSO_FOLDER) {
                 previousFullBackupSettings = null
                 previousFullBackupActions = null
-                sourceRepository.linkFolder(
+                val linked = sourceRepository.linkFolder(
                     Uri.parse(requireNotNull(prepared.linkedFolderUri)),
                     prepared.sourceFiles,
+                    prepared.bringFiles,
                 )
-                ImportSummary(prepared.matches.size, prepared.issues)
+                ImportSummary(linked.matches, linked.issues)
             } else {
                 previousFullBackupSettings = null
                 previousFullBackupActions = null

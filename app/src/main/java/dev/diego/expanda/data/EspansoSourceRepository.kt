@@ -615,16 +615,29 @@ class EspansoSourceRepository(
         }
     }
 
-    suspend fun linkFolder(treeUri: Uri, incoming: List<EspansoSourceFile>) = withContext(io) {
+    /**
+     * Makes [treeUri] the source folder. With [bringFiles] the current files are copied into it first;
+     * otherwise only the folder's own files are used. A previously linked folder is never modified.
+     */
+    suspend fun linkFolder(
+        treeUri: Uri,
+        incoming: List<EspansoSourceFile>,
+        bringFiles: Boolean,
+    ): EspansoSourceImportResult = withContext(io) {
         mutation.withLock {
             val scanned = normalize(incoming)
             val currentScan = normalize(EspansoFolderAccess.read(context, treeUri))
             require(currentScan == scanned) { "The folder changed while it was being linked. Scan it again." }
-            val privateFiles = readInternalFiles()
-            if (scanned.isEmpty() && privateFiles.isNotEmpty()) {
-                privateFiles.forEach { file ->
-                    EspansoFolderAccess.writeSafely(context, treeUri, file, expectMissing = true)
-                }
+            val additions = if (bringFiles) {
+                // The old folder may be gone or no longer readable; the local copy is the last good one.
+                val mine = runCatching { readAuthoritative() }.getOrElse { readInternalFiles() }
+                FolderMove.filesToCopy(mine, scanned)
+            } else {
+                emptyList()
+            }
+            val starter = EspansoSourceFile(BASE_FILE, ExampleSnippets.emptyBaseContent())
+            additions.ifEmpty { if (scanned.isEmpty()) listOf(starter) else emptyList() }.forEach { file ->
+                EspansoFolderAccess.writeSafely(context, treeUri, file, expectMissing = true)
             }
             val authoritative = normalize(EspansoFolderAccess.read(context, treeUri))
             val decoded = decodeSourceSet(authoritative)
@@ -633,6 +646,7 @@ class EspansoSourceRepository(
             rebuildProjection(authoritative, decoded)
             publish(authoritative)
             mutableWorkspace.value = SourceWorkspaceState(true, lastSyncAt = System.currentTimeMillis())
+            result(decoded)
         }
     }
 
