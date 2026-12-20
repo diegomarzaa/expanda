@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Ads_%26_analytics-none-5c6bc0" alt="No ads or analytics">
     <a href="https://ko-fi.com/diegomarza"><img src="https://img.shields.io/badge/Ko--fi-Support_Expanda-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
   </p>
-  <p><strong><a href="https://github.com/diegomarzaa/expanda/releases/download/v0.4.1-beta/Expanda-v0.4.1-beta-foss-release.apk">Download 0.4.1 beta APK</a></strong> · <a href="CHANGELOG.md">What’s new</a> · <a href="https://github.com/diegomarzaa/expanda/releases/latest">Stable release</a> · <a href="https://github.com/diegomarzaa/expanda/discussions/20">Beta feedback</a></p>
+  <p><strong><a href="https://github.com/diegomarzaa/expanda/releases/download/v0.4.1/Expanda-v0.4.1-foss-release.apk">Download Expanda 0.4.1</a></strong> · <a href="CHANGELOG.md">What’s new</a> · <a href="https://github.com/diegomarzaa/expanda/releases">All releases</a> · <a href="https://github.com/diegomarzaa/expanda/discussions/20">Feedback</a></p>
 </div>
 
 Save a reply, fill a template or clean up pasted text without leaving your editor. Keep your usual keyboard.
@@ -24,7 +24,7 @@ Save a reply, fill a template or clean up pasted text without leaving your edito
 
 ## Get started
 
-1. Download the **[0.4.1 beta APK](https://github.com/diegomarzaa/expanda/releases/download/v0.4.1-beta/Expanda-v0.4.1-beta-foss-release.apk)** for Android 8+. This beta updates the regular app. Export a backup first if you already use Expanda.
+1. Download the **[0.4.1 APK](https://github.com/diegomarzaa/expanda/releases/download/v0.4.1/Expanda-v0.4.1-foss-release.apk)** for Android 8+. It installs over earlier versions and keeps your data. Export a backup first if you already use Expanda.
 2. Enable Expanda in Android Accessibility. On Android 13+, you may need **App info → ⋮ → Allow restricted settings**.
 3. Create a snippet or install a pack. Try the shortcut in a note. Press Backspace immediately to undo.
 
@@ -33,7 +33,7 @@ Save a reply, fill a template or clean up pasted text without leaving your edito
 <details>
 <summary>Verify the APK or troubleshoot installation</summary>
 
-Compare the file checksum with the .sha256 asset on the [beta release](https://github.com/diegomarzaa/expanda/releases/tag/v0.4.1-beta). The signing certificate SHA-256 for 0.3.2 and 0.4.1 beta is `8f7453e5c2c8f8bcf6f8f11627f17d3f43f2356ccfbfc484ea0720de46f2d4a2`.
+Compare the file checksum with the .sha256 asset on the [release](https://github.com/diegomarzaa/expanda/releases/tag/v0.4.1). The signing certificate SHA-256 for 0.3.2 and later is `8f7453e5c2c8f8bcf6f8f11627f17d3f43f2356ccfbfc484ea0720de46f2d4a2`.
 
 Some banking apps restrict access while an accessibility service is enabled. Follow your bank’s guidance. If necessary, turn off Expanda in Android Accessibility.
 
@@ -43,7 +43,7 @@ Some banking apps restrict access while an accessibility service is enabled. Fol
 
 - **Snippets** · Create templates with dates, forms and editable variables. Preview packs, import files together or open **Test snippets** to diagnose a shortcut.
 - **Actions** · Find and replace text, chain edits or run JavaScript in an isolated sandbox on supported devices. Try the CSV-to-Markdown example.
-- **Plugins** · Configure suggestions, Command Palette, clipboard history, statistics and Markdown capture. [Companion plugins](docs/PLUGINS.md) require separate approval.
+- **Plugins** · Configure suggestions, Command Palette, clipboard history, statistics and **Quick notes** (beta), which save text to Markdown files in a folder you choose. [Companion plugins](docs/PLUGINS.md) require separate approval.
 - **Settings** · Choose a language, manage backups or link an Espanso folder. Import JSON, CSV, Texpand, Typing Hero or Espanso files and review conflicts before applying changes.
 
 <p align="center">
@@ -54,7 +54,7 @@ Some banking apps restrict access while an accessibility service is enabled. Fol
 
 ## Privacy and compatibility
 
-Expanda uses Accessibility to detect shortcuts and insert text. It skips password fields. The app has no Internet permission, ads or remote analytics. Clipboard history starts off. Local usage statistics start on in this beta and record the snippet ID, app package and time. Manage both in **Plugins**. See [Privacy](PRIVACY.md) and [Permissions](PERMISSIONS.md).
+Expanda uses Accessibility to detect shortcuts and insert text. It skips password fields. The app has no Internet permission, ads or remote analytics. Clipboard history starts off. Local usage statistics start on and record the snippet ID, app package and time. Manage both in **Plugins**. See [Privacy](PRIVACY.md) and [Permissions](PERMISSIONS.md).
 
 Some browsers, WebViews and custom editors handle text differently. If a shortcut fails, compare it with **Test snippets** and [report the issue](https://github.com/diegomarzaa/expanda/issues/new?template=bug-report.yml) using sample text.
 

@@ -4,15 +4,46 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-20
+
+First stable release of the 0.4 series. It includes everything in the [0.4.1 beta](#041-beta---2026-12-19), plus the changes below.
+
+> **Quick notes is in beta.** It works, but screens and options may still change. Keep a backup of important notes and [tell me what fails](https://github.com/diegomarzaa/expanda/issues/new?template=bug-report.yml).
+
+### Quick notes (beta)
+
+- **Save a quick note with a snippet.** Type its shortcut and the text goes to your note. A short notice lets you undo it or view the file in your editor. Saving from the `,,` palette is optional and off by default.
+- **Snippets that only save.** A snippet can now send its text to a note without writing it in the app. The Quick notes snippet pack works this way.
+- **Save notes from anywhere.** Use “Save to notes” on selected text or in Share, add a New note button to quick settings, or give each destination its own shortcut.
+- **Your notes, your way.** Create as many destinations as you want, each with its folder, file name, format and position in the file. Destinations are now part of full backups; folders have to be chosen again on another phone.
+- **Quick notes have their own screen.** Create snippets that save notes, choose other ways to save, set up destinations and read what you saved. It is in Plugins and in the Snippets menu.
+- Quick notes no longer risk replacing a file they could not read, and a note that fails to save is kept so you can try again.
+- Quick notes keep tasks as tasks, no longer write the time twice, and go to the destination you pick in the command palette.
+
 ### Added
 
+- **Know what works in Espanso.** Each snippet says whether it is the same in desktop Espanso, changes there or only works in Expanda, and why. Filter the list from the Snippets menu and see a summary before exporting.
 - **Optional Backspace undo** in Settings → Expansion. Turn it off to keep Backspace deleting normally after an expansion. It stays on by default and is included in backups. Contributed by `@rorotheworld` ([#22](https://github.com/diegomarzaa/expanda/pull/22)).
+- **Espanso files from the Snippets tab.** A button next to + opens your YAML files directly.
+
+### Changed
+
+- **Capitals are easier to choose.** Each option shows an example, new snippets accept any capitals by default, and you can change the rule for many snippets at once. The default is in Settings → Expansion. (#17)
+- **A simpler Espanso files screen.** The open file is highlighted and marked while it has unsaved changes, and it stays open after saving or syncing. Save is always at the top, the linked folder takes one line, and the rest moved to a menu. Saving no longer asks twice, switching files offers to save or discard, and YAML errors show the line.
+- **Change folder without losing track of your files.** Tap the folder on the Espanso files screen to pick another one, then copy your files there, use only what it contains or start from scratch. The previous folder is left as it was.
 
 ### Fixed
 
+- Sending a message right after an expansion no longer brings the previous text back in the next message. Expanda mistook the emptied field for Backspace. (#21)
+- “Export only standard Espanso” now also applies when exporting a single file, and keeps comments and desktop-only snippets.
+- Tapping a suggestion always removes what you typed, whatever its capitals, also when suggestions search inside shortcuts. (#16)
+- Copied capitals now follow Espanso: `;Ols` capitalizes the first letter and `;OLS` writes everything in capitals.
+- Two snippets whose shortcuts only differ in capitals, such as `;a` and `;A`, no longer ask which one to use.
 - Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.
 - Source editing errors remain visible while the keyboard is open, including YAML validation and save failures.
+- The visual snippet editor keeps the reason on screen when a snippet cannot be saved, instead of a brief message that the keyboard could cover.
 - Snippets and Settings distinguish an enabled Accessibility service from a disconnected one and offer the recovery settings. Diagnostics include connection status.
+- Expanda no longer asks you to turn on Accessibility when it is already on. Android can store the service under a short name that Expanda did not recognize; this also affected the Quick Settings tile and the test screen.
 
 ## [0.4.1-beta] - 2026-12-19
 

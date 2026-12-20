@@ -1,8 +1,10 @@
 package dev.diego.expanda.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -11,16 +13,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.ui.actions.shareActionsFile
 import dev.diego.expanda.data.OnboardingStatus
@@ -48,6 +55,7 @@ import dev.diego.expanda.engine.ActionEngine
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.ui.plugins.PluginListFacts
 import dev.diego.expanda.ui.components.ConfirmationDialog
+import dev.diego.expanda.ui.notes.QuickNotesPanel
 import dev.diego.expanda.ui.onboarding.AccessibilityDisclosure
 import dev.diego.expanda.ui.onboarding.BatteryDialog
 import dev.diego.expanda.ui.onboarding.BatteryPrompt
@@ -104,6 +112,8 @@ fun ExpandaApp(
     val destination = Destination.entries.getOrElse(pagerState.currentPage) { Destination.SNIPPETS }
     var editing by remember { mutableStateOf<TextMatch?>(null) }
     var creating by remember { mutableStateOf(false) }
+    // Set when the new snippet should save its text in this note destination.
+    var creatingNoteFor by remember { mutableStateOf<String?>(null) }
     var pendingReplacement by remember { mutableStateOf<String?>(null) }
     var showPlayground by remember { mutableStateOf(false) }
     var showSource by remember { mutableStateOf(false) }
@@ -111,6 +121,7 @@ fun ExpandaApp(
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDeleteTags by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
+    var showCaseEditor by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var sourceInitialPath by remember { mutableStateOf<String?>(null) }
     var sourceInitialMatchIndex by remember { mutableStateOf<Int?>(null) }
@@ -135,6 +146,11 @@ fun ExpandaApp(
     val workspaceState by viewModel.workspaceState.collectAsState()
     val actionIds = remember { ActionEngine.definitions.map { it.id }.toSet() }
     val actionShortcuts = remember { ActionEngine.definitions.map { it.shortcut } }
+    // Everything that already reacts to typing, so a note shortcut cannot hide it.
+    val reservedTriggers = remember(state.matches, state.settings.commandPaletteTrigger, state.settings.searchTrigger) {
+        (actionShortcuts + state.settings.commandPaletteTrigger + state.settings.searchTrigger +
+            state.matches.flatMap(TextMatch::textTriggers)).map(String::trim).filter(String::isNotEmpty)
+    }
     val activePluginIds = remember(plugins) {
         plugins.filter { it.isActive }.mapTo(hashSetOf()) { it.descriptor.id }
     }
@@ -247,20 +263,18 @@ fun ExpandaApp(
             snackbarHostState = snackbarHostState,
             activePluginIds = activePluginIds,
             captureTargets = captureTargets,
+            onSaveCaptureTargets = viewModel::saveCaptureTargets,
+            initialCaptureTargetId = creatingNoteFor,
+            newSnippetCase = state.settings.newSnippetCase,
+            reservedTriggers = reservedTriggers,
             onSaveImageBytes = viewModel::saveImageSnippetPng,
-            onOpenPlugins = {
-                creating = false
-                editing = null
-                pendingReplacement = null
-                openPlugin(null)
-            },
             initialReplacement = pendingReplacement,
-            onDismiss = { creating = false; editing = null; pendingReplacement = null },
-            onSave = { match ->
+            onDismiss = { creating = false; creatingNoteFor = null; editing = null; pendingReplacement = null },
+            onSave = { match, onError ->
                 viewModel.save(
                     match,
-                    onSuccess = { creating = false; editing = null; pendingReplacement = null },
-                    onError = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+                    onSuccess = { creating = false; creatingNoteFor = null; editing = null; pendingReplacement = null },
+                    onError = onError,
                 )
             },
         )
@@ -274,7 +288,6 @@ fun ExpandaApp(
             linkedFolderUri = state.settings.espansoFolderUri,
             initialPath = sourceInitialPath,
             initialMatchIndex = sourceInitialMatchIndex,
-            embedded = false,
             onDismiss = ::leaveSource,
             onApply = viewModel::applySnippetSource,
             onChooseFolder = onChooseEspansoFolder,
@@ -377,6 +390,7 @@ fun ExpandaApp(
                             viewModel.setEnabled(selectedVisibleIds, enable)
                             exitSelection()
                         },
+                        onEditCase = { showCaseEditor = true },
                         onEditTags = { showTagEditor = true },
                         onDeleteTags = { confirmDeleteTags = true },
                     )
@@ -395,8 +409,20 @@ fun ExpandaApp(
         },
         floatingActionButton = {
             if (destination == Destination.SNIPPETS && selectedSnippetIds == null) {
-                FloatingActionButton(onClick = { creating = true }) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.ui_new_snippet))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallFloatingActionButton(
+                        onClick = { openSource() },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Icon(Icons.Default.Code, contentDescription = stringResource(R.string.source_open_action))
+                    }
+                    FloatingActionButton(onClick = { creating = true }) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.ui_new_snippet))
+                    }
                 }
             }
         },
@@ -417,6 +443,7 @@ fun ExpandaApp(
                     selectedIds = selectedSnippetIds,
                     onSelectedIdsChange = { selectedSnippetIds = it },
                     snackbarHostState = snackbarHostState,
+                    onOpenNotes = { openPlugin(BuiltInPlugins.QUICK_CAPTURE) },
                     onEdit = { match ->
                         if (match.canEditVisually && match.runsOnAndroid) {
                             editing = match
@@ -458,10 +485,9 @@ fun ExpandaApp(
                         actionsTotal = actionIds.size,
                         paletteTrigger = state.settings.commandPaletteTrigger,
                         clipboardCount = state.clipboardEntries.size,
-                        captureLinked = captureTargets.firstOrNull()?.treeUri != null,
+                        noteDestinations = captureTargets.map { it.name },
                         stats = viewModel.stats(),
                     ),
-                    captureTargets = captureTargets,
                     detailId = pluginDetailId,
                     onDetailIdChange = { if (it == BuiltInPlugins.TEXT_ACTIONS) openPlugin(it) else pluginDetailId = it },
                     embeds = PluginEmbeds(
@@ -497,10 +523,24 @@ fun ExpandaApp(
                                 showMasterSwitch = false,
                             )
                         },
+                        quickNotes = {
+                            QuickNotesPanel(
+                                viewModel = viewModel,
+                                snackbarHostState = snackbarHostState,
+                                paletteTrigger = state.settings.commandPaletteTrigger.trim()
+                                    .takeIf { it.isNotEmpty() && BuiltInPlugins.COMMAND_PALETTE in activePluginIds },
+                                reservedTriggers = reservedTriggers,
+                                onOpenPalette = { openPlugin(BuiltInPlugins.COMMAND_PALETTE) },
+                                onCreateNoteSnippet = {
+                                    creatingNoteFor = captureTargets.firstOrNull()?.id
+                                    creating = true
+                                },
+                            )
+                        },
                     ),
                     paletteTrigger = state.settings.commandPaletteTrigger,
                     searchTrigger = state.settings.searchTrigger,
-                    actionShortcuts = actionShortcuts,
+                    actionShortcuts = actionShortcuts + captureTargets.map { it.trigger }.filter(String::isNotBlank),
                     snackbarHostState = snackbarHostState,
                     onSaveTriggers = { search, palette ->
                         viewModel.setSearchTrigger(search)
@@ -533,11 +573,6 @@ fun ExpandaApp(
                     onUninstallPack = viewModel::uninstallDeclarativePluginPack,
                     onRefreshPlugins = viewModel::refreshPlugins,
                     onResetStatistics = viewModel::resetStatistics,
-                    onSaveCaptureTargetUri = { targetId, treeUri ->
-                        viewModel.saveCaptureTargets(
-                            captureTargets.map { if (it.id == targetId) it.copy(treeUri = treeUri) else it },
-                        )
-                    },
                 )
                 Destination.SETTINGS -> SettingsScreen(
                     state = state,
@@ -586,6 +621,25 @@ fun ExpandaApp(
         onConfirm = {
             viewModel.clearTags(selectedVisibleIds)
             confirmDeleteTags = false
+            exitSelection()
+        },
+    )
+    if (showCaseEditor) CaseModeDialog(
+        title = stringResource(R.string.editor_opt_case),
+        selected = selectedSnippets.map { it.options.caseMode }.distinct().singleOrNull(),
+        onDismiss = { showCaseEditor = false },
+        onSelect = { mode ->
+            viewModel.setCaseMode(selectedVisibleIds, mode) { result ->
+                val text = result.fold(
+                    onSuccess = { (changed, left) ->
+                        if (left > 0) resources.getString(R.string.ui_case_changed_some, changed, left)
+                        else resources.getString(R.string.ui_case_changed, changed)
+                    },
+                    onFailure = { it.message ?: resources.getString(R.string.ui_case_failed) },
+                )
+                scope.launch { snackbarHostState.showSnackbar(text) }
+            }
+            showCaseEditor = false
             exitSelection()
         },
     )

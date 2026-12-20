@@ -38,6 +38,7 @@ object MatchJsonCodec {
         match.comment?.takeIf(String::isNotBlank)?.let { put("comment", it) }
         match.imagePath?.takeIf(String::isNotBlank)?.let { put("imagePath", it) }
         match.captureTargetId?.takeIf(String::isNotBlank)?.let { put("captureTargetId", it) }
+        if (match.captureOnly) put("captureOnly", true)
         match.intentAction?.takeIf(String::isNotBlank)?.let { put("intentAction", it) }
         put("selectionMode", match.selectionMode.name)
         put("templateIndex", match.templateIndex)
@@ -92,6 +93,7 @@ object MatchJsonCodec {
             sourceMatchIndex = if (json.has("sourceMatchIndex")) json.optInt("sourceMatchIndex") else null,
             imagePath = json.optString("imagePath").takeIf(String::isNotBlank),
             captureTargetId = json.optString("captureTargetId").takeIf(String::isNotBlank),
+            captureOnly = json.optBoolean("captureOnly"),
             intentAction = json.optString("intentAction").takeIf(String::isNotBlank),
         ).also {
             require(it.triggers.isNotEmpty()) { "Match needs at least one trigger" }

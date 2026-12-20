@@ -21,12 +21,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -44,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.service.AccessibilityStatus
+import dev.diego.expanda.ui.EspansoExportDialog
 import dev.diego.expanda.ui.ExpandaApp
 import androidx.compose.ui.res.stringResource
 import dev.diego.expanda.ui.onboarding.AccessibilitySetupHelpDialog
@@ -125,15 +132,13 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.CreateDocument("text/plain"),
         ) { uri ->
             if (uri != null) scope.launch {
-                var exportIssues = 0
                 runCatching {
                     val output = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val content = when (exportKind) {
                             ExportKind.BACKUP -> viewModel.exportBackup()
                             ExportKind.CSV -> viewModel.exportCsv()
-                            ExportKind.ESPANSO -> exactEspansoExport?.content ?: viewModel.exportEspanso().also {
-                                exportIssues = it.issues.size
-                            }.yaml
+                            ExportKind.ESPANSO -> exactEspansoExport?.let(viewModel::exportEspansoFile)
+                                ?: viewModel.exportEspanso().yaml
                         }
                         contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use {
                             it.write(content)
@@ -141,10 +146,7 @@ class MainActivity : ComponentActivity() {
                     }
                     output
                 }.onSuccess {
-                    snackbar.showSnackbar(
-                        if (exportIssues == 0) getString(R.string.ui_export_ok)
-                        else getString(R.string.ui_export_warnings, exportIssues),
-                    )
+                    snackbar.showSnackbar(getString(R.string.ui_export_ok))
                 }
                     .onFailure { snackbar.showSnackbar(getString(R.string.ui_export_failed, it.message.orEmpty())) }
             }
@@ -218,17 +220,7 @@ class MainActivity : ComponentActivity() {
                 onExportCsv = { exportKind = ExportKind.CSV; exportLauncher.launch("expanda-matches.csv") },
                 onExportEspanso = {
                     exportKind = ExportKind.ESPANSO
-                    when (espansoSourceFiles.size) {
-                        0 -> {
-                            exactEspansoExport = null
-                            exportLauncher.launch("expanda.yml")
-                        }
-                        1 -> {
-                            exactEspansoExport = espansoSourceFiles.single()
-                            exportLauncher.launch(espansoSourceFiles.single().relativePath.substringAfterLast('/'))
-                        }
-                        else -> chooseEspansoExport = true
-                    }
+                    chooseEspansoExport = true
                 },
                 // Storage providers disagree on YAML MIME types (and some expose .yml as
                 // application/octet-stream). Let the user select the file, then rely on
@@ -254,47 +246,47 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { showAccessibilitySetupHelp = false },
                     )
                 }
-                if (chooseEspansoExport) {
-                    AlertDialog(
-                        onDismissRequest = { chooseEspansoExport = false },
-                        title = { Text(stringResource(R.string.ui_export_source_title)) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.ui_export_choose_body))
-                                espansoSourceFiles.forEach { file ->
-                                    TextButton(
-                                        onClick = {
-                                            chooseEspansoExport = false
-                                            exactEspansoExport = file
-                                            exportLauncher.launch(file.relativePath.substringAfterLast('/'))
-                                        },
-                                    ) { Text(file.relativePath) }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        chooseEspansoExport = false
-                                        exactEspansoExport = null
-                                        exportLauncher.launch("expanda-combined.yml")
-                                    },
-                                ) { Text(stringResource(R.string.ui_export_combined)) }
-                            }
-                        },
-                        confirmButton = {},
-                        dismissButton = {
-                            TextButton(onClick = { chooseEspansoExport = false }) { Text(stringResource(R.string.action_cancel)) }
-                        },
-                    )
-                }
+                if (chooseEspansoExport) EspansoExportDialog(
+                    files = espansoSourceFiles,
+                    matches = state.matches,
+                    globalVariables = state.settings.globalVariables,
+                    standardOnly = state.settings.strictEspansoExport,
+                    onStandardOnlyChange = viewModel::setStrictEspansoExport,
+                    onDismiss = { chooseEspansoExport = false },
+                    onExport = { file ->
+                        chooseEspansoExport = false
+                        exactEspansoExport = file
+                        exportLauncher.launch(file?.relativePath?.substringAfterLast('/') ?: "expanda.yml")
+                    },
+                )
                 pendingImport?.let { prepared ->
                     val conflictReport = remember(prepared) { viewModel.analyzeConflicts(prepared) }
                     var conflictStrategy by remember(prepared) {
                         mutableStateOf(ImportConflictStrategy.OVERWRITE_EXISTING)
+                    }
+                    val currentFolder = state.settings.espansoFolderUri
+                    // Nothing to decide when the same folder is picked again.
+                    val choosesFiles = prepared.kind == ImportKind.ESPANSO_FOLDER &&
+                        prepared.linkedFolderUri != currentFolder
+                    var bringFiles by remember(prepared) {
+                        mutableStateOf(choosesFiles && prepared.sourceFiles.isEmpty())
                     }
                     ImportPreviewDialog(
                         prepared = prepared,
                         conflictReport = conflictReport,
                         strategy = conflictStrategy,
                         onStrategyChange = { conflictStrategy = it },
+                        folderChoice = if (choosesFiles) {
+                            {
+                                FolderFilesChoice(
+                                    folderIsEmpty = prepared.sourceFiles.isEmpty(),
+                                    changingFolder = currentFolder != null,
+                                    losesSnippets = currentFolder == null && state.matches.isNotEmpty(),
+                                    bringFiles = bringFiles,
+                                    onChange = { bringFiles = it },
+                                )
+                            }
+                        } else null,
                         onDismiss = { pendingImport = null },
                         onImportSnippetsOnly = if (prepared.replacesExistingData) {
                             {
@@ -332,7 +324,7 @@ class MainActivity : ComponentActivity() {
                         } else null,
                         onConfirm = {
                             pendingImport = null
-                            viewModel.applyImport(prepared, conflictStrategy) { result ->
+                            viewModel.applyImport(prepared.copy(bringFiles = bringFiles), conflictStrategy) { result ->
                                 scope.launch {
                                     val msg = result.fold(
                                         onSuccess = {
@@ -399,6 +391,7 @@ class MainActivity : ComponentActivity() {
         conflictReport: ImportConflictReport,
         strategy: ImportConflictStrategy,
         onStrategyChange: (ImportConflictStrategy) -> Unit,
+        folderChoice: (@Composable () -> Unit)?,
         onDismiss: () -> Unit,
         onImportSnippetsOnly: (() -> Unit)?,
         onConfirm: () -> Unit,
@@ -417,7 +410,9 @@ class MainActivity : ComponentActivity() {
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.ui_import_matches_found, prepared.matches.size))
+                    if (prepared.kind != ImportKind.ESPANSO_FOLDER || prepared.sourceFiles.isNotEmpty()) {
+                        Text(stringResource(R.string.ui_import_matches_found, prepared.matches.size))
+                    }
                     if (prepared.globalVariables.isNotEmpty()) {
                         Text(stringResource(R.string.ui_import_globals, prepared.globalVariables.size))
                     }
@@ -474,6 +469,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    folderChoice?.invoke()
                     if (allWarnings.isNotEmpty()) {
                         Text(
                             stringResource(R.string.ui_import_warnings_count, allWarnings.size),
@@ -510,6 +506,48 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    /** What happens to the current files when another folder is linked. */
+    @Composable
+    private fun FolderFilesChoice(
+        folderIsEmpty: Boolean,
+        changingFolder: Boolean,
+        losesSnippets: Boolean,
+        bringFiles: Boolean,
+        onChange: (Boolean) -> Unit,
+    ) {
+        val options = listOf(
+            true to R.string.ui_folder_bring_files,
+            false to if (folderIsEmpty) R.string.ui_folder_start_fresh else R.string.ui_folder_only_its_files,
+        )
+        Column {
+            options.forEach { (bring, label) ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = bringFiles == bring, role = Role.RadioButton) { onChange(bring) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = bringFiles == bring, onClick = null)
+                    Text(stringResource(label), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+        if (bringFiles && !folderIsEmpty) {
+            Text(stringResource(R.string.ui_folder_bring_clash), style = MaterialTheme.typography.bodySmall)
+        }
+        if (changingFolder) {
+            Text(stringResource(R.string.ui_folder_old_kept), style = MaterialTheme.typography.bodySmall)
+        }
+        if (!bringFiles && losesSnippets) {
+            Text(
+                stringResource(R.string.ui_folder_loses_snippets),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 
     private fun openAppDetails() {

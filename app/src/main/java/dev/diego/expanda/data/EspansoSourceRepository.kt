@@ -579,6 +579,41 @@ class EspansoSourceRepository(
         }
     }
 
+    /**
+     * Changes the options of many snippets in one write. Snippets that only Source can edit are left
+     * alone. Returns how many changed and how many were left.
+     */
+    suspend fun updateOptions(ids: Set<Long>, transform: (MatchOptions) -> MatchOptions): Pair<Int, Int> = withContext(io) {
+        mutation.withLock {
+            val selected = matches.matches.value.filter { it.id in ids && transform(it.options) != it.options }
+            val paths = selected.mapNotNull { it.sourceFile }.distinct()
+            if (paths.isEmpty()) return@withLock 0 to selected.size
+            var current = emptyList<EspansoSourceFile>()
+            paths.forEach { current = readAuthoritativeForEdit(it) }
+            var changed = 0
+            val updated = paths.map { path ->
+                val original = current.firstOrNull { it.relativePath == path }
+                    ?: throw EspansoFolderAccess.SourceConflictException("'$path' was removed. Sync and try again.")
+                var content = original.content
+                // Replacing an item keeps the position of the others, so the stored indexes stay valid.
+                selected.filter { it.sourceFile == path && it.runsOnAndroid && it.canEditVisually }.forEach { match ->
+                    val index = match.sourceMatchIndex ?: return@forEach
+                    if (EspansoSourceText.visualEditMode(content, index) != SourceEditMode.VISUAL) return@forEach
+                    val encoded = EspansoYamlCodec.encodeMatchItems(
+                        match.copy(options = transform(match.options).normalizedCase()),
+                        strictEspanso = false,
+                    )
+                    if (encoded.issues.any { it.severity == CompatibilitySeverity.ERROR }) return@forEach
+                    content = EspansoSourceText.replaceMatch(content, index, encoded.yaml)
+                    changed++
+                }
+                original.copy(content = content)
+            }.filter { file -> current.first { it.relativePath == file.relativePath }.content != file.content }
+            if (updated.isNotEmpty()) commit(current, merge(current, updated), updated, emptyList())
+            changed to selected.size - changed
+        }
+    }
+
     suspend fun deleteMatch(match: TextMatch) = withContext(io) {
         mutation.withLock {
             val path = match.sourceFile ?: return@withLock matches.delete(match.id)
@@ -615,16 +650,29 @@ class EspansoSourceRepository(
         }
     }
 
-    suspend fun linkFolder(treeUri: Uri, incoming: List<EspansoSourceFile>) = withContext(io) {
+    /**
+     * Makes [treeUri] the source folder. With [bringFiles] the current files are copied into it first;
+     * otherwise only the folder's own files are used. A previously linked folder is never modified.
+     */
+    suspend fun linkFolder(
+        treeUri: Uri,
+        incoming: List<EspansoSourceFile>,
+        bringFiles: Boolean,
+    ): EspansoSourceImportResult = withContext(io) {
         mutation.withLock {
             val scanned = normalize(incoming)
             val currentScan = normalize(EspansoFolderAccess.read(context, treeUri))
             require(currentScan == scanned) { "The folder changed while it was being linked. Scan it again." }
-            val privateFiles = readInternalFiles()
-            if (scanned.isEmpty() && privateFiles.isNotEmpty()) {
-                privateFiles.forEach { file ->
-                    EspansoFolderAccess.writeSafely(context, treeUri, file, expectMissing = true)
-                }
+            val additions = if (bringFiles) {
+                // The old folder may be gone or no longer readable; the local copy is the last good one.
+                val mine = runCatching { readAuthoritative() }.getOrElse { readInternalFiles() }
+                FolderMove.filesToCopy(mine, scanned)
+            } else {
+                emptyList()
+            }
+            val starter = EspansoSourceFile(BASE_FILE, ExampleSnippets.emptyBaseContent())
+            additions.ifEmpty { if (scanned.isEmpty()) listOf(starter) else emptyList() }.forEach { file ->
+                EspansoFolderAccess.writeSafely(context, treeUri, file, expectMissing = true)
             }
             val authoritative = normalize(EspansoFolderAccess.read(context, treeUri))
             val decoded = decodeSourceSet(authoritative)
@@ -633,6 +681,7 @@ class EspansoSourceRepository(
             rebuildProjection(authoritative, decoded)
             publish(authoritative)
             mutableWorkspace.value = SourceWorkspaceState(true, lastSyncAt = System.currentTimeMillis())
+            result(decoded)
         }
     }
 
@@ -748,10 +797,16 @@ class EspansoSourceRepository(
         }
     }
 
+    /** One source file as it is, or without the fields that only Expanda understands. */
+    fun exportFile(
+        file: EspansoSourceFile,
+        strictEspanso: Boolean = settings.settings.value.strictEspansoExport,
+    ): String = if (strictEspanso) EspansoSourceText.withoutExpandaFields(file.content) else file.content
+
     fun exportAll(strictEspanso: Boolean = settings.settings.value.strictEspansoExport): EspansoExportResult {
         val current = files.value
-        if (!strictEspanso && current.size == 1) {
-            return EspansoExportResult(current.single().content, emptyList())
+        if (current.size == 1) {
+            return EspansoExportResult(exportFile(current.single(), strictEspanso), emptyList())
         }
         val portable = matches.matches.value.filter(TextMatch::runsOnAndroid)
         val result = EspansoYamlCodec.encode(

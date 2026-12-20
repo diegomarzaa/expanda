@@ -1,4 +1,4 @@
-# Quick capture: the expanded text is also saved to the capture target.
+# Quick notes: the text is saved to the destination and nothing is left in the field.
 matches:
   - trigger: ":note"
     label: "Quick note"
@@ -13,6 +13,7 @@ matches:
               multiline: true
     x_expanda:
       capture_target: "__CAPTURE_TARGET__"
+      capture_only: true
 
   - trigger: ":idea"
     label: "Idea"
@@ -27,6 +28,7 @@ matches:
               multiline: true
     x_expanda:
       capture_target: "__CAPTURE_TARGET__"
+      capture_only: true
 
   - trigger: ":task"
     label: "Task"
@@ -38,6 +40,7 @@ matches:
           layout: "[[text]]"
     x_expanda:
       capture_target: "__CAPTURE_TARGET__"
+      capture_only: true
 
   - trigger: ":log"
     label: "Timestamped entry"
@@ -53,3 +56,4 @@ matches:
           layout: "[[text]]"
     x_expanda:
       capture_target: "__CAPTURE_TARGET__"
+      capture_only: true

@@ -9,6 +9,16 @@ data class MatchTrigger(
 
 enum class TriggerActivation { DELIMITER, IMMEDIATE }
 
+/** The three useful ways to combine case sensitivity and case propagation. */
+enum class CaseMode {
+    /** Only the capitals of the trigger expand it. */
+    EXACT,
+    /** Any capitals expand it and the text stays as written. */
+    ANY,
+    /** Any capitals expand it and the text copies them. */
+    COPY,
+}
+
 enum class UppercaseStyle { CAPITALIZE, CAPITALIZE_WORDS, UPPERCASE }
 
 data class MatchOptions(
@@ -23,6 +33,15 @@ data class MatchOptions(
     /** Espanso default with propagate_case: capitalize the first letter only. */
     val uppercaseStyle: UppercaseStyle = UppercaseStyle.CAPITALIZE,
 ) {
+    val caseMode: CaseMode get() = when {
+        propagateCase -> CaseMode.COPY
+        caseSensitive -> CaseMode.EXACT
+        else -> CaseMode.ANY
+    }
+
+    fun withCase(mode: CaseMode): MatchOptions =
+        copy(caseSensitive = mode == CaseMode.EXACT, propagateCase = mode == CaseMode.COPY)
+
     /** Expanso rejects case-sensitive + propagate_case together, while Expanda allows plain case-insensitive matching. */
     fun normalizedCase(): MatchOptions =
         if (caseSensitive && propagateCase) copy(propagateCase = false) else this
@@ -84,6 +103,8 @@ data class TextMatch(
     val imagePath: String? = null,
     /** Quick Capture plugin target id. */
     val captureTargetId: String? = null,
+    /** With a [captureTargetId], saves the text as a note and leaves nothing in the field. */
+    val captureOnly: Boolean = false,
     /** Automation Bridge plugin action spec (broadcast/activity/termux/tasker). */
     val intentAction: String? = null,
 ) {
@@ -95,6 +116,15 @@ data class TextMatch(
     fun appliesToPackage(packageName: String?): Boolean = when {
         includedPackages.isNotEmpty() -> packageName != null && packageName in includedPackages
         else -> packageName == null || packageName !in excludedPackages
+    }
+
+    /**
+     * False when [typed] is one of the triggers written with other capitals. Two snippets such as
+     * `;a` and `;A` can then live together: each one answers to its own capitals.
+     */
+    fun hasExactTrigger(typed: String): Boolean {
+        val sameLetters = triggers.filter { it.kind == TriggerKind.TEXT && it.pattern.equals(typed, ignoreCase = true) }
+        return sameLetters.isEmpty() || sameLetters.any { it.pattern == typed }
     }
 
     fun textTriggers(): List<String> = triggers

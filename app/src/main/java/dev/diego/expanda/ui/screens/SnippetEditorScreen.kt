@@ -9,15 +9,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Label
@@ -37,6 +41,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -59,6 +66,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
+import dev.diego.expanda.data.CaseMode
+import dev.diego.expanda.data.EspansoCompatibility
 import dev.diego.expanda.data.MatchOptions
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.TemplateSelectionMode
@@ -74,6 +83,8 @@ import dev.diego.expanda.engine.TemplateTokenSpan
 import dev.diego.expanda.engine.VariableDraft
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.ui.EspansoCheckPanel
+import dev.diego.expanda.ui.labelRes
 import dev.diego.expanda.ui.variables.HelperText
 import dev.diego.expanda.ui.variables.TemplateVariableSheet
 import dev.diego.expanda.ui.variables.TransformVariableSheet
@@ -95,8 +106,11 @@ private data class RegexCaptureEditTarget(
     val span: TemplateTokenSpan?,
 )
 
+/** A failed save and the form it was attempted with; editing the form makes it stale. */
+private data class SaveError(val form: TextMatch, val message: String)
+
 /** Bottom sheets opened from the setting rows of the editor. */
-private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION }
+private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION, ESPANSO }
 
 /** The editable type behind an insert chip, or null for chips that insert text directly. */
 private fun QuickInsert.editableKind(): EditableVariableType? = when (this) {
@@ -125,11 +139,17 @@ internal fun SnippetEditorScreen(
     snackbarHostState: SnackbarHostState,
     activePluginIds: Set<String> = emptySet(),
     captureTargets: List<CaptureTargetConfig> = emptyList(),
+    onSaveCaptureTargets: (List<CaptureTargetConfig>) -> Unit = {},
+    /** Starts a new snippet that only saves its text in this destination. */
+    initialCaptureTargetId: String? = null,
+    /** Capitals rule of a new snippet. */
+    newSnippetCase: CaseMode = CaseMode.ANY,
+    /** Triggers already in use, so a new note destination cannot take one of them. */
+    reservedTriggers: Collection<String> = emptyList(),
     onSaveImageBytes: ((String, ByteArray) -> Result<String>)? = null,
-    onOpenPlugins: (() -> Unit)? = null,
     initialReplacement: String? = null,
     onDismiss: () -> Unit,
-    onSave: (TextMatch) -> Unit,
+    onSave: (match: TextMatch, onError: (String) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -163,10 +183,9 @@ internal fun SnippetEditorScreen(
     var instant by remember(initial) {
         mutableStateOf(initial?.options?.activation?.let { it == TriggerActivation.IMMEDIATE } ?: true)
     }
-    var caseSensitive by remember(initial) { mutableStateOf(initial?.options?.caseSensitive ?: true) }
+    var caseMode by remember(initial) { mutableStateOf(initial?.options?.caseMode ?: newSnippetCase) }
     var leftWord by remember(initial) { mutableStateOf(initial?.options?.leftWord ?: false) }
     var rightWord by remember(initial) { mutableStateOf(initial?.options?.rightWord ?: false) }
-    var propagateCase by remember(initial) { mutableStateOf(initial?.options?.propagateCase ?: false) }
     var uppercaseStyle by remember(initial) {
         mutableStateOf(initial?.options?.uppercaseStyle ?: UppercaseStyle.CAPITALIZE)
     }
@@ -188,7 +207,8 @@ internal fun SnippetEditorScreen(
     var activeTemplateIndex by remember(initial) { mutableStateOf(0) }
 
     var imagePath by remember(initial) { mutableStateOf(initial?.imagePath) }
-    var captureTargetId by remember(initial) { mutableStateOf(initial?.captureTargetId) }
+    var captureTargetId by remember(initial) { mutableStateOf(if (initial != null) initial.captureTargetId else initialCaptureTargetId) }
+    var captureOnly by remember(initial) { mutableStateOf(initial?.captureOnly ?: (initialCaptureTargetId != null)) }
 
     val imagePluginActive = BuiltInPlugins.IMAGE_SNIPPETS in activePluginIds
     val quickCaptureActive = BuiltInPlugins.QUICK_CAPTURE in activePluginIds
@@ -225,13 +245,6 @@ internal fun SnippetEditorScreen(
             "Variable type '${variable.type}' is retained but is not executed on Android."
         }
         ).distinct()
-
-    LaunchedEffect(caseSensitive) {
-        if (caseSensitive) propagateCase = false
-    }
-    LaunchedEffect(propagateCase) {
-        if (propagateCase) caseSensitive = false
-    }
 
     val captureCatalog = remember(triggerKind, triggerText) {
         if (triggerKind == TriggerKind.REGEX) regexCaptureCatalog(triggerText) else null
@@ -412,12 +425,10 @@ internal fun SnippetEditorScreen(
         val caseOptions = MatchOptions(
             activation = if (instant) TriggerActivation.IMMEDIATE else TriggerActivation.DELIMITER,
             delimiters = delimiters,
-            caseSensitive = caseSensitive,
             leftWord = leftWord,
             rightWord = rightWord,
-            propagateCase = propagateCase,
             uppercaseStyle = uppercaseStyle,
-        ).normalizedCase()
+        ).withCase(caseMode)
         return (initial ?: TextMatch(
             triggers = listOf(MatchTrigger(triggerText.trim())),
             replacements = replacements,
@@ -448,6 +459,7 @@ internal fun SnippetEditorScreen(
             options = caseOptions,
             imagePath = imagePath?.takeIf(String::isNotBlank),
             captureTargetId = captureTargetId?.takeIf(String::isNotBlank),
+            captureOnly = captureOnly && !captureTargetId.isNullOrBlank(),
             // intentAction is kept as stored: the automation bridge has no editor any more.
         )
     }
@@ -455,7 +467,18 @@ internal fun SnippetEditorScreen(
     // Snapshot of the form as it opened; any difference counts as an unsaved change.
     // Timestamps default to "now" in TextMatch, so they are ignored when comparing.
     val baseline = remember(initial) { buildMatch().copy(createdAt = 0L, updatedAt = 0L) }
-    val isDirty = buildMatch().copy(createdAt = 0L, updatedAt = 0L) != baseline
+    val currentForm = buildMatch().copy(createdAt = 0L, updatedAt = 0L)
+    val isDirty = currentForm != baseline
+    val espansoCheck = EspansoCompatibility.check(currentForm, globalVariables)
+    var saveError by remember(initial) { mutableStateOf<SaveError?>(null) }
+    val visibleSaveError = saveError?.takeIf { it.form == currentForm }?.message
+
+    fun save() {
+        saveError = null
+        val match = buildMatch()
+        val form = match.copy(createdAt = 0L, updatedAt = 0L)
+        onSave(match) { message -> saveError = SaveError(form, message) }
+    }
 
     fun requestClose() {
         if (isDirty) showDiscardDialog = true else onDismiss()
@@ -466,7 +489,6 @@ internal fun SnippetEditorScreen(
     val canSave = triggerText.isNotBlank() && (
         replacementFields.firstOrNull()?.text?.isNotEmpty() == true ||
             !imagePath.isNullOrBlank() ||
-            !captureTargetId.isNullOrBlank() ||
             !initial?.intentAction.isNullOrBlank()
         )
 
@@ -490,10 +512,10 @@ internal fun SnippetEditorScreen(
         stringResource(R.string.editor_opt_after_separator)
     }
     val caseSummary = stringResource(
-        when {
-            propagateCase -> R.string.editor_case_copy
-            caseSensitive -> R.string.editor_case_exact
-            else -> R.string.editor_case_any
+        when (caseMode) {
+            CaseMode.COPY -> R.string.editor_case_copy
+            CaseMode.EXACT -> R.string.editor_case_exact
+            CaseMode.ANY -> R.string.editor_case_any
         },
     )
     val appsSummary = when {
@@ -524,24 +546,28 @@ internal fun SnippetEditorScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(if (initial == null) R.string.editor_title_new else R.string.editor_title_edit))
-                },
-                navigationIcon = {
-                    IconButton(onClick = ::requestClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.editor_back))
-                    }
-                },
-                actions = {
-                    TextButton(
-                        enabled = canSave,
-                        onClick = { onSave(buildMatch()) },
-                    ) {
-                        Text(stringResource(R.string.editor_save), fontWeight = FontWeight.SemiBold)
-                    }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(stringResource(if (initial == null) R.string.editor_title_new else R.string.editor_title_edit))
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = ::requestClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.editor_back))
+                        }
+                    },
+                    actions = {
+                        TextButton(
+                            enabled = canSave,
+                            onClick = ::save,
+                        ) {
+                            Text(stringResource(R.string.editor_save), fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                )
+                // Kept under the top bar: a snackbar can end up behind the keyboard, and it disappears.
+                visibleSaveError?.let { message -> SaveErrorBanner(message) }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -585,6 +611,8 @@ internal fun SnippetEditorScreen(
                             onCheckedChange = { enabledRegex ->
                                 triggerKind = if (enabledRegex) TriggerKind.REGEX else TriggerKind.TEXT
                                 if (enabledRegex) instant = true
+                                // In a regex, capitals are part of the pattern: [A-Z] must keep its meaning.
+                                if (enabledRegex && initial == null && caseMode == newSnippetCase) caseMode = CaseMode.EXACT
                             },
                             colors = IconButtonDefaults.iconToggleButtonColors(
                                 checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -699,10 +727,21 @@ internal fun SnippetEditorScreen(
                     )
                 }
             }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Computer,
+                    title = stringResource(R.string.esp_editor_row),
+                    value = stringResource(espansoCheck.level.labelRes()),
+                    onClick = { activePanel = EditorPanel.ESPANSO },
+                )
+            }
         }
     }
 
     when (activePanel) {
+        EditorPanel.ESPANSO -> EditorBottomSheet(stringResource(R.string.esp_editor_row), { activePanel = null }) {
+            EspansoCheckPanel(espansoCheck)
+        }
         EditorPanel.TAGS -> EditorBottomSheet(stringResource(R.string.editor_tags_title), { activePanel = null }) {
             TagEditor(
                 resetKey = initial?.id,
@@ -751,12 +790,9 @@ internal fun SnippetEditorScreen(
         }
         EditorPanel.CASE -> EditorBottomSheet(stringResource(R.string.editor_opt_case), { activePanel = null }) {
             CasePanel(
-                caseSensitive = caseSensitive,
-                propagateCase = propagateCase,
-                onCaseModeChanged = { newCaseSensitive, newPropagateCase ->
-                    caseSensitive = newCaseSensitive
-                    propagateCase = newPropagateCase
-                },
+                mode = caseMode,
+                onModeChanged = { caseMode = it },
+                oneLetterTrigger = (otherTriggers.lines() + triggerText).any { it.count(Char::isLetter) == 1 },
                 uppercaseStyle = uppercaseStyle,
                 onUppercaseStyleChanged = { uppercaseStyle = it },
             )
@@ -808,7 +844,10 @@ internal fun SnippetEditorScreen(
                 captureTargets = captureTargets,
                 captureTargetId = captureTargetId,
                 onCaptureTargetChanged = { captureTargetId = it },
-                onOpenPlugins = onOpenPlugins,
+                captureOnly = captureOnly,
+                onCaptureOnlyChanged = { captureOnly = it },
+                onSaveCaptureTargets = onSaveCaptureTargets,
+                reservedTriggers = reservedTriggers,
             )
         }
         null -> Unit
@@ -990,6 +1029,26 @@ internal fun SnippetEditorScreen(
                 includedPackages = emptySet()
                 showExcludedApps = false
             },
+        )
+    }
+}
+
+@Composable
+private fun SaveErrorBanner(message: String) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .heightIn(max = 160.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Text(
+            message,
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -74,8 +75,10 @@ import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.packs.SnippetConflictChoice
 import dev.diego.expanda.data.packs.SnippetPack
 import dev.diego.expanda.service.ExpansionAccessibilityService
+import dev.diego.expanda.ui.EspansoFilterDialog
 import dev.diego.expanda.ui.MainUiState
 import dev.diego.expanda.ui.MainViewModel
+import dev.diego.expanda.ui.labelRes
 import kotlinx.coroutines.launch
 
 /**
@@ -96,6 +99,7 @@ fun SnippetListScreen(
     onEdit: (TextMatch) -> Unit,
     onCreate: () -> Unit,
     onImport: () -> Unit,
+    onOpenNotes: () -> Unit,
 ) {
     val visibleIds = state.visibleMatches.map(TextMatch::id).toSet()
     val selectionMode = selectedIds != null
@@ -105,6 +109,7 @@ fun SnippetListScreen(
     val packCatalog by viewModel.snippetPackCatalog.collectAsState()
     val serviceConnected by ExpansionAccessibilityService.isConnected.collectAsState()
     var showPacks by rememberSaveable { mutableStateOf(false) }
+    var showEspanso by rememberSaveable { mutableStateOf(false) }
     // The selection hint is shown at most once per session, until the user long-presses a snippet.
     var hintDismissed by rememberSaveable { mutableStateOf(false) }
 
@@ -150,7 +155,18 @@ fun SnippetListScreen(
             sortMode = state.settings.snippetSortMode,
             onSortChange = viewModel::setSnippetSort,
             onOpenPacks = { showPacks = true },
+            onOpenNotes = onOpenNotes,
+            onOpenEspanso = { showEspanso = true },
         )
+        state.espansoFilter?.let { level ->
+            FilterChip(
+                selected = true,
+                onClick = { viewModel.setEspansoFilter(null) },
+                label = { Text(stringResource(level.labelRes())) },
+                trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.esp_clear_filter), Modifier.size(18.dp)) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
 
         if (state.tags.size >= 2) {
             LazyRow(
@@ -213,6 +229,17 @@ fun SnippetListScreen(
         }
     }
 
+    if (showEspanso) EspansoFilterDialog(
+        matches = state.matches,
+        levelOf = state::espansoLevel,
+        selected = state.espansoFilter,
+        onSelect = {
+            viewModel.setEspansoFilter(it)
+            showEspanso = false
+        },
+        onDismiss = { showEspanso = false },
+    )
+
     if (showPacks) {
         SnippetPacksSheet(
             catalog = packCatalog,
@@ -235,6 +262,8 @@ private fun SnippetSearchRow(
     sortMode: SnippetSortMode,
     onSortChange: (SnippetSortMode) -> Unit,
     onOpenPacks: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenEspanso: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -259,6 +288,20 @@ private fun SnippetSearchRow(
                     onClick = {
                         menuOpen = false
                         onOpenPacks()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.plg_quick_capture_name)) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenNotes()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.esp_title)) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenEspanso()
                     },
                 )
             }

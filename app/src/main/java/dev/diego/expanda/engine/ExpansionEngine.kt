@@ -20,6 +20,8 @@ data class ExpansionMatch(
     val captureGroups: List<String?> = emptyList(),
     /** Regex named capture groups, keyed by their source name. */
     val namedCaptureGroups: Map<String, String?> = emptyMap(),
+    /** What decides the capitals of the text. Differs from [matchedText] when only part of the trigger was typed. */
+    val caseText: String = matchedText,
 ) {
     /** Explicit name for callers that prefer the model terminology. */
     val textMatch: TextMatch get() = match
@@ -86,7 +88,8 @@ class ExpansionEngine {
         }
         if (candidates.isEmpty()) return emptyList()
         val maxLength = candidates.maxOf { it.matchedText.length }
-        return candidates.filter { it.matchedText.length == maxLength }
+        val longest = candidates.filter { it.matchedText.length == maxLength }
+        return longest.filter { it.match.hasExactTrigger(it.matchedText) }.ifEmpty { longest }
     }
 
     /** Fast O(L_max) match lookup backed by a prebuilt [MatchIndex]. */
@@ -123,7 +126,7 @@ class ExpansionEngine {
         }
 
         val replacementText = if (match.match.options.propagateCase) {
-            propagateCase(rendered.text, match.matchedText, match.match.options.uppercaseStyle)
+            propagateCase(rendered.text, match.caseText, match.match.options.uppercaseStyle)
         } else {
             rendered.text
         }
@@ -134,7 +137,7 @@ class ExpansionEngine {
         val transformedCursor = if (match.match.options.propagateCase) {
             propagateCase(
                 rendered.text.substring(0, renderedCursor),
-                match.matchedText,
+                match.caseText,
                 match.match.options.uppercaseStyle,
             ).length
         } else {
@@ -272,20 +275,17 @@ class ExpansionEngine {
     private fun isWordCodePoint(codePoint: Int): Boolean =
         codePoint == '_'.code || Character.isLetterOrDigit(codePoint)
 
-    private fun propagateCase(text: String, matchedText: String, style: UppercaseStyle): String {
-        val cased = matchedText.filter { it.isLetter() }
-        if (cased.isEmpty()) return text
-        if (cased.length > 1 && cased.all { it.isUpperCase() }) {
-            return text.uppercase(Locale.getDefault())
+    /** Same rules as Espanso: the first two letters typed decide, and [style] refines the result. */
+    private fun propagateCase(text: String, typed: String, style: UppercaseStyle): String {
+        val letters = typed.filter(Char::isLetter)
+        return when {
+            letters.isEmpty() || !letters[0].isUpperCase() -> text
+            letters.length > 1 && letters[1].isUpperCase() -> text.uppercase(Locale.getDefault())
+            style == UppercaseStyle.CAPITALIZE_WORDS -> capitalizeWords(text)
+            // One capital letter could mean either thing, so here the style decides.
+            letters.length == 1 && style == UppercaseStyle.UPPERCASE -> text.uppercase(Locale.getDefault())
+            else -> capitalizeFirst(text)
         }
-        if (cased.first().isUpperCase() && (cased.length == 1 || cased.drop(1).any { it.isLowerCase() })) {
-            return when (style) {
-                UppercaseStyle.CAPITALIZE -> capitalizeFirst(text)
-                UppercaseStyle.CAPITALIZE_WORDS -> capitalizeWords(text)
-                UppercaseStyle.UPPERCASE -> text.uppercase(Locale.getDefault())
-            }
-        }
-        return text
     }
 
     private fun capitalizeFirst(text: String): String {

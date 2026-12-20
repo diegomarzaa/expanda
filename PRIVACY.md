@@ -18,7 +18,7 @@ Expanda stores the following data in its private app storage (and optionally in 
 - App settings, excluded/included app rules, and saved overlay window coordinates.
 - Local PNG image snippets (when the experimental `experimental.image_snippets` module is enabled).
 - Up to 200 recent non-pinned clipboard entries plus pinned items when clipboard history is enabled. Android clips flagged `EXTRA_IS_SENSITIVE` (passwords/OTPs) are skipped automatically.
-- Usage statistics are on by default in 0.4.1 beta. Each expansion records the snippet ID, destination app package and timestamp locally, and increments a counter. Disable collection and reset statistics under **Plugins → Usage statistics**.
+- Usage statistics are on by default. Each expansion records the snippet ID, destination app package and timestamp locally, and increments a counter. Disable collection and reset statistics under **Plugins → Usage statistics**.
 
 Expanda stores no account, advertising identifier, or remote analytics identifier.
 
@@ -28,10 +28,10 @@ With clipboard history enabled, Expanda reads available text on clipboard change
 
 The optional paste fallback temporarily places the replacement on the system clipboard, marked sensitive. It skips paste if the previous clip is unavailable or marked sensitive. Restoration is best effort, and only attempted while the temporary clip is still identifiable. If Android blocks access or the process stops, the temporary text may remain on the clipboard.
 
-## Plugins, Quick Capture & External Providers
+## Plugins, Quick notes & External Providers
 
 - **Built-in modules & declarative `.zip` packs:** Execute locally with no network permission and no dynamic executable code (`.dex`/`.jar`/`.apk`/`.so` blocked).
-- **Quick Capture:** Writes Markdown notes exclusively to app-private notes or the SAF folder you choose.
+- **Quick notes (beta):** Writes Markdown notes exclusively to app-private notes or the SAF folders you choose. A short list of recent notes stays in private storage so you can view, undo or retry them. You can clear it from the plugin. “Save to notes” only receives text you select or share.
 - **External companion APK plugins (IPC v1):** Require explicit review of requested capabilities (`PluginCapability`), pin the provider APK's SHA-256 signing digest, enforce 2s call timeouts + circuit breakers, and can be paused immediately via **Safe Mode**.
 
 ## Custom actions

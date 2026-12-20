@@ -1,6 +1,5 @@
 package dev.diego.expanda.ui.screens
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import dev.diego.expanda.R
-import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.PluginCapability
 import dev.diego.expanda.plugin.PluginCatalogEntry
 import dev.diego.expanda.plugin.PluginCatalogStore
@@ -47,7 +45,6 @@ fun PluginsScreen(
     plugins: List<PluginRuntimeState>,
     safeMode: Boolean,
     facts: PluginListFacts,
-    captureTargets: List<CaptureTargetConfig>,
     detailId: String?,
     onDetailIdChange: (String?) -> Unit,
     embeds: PluginEmbeds,
@@ -64,7 +61,6 @@ fun PluginsScreen(
     onUninstallPack: (String) -> Unit,
     onRefreshPlugins: () -> Unit,
     onResetStatistics: () -> Unit,
-    onSaveCaptureTargetUri: (String, String) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -109,25 +105,10 @@ fun PluginsScreen(
         }
     }
 
-    val captureFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-            captureTargets.firstOrNull()?.let { target ->
-                onSaveCaptureTargetUri(target.id, uri.toString())
-            }
-        }
-    }
-
     if (detail != null) {
         PluginDetailScreen(
             state = detail,
             embeds = embeds,
-            captureTargets = captureTargets,
             stats = facts.stats,
             paletteTrigger = paletteTrigger,
             searchTrigger = searchTrigger,
@@ -139,7 +120,6 @@ fun PluginsScreen(
             onRevokeExternalConsent = onRevokeExternalConsent,
             onUninstallPack = onUninstallPack,
             onResetStatistics = onResetStatistics,
-            onPickCaptureFolder = { captureFolderPicker.launch(null) },
             onOpenPlugin = onDetailIdChange,
         )
     } else {

@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.plugin.BuiltInPlugins
-import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.PluginCapability
 import dev.diego.expanda.plugin.PluginHealthStatus
 import dev.diego.expanda.plugin.PluginRuntimeState
@@ -56,6 +55,7 @@ class PluginEmbeds(
     val textActions: @Composable (Modifier) -> Unit,
     val clipboard: @Composable (Modifier) -> Unit,
     val suggestions: @Composable () -> Unit,
+    val quickNotes: @Composable () -> Unit,
 )
 
 /** Settings-style screen for one plugin: switch first, its own settings, then permissions and folded technical details. */
@@ -63,7 +63,6 @@ class PluginEmbeds(
 internal fun PluginDetailScreen(
     state: PluginRuntimeState,
     embeds: PluginEmbeds,
-    captureTargets: List<CaptureTargetConfig>,
     stats: DashboardStats,
     paletteTrigger: String,
     searchTrigger: String,
@@ -75,7 +74,6 @@ internal fun PluginDetailScreen(
     onRevokeExternalConsent: (String) -> Unit,
     onUninstallPack: (String) -> Unit,
     onResetStatistics: () -> Unit,
-    onPickCaptureFolder: () -> Unit,
     onOpenPlugin: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -214,7 +212,7 @@ internal fun PluginDetailScreen(
                     onSave = onSaveTriggers,
                 )
                 BuiltInPlugins.SUGGESTIONS -> embeds.suggestions()
-                BuiltInPlugins.QUICK_CAPTURE -> QuickCaptureSettings(captureTargets, onPickCaptureFolder)
+                BuiltInPlugins.QUICK_CAPTURE -> if (state.isActive) embeds.quickNotes()
                 BuiltInPlugins.USAGE_STATS -> StatisticsSettings(stats, onResetStatistics)
                 BuiltInPlugins.IMAGE_SNIPPETS -> ImageSnippetsInfo()
             }

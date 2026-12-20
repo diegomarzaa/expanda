@@ -89,4 +89,33 @@ class SuggestionApplyLocatorTest {
         )
         assertEquals(SuggestionApplyLocator.Range(2, 2, ""), range)
     }
+
+    @Test fun `issue 16 typed capitals are replaced whatever the case rule of the snippet`() {
+        assertEquals(
+            SuggestionApplyLocator.Range(3, 7, "Test"),
+            SuggestionApplyLocator.locate("hi Test", 7, "test;", browseMode = false),
+        )
+    }
+
+    @Test fun `text found inside a trigger is replaced only when the popup searches there`() {
+        assertEquals(
+            SuggestionApplyLocator.Range(3, 7, "mail"),
+            SuggestionApplyLocator.locate("to mail", 7, ";email", browseMode = false, fromBeginning = false),
+        )
+        assertEquals(
+            SuggestionApplyLocator.Range(7, 7, ";email"),
+            SuggestionApplyLocator.locate("to mail", 7, ";email", browseMode = false),
+        )
+        // Not part of the trigger: the word before the cursor is the user's text.
+        assertEquals(
+            SuggestionApplyLocator.Range(5, 5, ";email"),
+            SuggestionApplyLocator.locate("hello", 5, ";email", browseMode = false, fromBeginning = false),
+        )
+    }
+
+    @Test fun `a partial trigger keeps the capitals meaning of the whole one`() {
+        assertEquals(";Email", SuggestionApplyLocator.caseText(";email", ";E"))
+        assertEquals(";EMail", SuggestionApplyLocator.caseText(";email", ";EM"))
+        assertEquals("Mail", SuggestionApplyLocator.caseText(";email", "Mail"))
+    }
 }

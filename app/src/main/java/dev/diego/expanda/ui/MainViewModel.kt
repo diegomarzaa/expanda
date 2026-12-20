@@ -15,7 +15,12 @@ import dev.diego.expanda.data.CompatibilityIssue
 import dev.diego.expanda.data.CsvCodec
 import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.data.EspansoYamlCodec
+import dev.diego.expanda.data.EspansoCompatibility
 import dev.diego.expanda.data.EspansoFolderAccess
+import dev.diego.expanda.data.EspansoLevel
+import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.QuickCaptureResult
+import dev.diego.expanda.plugin.SavedNote
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.ImportConflictReport
 import dev.diego.expanda.data.ImportConflictStrategy
@@ -46,6 +51,8 @@ private data class ActionUiSettings(
     val options: Map<String, String>,
 )
 
+private data class SnippetFilters(val search: String = "", val tag: String? = null, val espanso: EspansoLevel? = null)
+
 data class MainUiState(
     val matches: List<TextMatch> = emptyList(),
     val settings: AppSettings = AppSettings(),
@@ -58,14 +65,18 @@ data class MainUiState(
     val onboarding: OnboardingState = OnboardingState(),
     val search: String = "",
     val selectedTag: String? = null,
+    val espansoFilter: EspansoLevel? = null,
 ) {
     val tags: List<String> get() = matches
         .flatMap { it.tags }
         .distinctBy(String::lowercase)
         .sortedWith(String.CASE_INSENSITIVE_ORDER)
 
+    fun espansoLevel(match: TextMatch): EspansoLevel = EspansoCompatibility.check(match, settings.globalVariables).level
+
     val visibleMatches: List<TextMatch> get() = matches.filter { match ->
         (selectedTag == null || match.tags.any { it.equals(selectedTag, ignoreCase = true) }) &&
+            (espansoFilter == null || espansoLevel(match) == espansoFilter) &&
             (search.isBlank() || (
                 match.triggers.map(MatchTrigger::pattern) + match.label + match.replacements +
                     match.tags + match.searchTerms
@@ -100,6 +111,8 @@ data class PreparedImport(
     val issues: List<CompatibilityIssue> = emptyList(),
     val sourceFiles: List<EspansoSourceFile> = emptyList(),
     val linkedFolderUri: String? = null,
+    /** Only for a linked folder: copy the current files into it. */
+    val bringFiles: Boolean = false,
     val sourceName: String = "imported",
     val counters: Map<String, Long> = emptyMap(),
     val plugins: BackupCodec.PluginSnapshot? = null,
@@ -157,7 +170,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             captureTargetName = targets.firstOrNull()?.name,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, dev.diego.expanda.data.packs.SnippetPackCatalogState())
-    private val filters = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String?>>("" to null)
+    private val filters = kotlinx.coroutines.flow.MutableStateFlow(SnippetFilters())
 
     private val actionSettings = combine(
         actionSettingsStore.enabledIds,
@@ -178,7 +191,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         clipboardRepository.entries,
         actionSettings,
         filters,
-    ) { content, settings, clipboard, actions, (search, tag) ->
+    ) { content, settings, clipboard, actions, (search, tag, espanso) ->
         MainUiState(
             matches = content.first,
             settings = settings,
@@ -191,6 +204,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             onboarding = content.third,
             search = search,
             selectedTag = tag,
+            espansoFilter = espanso,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
 
@@ -215,8 +229,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSearch(value: String) { filters.value = value to filters.value.second }
-    fun selectTag(value: String?) { filters.value = filters.value.first to value }
+    fun setSearch(value: String) { filters.value = filters.value.copy(search = value) }
+    fun selectTag(value: String?) { filters.value = filters.value.copy(tag = value) }
+    fun setEspansoFilter(value: EspansoLevel?) { filters.value = filters.value.copy(espanso = value) }
 
     fun save(
         match: TextMatch,
@@ -391,6 +406,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         clipboardRepository.setPinned(id, pinned)
     }
 
+    fun setNewSnippetCase(mode: dev.diego.expanda.data.CaseMode) =
+        viewModelScope.launch { settingsRepository.setNewSnippetCase(mode) }
+
+    /** [onResult] gets how many snippets changed and how many can only be edited from Source. */
+    fun setCaseMode(ids: Set<Long>, mode: dev.diego.expanda.data.CaseMode, onResult: (Result<Pair<Int, Int>>) -> Unit) =
+        viewModelScope.launch { onResult(runCatching { sourceRepository.updateOptions(ids) { it.withCase(mode) } }) }
+
     fun updateTags(ids: Set<Long>, add: Set<String>, remove: Set<String>) = viewModelScope.launch {
         repository.matches.value.filter { it.id in ids }.forEach { match ->
             val removed = match.tags.filterNot { current -> remove.any { it.equals(current, ignoreCase = true) } }
@@ -433,6 +455,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportCsv(): String = CsvCodec.encode(repository.matches.value)
     fun exportEspanso(strictEspanso: Boolean = settingsRepository.settings.value.strictEspansoExport) =
         sourceRepository.exportAll(strictEspanso)
+    fun exportEspansoFile(file: EspansoSourceFile): String = sourceRepository.exportFile(file)
 
     fun applySnippetSource(
         document: EspansoSourceFile,
@@ -637,11 +660,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else if (prepared.kind == ImportKind.ESPANSO_FOLDER) {
                 previousFullBackupSettings = null
                 previousFullBackupActions = null
-                sourceRepository.linkFolder(
+                val linked = sourceRepository.linkFolder(
                     Uri.parse(requireNotNull(prepared.linkedFolderUri)),
                     prepared.sourceFiles,
+                    prepared.bringFiles,
                 )
-                ImportSummary(prepared.matches.size, prepared.issues)
+                ImportSummary(linked.matches, linked.issues)
             } else {
                 previousFullBackupSettings = null
                 previousFullBackupActions = null
@@ -838,16 +862,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCaptureTargets(targets: List<dev.diego.expanda.plugin.CaptureTargetConfig>) =
         pluginRegistry.saveCaptureTargets(targets)
 
-    fun captureQuickNote(
-        noteText: String,
-        target: dev.diego.expanda.plugin.CaptureTargetConfig,
-        onResult: (Result<dev.diego.expanda.plugin.QuickCaptureResult>) -> Unit,
-    ) = viewModelScope.launch {
-        val res = withContext(Dispatchers.IO) {
-            pluginRegistry.quickCapture.appendNote(noteText, target)
-        }
-        onResult(res)
+    // ── Quick notes ─────────────────────────────────────────────────────
+
+    val recentNotes: StateFlow<List<SavedNote>> = pluginRegistry.quickCapture.recentNotes
+
+    val noteMenus: StateFlow<dev.diego.expanda.plugin.NoteMenus> = pluginRegistry.noteMenus
+
+    fun setNoteMenus(menus: dev.diego.expanda.plugin.NoteMenus) = pluginRegistry.setNoteMenus(menus)
+
+    fun retryNote(note: SavedNote, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
+        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.retry(note, target) }) }
+
+    fun undoNote(note: SavedNote, onResult: (Result<Unit>) -> Unit) =
+        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.undo(note) }) }
+
+    fun forgetNote(note: SavedNote) =
+        viewModelScope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.forget(note) }
+
+    fun clearRecentNotes() {
+        viewModelScope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.clearSavedFromRecent() }
     }
+
+    /** Opens the file in another app; [onResult] gets false when it is gone or no app can show it. */
+    fun openNote(note: SavedNote, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.open(note) })
+    }
+
+    suspend fun internalNoteFiles(): List<java.io.File> =
+        withContext(Dispatchers.IO) { pluginRegistry.quickCapture.listInternalNotes() }
+
+    fun internalNotePath(file: java.io.File): String = pluginRegistry.quickCapture.internalPath(file)
+
+    fun internalNoteFile(note: SavedNote): java.io.File? = pluginRegistry.quickCapture.internalFile(note)
 
     fun saveImageSnippetPng(fileNameHint: String, bytes: ByteArray): Result<String> =
         pluginRegistry.imageStore.savePng(fileNameHint, bytes)

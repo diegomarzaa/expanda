@@ -1,5 +1,6 @@
 package dev.diego.expanda.engine
 
+import dev.diego.expanda.data.CaseMode
 import dev.diego.expanda.data.MatchOptions
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.TextMatch
@@ -151,6 +152,54 @@ class ExpansionEngineTest {
         assertEquals("Good morning", apply("Hello", capitalize))
         assertEquals("GOOD MORNING", apply("HELLO", capitalize))
         assertEquals("Good Morning", apply("Hello", titleWords))
+    }
+
+    @Test fun `issue 17 every case mode with every way of typing`() {
+        // typed -> what it writes; null means it does not expand. Checked with both lookup paths.
+        val expected = mapOf(
+            CaseMode.ANY to listOf(";ab" to "my Text", ";Ab" to "my Text", ";AB" to "my Text", ";aB" to "my Text"),
+            CaseMode.COPY to listOf(";ab" to "my Text", ";Ab" to "My Text", ";AB" to "MY TEXT", ";aB" to "my Text"),
+            CaseMode.EXACT to listOf(";ab" to "my Text", ";Ab" to null, ";AB" to null, ";aB" to null),
+        )
+        expected.forEach { (mode, cases) ->
+            val match = textMatch(triggers = listOf(";ab"), replacement = "my Text", options = MatchOptions().withCase(mode))
+            assertEquals(mode, match.options.caseMode)
+            cases.forEach { (typed, output) ->
+                listOf(
+                    engine.findMatch(typed, typed.length, listOf(match), ""),
+                    engine.findMatch(typed, typed.length, MatchIndex(listOf(match))),
+                ).forEach { found ->
+                    val text = found?.let { engine.applyMatch(typed, it, RenderedTemplate(match.replace, match.replace.length)).text }
+                    assertEquals("$mode $typed", output, text)
+                }
+            }
+        }
+    }
+
+    @Test fun `copied capitals follow Espanso for each style`() {
+        fun write(trigger: String, typed: String, style: UppercaseStyle): String {
+            val options = MatchOptions(uppercaseStyle = style).withCase(CaseMode.COPY)
+            val match = textMatch(triggers = listOf(trigger), replacement = "one two", options = options)
+            val found = engine.findMatch(typed, typed.length, listOf(match), "")!!
+            return engine.applyMatch(typed, found, RenderedTemplate("one two", 7)).text
+        }
+        assertEquals("One two", write(";ols", ";Ols", UppercaseStyle.UPPERCASE))
+        assertEquals("One Two", write(";ols", ";Ols", UppercaseStyle.CAPITALIZE_WORDS))
+        assertEquals("ONE TWO", write(";ols", ";OLs", UppercaseStyle.CAPITALIZE))
+        assertEquals("One two", write(";a", ";A", UppercaseStyle.CAPITALIZE))
+        assertEquals("One Two", write(";a", ";A", UppercaseStyle.CAPITALIZE_WORDS))
+        assertEquals("ONE TWO", write(";a", ";A", UppercaseStyle.UPPERCASE))
+    }
+
+    @Test fun `triggers that only differ in capitals each answer to their own`() {
+        val any = MatchOptions().withCase(CaseMode.ANY)
+        val lower = textMatch(id = 1, triggers = listOf(";a"), replacement = "lower", options = any)
+        val upper = textMatch(id = 2, triggers = listOf(";A"), replacement = "upper", options = any)
+        val both = listOf(lower, upper)
+        listOf(";a" to 1L, ";A" to 2L).forEach { (typed, id) ->
+            assertEquals(id, engine.findMatch(typed, 2, both, "")?.match?.id)
+            assertEquals(id, engine.findMatch(typed, 2, MatchIndex(both))?.match?.id)
+        }
     }
 
     @Test fun `propagate case keeps cursor after length-changing uppercase`() {

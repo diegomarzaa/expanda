@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -90,6 +91,7 @@ internal fun SnippetSelectionBar(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onToggleEnabled: () -> Unit,
+    onEditCase: () -> Unit,
     onEditTags: () -> Unit,
     onDeleteTags: () -> Unit,
 ) {
@@ -143,6 +145,14 @@ internal fun SnippetSelectionBar(
                         enabled = selectedCount > 0,
                         label = { Text(stringResource(R.string.ui_action_edit_tags)) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Label, null) },
+                    )
+                }
+                item {
+                    AssistChip(
+                        onClick = onEditCase,
+                        enabled = selectedCount > 0,
+                        label = { Text(stringResource(R.string.editor_opt_case)) },
+                        leadingIcon = { Icon(Icons.Default.FormatSize, null) },
                     )
                 }
                 item {

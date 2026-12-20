@@ -64,10 +64,29 @@ data class PluginCommand(
     val payload: String = "",
 )
 
+/** Where a note goes inside its file. */
+enum class NotePlacement { END, START, HEADING }
+
+/** A place to save quick notes. The first one in the list is the main one. */
 data class CaptureTargetConfig(
     val id: String,
     val name: String,
+    /** Folder picked by the user, or null to keep the notes inside Expanda. */
     val treeUri: String? = null,
+    /** Path inside the folder. Supports the date tokens of [NoteFormat] and `/` for subfolders. */
     val fileNameTemplate: String = "{date}.md",
-    val appendTimestamp: Boolean = true,
+    /** How each note is written, see [NoteFormat]. */
+    val format: String = NoteFormat.TIMED_LIST,
+    val placement: NotePlacement = NotePlacement.END,
+    /** Heading that receives the notes when [placement] is [NotePlacement.HEADING]. */
+    val heading: String = "",
+    /** Typing this in any app opens a note box for this destination. Empty means none. */
+    val trigger: String = "",
+)
+
+/** Optional places where saving a note is offered, besides snippets. */
+data class NoteMenus(
+    val selectedText: Boolean = true,
+    val share: Boolean = true,
+    val palette: Boolean = false,
 )

@@ -167,7 +167,7 @@ class WorkspacePersistenceContractTest {
             matchRepo.refresh()
             sourceRepo.initialize()
 
-            assertTrue(settingsRepo.settings.value.legacyMigrationCompleted)
+            assertTrue(settingsRepo.currentSettings().legacyMigrationCompleted)
             val migrated = matchRepo.matches.value.firstOrNull { it.trigger == ":legacy" }
             assertNotNull(migrated)
             assertTrue(migrated!!.replace.contains("{foo}"))
@@ -336,6 +336,30 @@ class WorkspacePersistenceContractTest {
             assertEquals("Edited", matches.matches.value.single { it.trigger == ":csv" }.replace)
             assertEquals("Original", matches.matches.value.single { it.trigger == ":yaml" }.replace)
         }
+    }
+
+    @Test
+    fun `changing capitals in bulk is one edit that keeps everything else`() = withWorkspace { _, _, matchRepo, _, sourceRepo ->
+        matchRepo.refresh()
+        sourceRepo.initialize()
+        sourceRepo.replaceSource(
+            EspansoSourceFile(
+                "base.yml",
+                "# mine\nmatches:\n  - trigger: \";one\"\n    replace: \"1\"\n    propagate_case: true\n\n" +
+                    "  - trigger: \";two\"\n    replace: \"2\" # note\n\n  - trigger: \";three\"\n    replace: \"3\"\n",
+            ),
+        )
+        val before = matchRepo.matches.value.associate { it.trigger to it.id }
+        assertEquals(2 to 1, sourceRepo.updateOptions(before.values.toSet()) { it.withCase(CaseMode.ANY) })
+
+        val after = matchRepo.matches.value.associateBy { it.trigger }
+        assertEquals(before, after.mapValues { it.value.id })
+        assertEquals(CaseMode.ANY, after.getValue(";one").options.caseMode)
+        assertEquals("the one with a comment is left for Source", CaseMode.EXACT, after.getValue(";two").options.caseMode)
+        assertEquals(CaseMode.ANY, after.getValue(";three").options.caseMode)
+        val yaml = sourceRepo.files.value.single { it.relativePath == "base.yml" }.content
+        assertTrue(yaml, "# mine" in yaml && "# note" in yaml)
+        assertEquals(0 to 1, sourceRepo.updateOptions(before.values.toSet()) { it.withCase(CaseMode.ANY) })
     }
 
     @Test

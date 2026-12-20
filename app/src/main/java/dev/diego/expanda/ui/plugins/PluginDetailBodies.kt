@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.QueryStats
@@ -26,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.plugin.CommandTriggerRules
-import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.ui.settings.SettingsRow
 import dev.diego.expanda.ui.settings.SettingsDivider
 
@@ -83,23 +81,6 @@ private fun triggerError(value: String, other: String, shortcuts: Collection<Str
         CommandTriggerRules.Problem.SAME_AS_OTHER -> stringResource(R.string.plg_trigger_err_same)
         CommandTriggerRules.Problem.CONFLICTS_WITH_ACTION -> stringResource(R.string.plg_trigger_err_conflict)
     }
-}
-
-/** Quick capture: where the notes go. */
-@Composable
-internal fun QuickCaptureSettings(
-    captureTargets: List<CaptureTargetConfig>,
-    onPickCaptureFolder: () -> Unit,
-) {
-    val linked = !captureTargets.firstOrNull()?.treeUri.isNullOrBlank()
-    SettingsRow(
-        icon = Icons.Default.Folder,
-        title = stringResource(R.string.plg_qc_folder_title),
-        summary = stringResource(
-            if (linked) R.string.plg_summary_capture_linked else R.string.plg_summary_capture_none,
-        ),
-        onClick = onPickCaptureFolder,
-    )
 }
 
 /** Statistics: the counter and a reset. The on/off switch lives at the top of the screen. */

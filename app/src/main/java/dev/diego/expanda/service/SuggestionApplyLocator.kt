@@ -31,13 +31,17 @@ internal object SuggestionApplyLocator {
      *
      * @param browseMode true when the popup is in "show all" mode: the user
      *   didn't type a prefix, so we just insert the trigger at the caret.
+     * @param fromBeginning false when the popup also finds text in the middle of a trigger.
+     *
+     * Capitals are always ignored, like the popup does. The snippet's own case rule only applies to
+     * typing; here the user has already chosen it, and what they typed must go away (#16).
      */
     fun locate(
         text: String,
         cursor: Int,
         trigger: String,
         browseMode: Boolean,
-        caseSensitive: Boolean = false,
+        fromBeginning: Boolean = true,
     ): Range? {
         if (cursor !in 0..text.length) return null
         if (browseMode || trigger.isEmpty()) {
@@ -48,16 +52,21 @@ internal object SuggestionApplyLocator {
         // common case (`;ec` for trigger `;echo`) plus the "user finished typing
         // the whole trigger" case (`;echo` for trigger `;echo`).
         val maxPrefix = minOf(trigger.length, before.length)
-        for (length in maxPrefix downTo 1) {
-            val candidate = trigger.substring(0, length)
-            if (before.endsWith(candidate, ignoreCase = !caseSensitive)) {
-                val actualTyped = before.substring(before.length - length)
-                return Range(cursor - length, cursor, actualTyped)
-            }
-        }
+        val prefix = (maxPrefix downTo 1).firstOrNull { before.endsWith(trigger.substring(0, it), ignoreCase = true) } ?: 0
+        // "mail" also finds ";email" when the popup searches inside triggers.
+        val token = if (fromBeginning) "" else before.takeLastWhile { !it.isWhitespace() }
+        val inside = if (trigger.contains(token, ignoreCase = true)) token.length else 0
+        val length = maxOf(prefix, inside)
+        if (length > 0) return Range(cursor - length, cursor, before.takeLast(length))
         // No prefix of the trigger is at the cursor — either the accessibility
         // cache is stale or the user moved past the token. Fall back to
         // inserting the whole trigger; better than swallowing the tap silently.
         return Range(cursor, cursor, trigger)
+    }
+
+    /** The typed capitals followed by the rest of the trigger: `;E` for `;email` counts as `;Email`, not as `;E`. */
+    fun caseText(trigger: String, typed: String): String {
+        val at = trigger.indexOf(typed, ignoreCase = true)
+        return if (at < 0) typed else typed + trigger.substring(at + typed.length)
     }
 }

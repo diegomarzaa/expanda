@@ -1,6 +1,7 @@
 package dev.diego.expanda.plugin
 
 import android.content.Context
+import dev.diego.expanda.R
 import dev.diego.expanda.data.BackupCodec
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.EspansoSourceImportResult
@@ -38,6 +39,9 @@ class PluginRegistry(
 
     private val mutableCaptureTargets = MutableStateFlow(stateStore.getCaptureTargets())
     val captureTargets: StateFlow<List<CaptureTargetConfig>> = mutableCaptureTargets.asStateFlow()
+
+    private val mutableNoteMenus = MutableStateFlow(stateStore.getNoteMenus())
+    val noteMenus: StateFlow<NoteMenus> = mutableNoteMenus.asStateFlow()
 
     init {
         refresh()
@@ -92,6 +96,7 @@ class PluginRegistry(
         }
 
         mutablePlugins.value = builtIns + packStates + externalStates
+        mutableNoteMenus.value = stateStore.getNoteMenus()
         mutableCaptureTargets.value = stateStore.getCaptureTargets()
     }
 
@@ -171,6 +176,11 @@ class PluginRegistry(
         mutableCaptureTargets.value = stateStore.getCaptureTargets()
     }
 
+    fun setNoteMenus(menus: NoteMenus) {
+        stateStore.saveNoteMenus(menus)
+        mutableNoteMenus.value = menus
+    }
+
     fun resolveVariable(pluginId: String, key: String, paramsJson: String): String? {
         if (safeMode.value) return null
         val pack = installedPacks.value.firstOrNull {
@@ -188,13 +198,12 @@ class PluginRegistry(
     fun allCommands(): List<PluginCommand> {
         if (safeMode.value) return emptyList()
         val result = mutableListOf<PluginCommand>()
-        if (isEnabled(BuiltInPlugins.QUICK_CAPTURE)) {
+        if (isEnabled(BuiltInPlugins.QUICK_CAPTURE) && noteMenus.value.palette) {
             captureTargets.value.forEach { target ->
                 result += PluginCommand(
                     id = "builtin.capture.${target.id}",
                     pluginId = BuiltInPlugins.QUICK_CAPTURE,
-                    title = "Quick Capture: ${target.name}",
-                    subtitle = "Append note to ${target.fileNameTemplate}",
+                    title = context.getString(R.string.svc_note_to, target.name),
                     capability = PluginCapability.QUICK_CAPTURE_TARGET,
                     payload = target.id,
                 )
@@ -233,6 +242,7 @@ class PluginRegistry(
 
     fun reset() {
         stateStore.resetAll()
+        quickCapture.clearRecent()
         installedPacks.value.forEach { declarativeLoader.uninstall(it.descriptor.id) }
         refresh()
     }

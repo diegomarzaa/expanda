@@ -2,24 +2,30 @@ package dev.diego.expanda.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AlignHorizontalLeft
 import androidx.compose.material.icons.automirrored.filled.AlignHorizontalRight
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Filter1
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -30,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +44,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
+import dev.diego.expanda.data.CaseMode
 import dev.diego.expanda.data.TemplateSelectionMode
 import dev.diego.expanda.data.UppercaseStyle
 
@@ -109,42 +117,60 @@ internal fun OtherTriggersPanel(value: String, onValueChange: (String) -> Unit) 
     )
 }
 
+/** The three capitals rules, each with an example. */
+@Composable
+internal fun CaseModeOptions(selected: CaseMode?, onSelect: (CaseMode) -> Unit) {
+    listOf(
+        Triple(CaseMode.ANY, R.string.editor_case_any, R.string.editor_case_any_example),
+        Triple(CaseMode.COPY, R.string.editor_case_copy, R.string.editor_case_copy_example),
+        Triple(CaseMode.EXACT, R.string.editor_case_exact, R.string.editor_case_exact_example),
+    ).forEach { (mode, label, example) ->
+        ListItem(
+            modifier = Modifier.selectable(selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) }),
+            headlineContent = { Text(stringResource(label)) },
+            supportingContent = { Text(stringResource(example)) },
+            leadingContent = { RadioButton(selected = selected == mode, onClick = null) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+/** Chooses a capitals rule outside the editor: the default for new snippets, or several snippets at once. */
+@Composable
+internal fun CaseModeDialog(title: String, selected: CaseMode?, onDismiss: () -> Unit, onSelect: (CaseMode) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { CaseModeOptions(selected, onSelect) } },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
 /** "Mayúsculas": exact, any capitals, or copy the capitals the user typed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CasePanel(
-    caseSensitive: Boolean,
-    propagateCase: Boolean,
-    onCaseModeChanged: (caseSensitive: Boolean, propagateCase: Boolean) -> Unit,
+    mode: CaseMode,
+    onModeChanged: (CaseMode) -> Unit,
     uppercaseStyle: UppercaseStyle,
     onUppercaseStyleChanged: (UppercaseStyle) -> Unit,
+    /** "All capitals" only makes a difference when a trigger has a single letter. */
+    oneLetterTrigger: Boolean,
 ) {
-    val modes = listOf(
-        Triple(true, false, R.string.editor_case_exact),
-        Triple(false, false, R.string.editor_case_any),
-        Triple(false, true, R.string.editor_case_copy),
-    )
-    modes.forEach { (sensitive, propagate, labelRes) ->
-        val selected = caseSensitive == sensitive && propagateCase == propagate
-        ListItem(
-            modifier = Modifier.clickable(
-                role = Role.RadioButton,
-                onClick = { onCaseModeChanged(sensitive, propagate) },
-            ),
-            headlineContent = { Text(stringResource(labelRes)) },
-            leadingContent = { RadioButton(selected = selected, onClick = null) },
-        )
-    }
-    if (propagateCase) {
+    CaseModeOptions(mode, onModeChanged)
+    if (mode == CaseMode.COPY) {
         EditorPanelSection(stringResource(R.string.editor_uppercase_style)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UppercaseStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = uppercaseStyle == style,
-                        onClick = { onUppercaseStyleChanged(style) },
-                        label = { Text(stringResource(uppercaseLabel(style))) },
-                    )
-                }
+                UppercaseStyle.entries
+                    .filter { it != UppercaseStyle.UPPERCASE || oneLetterTrigger || uppercaseStyle == it }
+                    .forEach { style ->
+                        FilterChip(
+                            selected = uppercaseStyle == style,
+                            onClick = { onUppercaseStyleChanged(style) },
+                            label = { Text(stringResource(uppercaseLabel(style))) },
+                        )
+                    }
             }
         }
     }

@@ -51,6 +51,40 @@
         </activity>
 
         <activity
+            android:name=".ui.notes.QuickNoteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/plg_quick_capture_name"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Expanda.Translucent"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Switched on and off from the Quick notes screen (NoteEntryPoints). -->
+        <activity-alias
+            android:name=".ui.notes.SaveSelectedText"
+            android:exported="true"
+            android:label="@string/qn_menu_label"
+            android:targetActivity=".ui.notes.QuickNoteActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.notes.SaveSharedText"
+            android:exported="true"
+            android:label="@string/qn_menu_label"
+            android:targetActivity=".ui.notes.QuickNoteActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
             android:name=".service.ClipboardCaptureActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -77,6 +111,17 @@
             android:exported="true"
             android:icon="@drawable/ic_qs_tile"
             android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".service.QuickNoteTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_note"
+            android:label="@string/qn_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

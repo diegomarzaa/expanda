@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PauseCircle
@@ -16,21 +17,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
+import dev.diego.expanda.data.CaseMode
 import dev.diego.expanda.ui.AppExclusionPicker
+import dev.diego.expanda.ui.CaseModeDialog
 import dev.diego.expanda.ui.MainUiState
 import dev.diego.expanda.ui.MainViewModel
 import dev.diego.expanda.ui.settings.SuggestionSettingsPanel
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 /** General: service status, pause, language, and app exclusions. */
 @Composable
@@ -142,6 +145,28 @@ fun GeneralSettingsPage(
 /** Expansion: the few typing-feedback switches. Triggers and suggestions live in their plugins. */
 @Composable
 fun ExpansionSettingsPage(state: MainUiState, viewModel: MainViewModel) {
+    var chooseCase by rememberSaveable { mutableStateOf(false) }
+    SettingsRow(
+        icon = Icons.Default.FormatSize,
+        title = stringResource(R.string.ui_new_snippet_case),
+        summary = stringResource(
+            when (state.settings.newSnippetCase) {
+                CaseMode.ANY -> R.string.editor_case_any
+                CaseMode.COPY -> R.string.editor_case_copy
+                CaseMode.EXACT -> R.string.editor_case_exact
+            },
+        ),
+        onClick = { chooseCase = true },
+    )
+    if (chooseCase) CaseModeDialog(
+        title = stringResource(R.string.ui_new_snippet_case),
+        selected = state.settings.newSnippetCase,
+        onDismiss = { chooseCase = false },
+        onSelect = {
+            viewModel.setNewSnippetCase(it)
+            chooseCase = false
+        },
+    )
     SettingsSwitchRow(
         icon = Icons.Default.Vibration,
         title = stringResource(R.string.ui_haptic_title),

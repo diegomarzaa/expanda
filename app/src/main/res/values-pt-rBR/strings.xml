@@ -32,10 +32,6 @@
     <string name="plugins_safe_mode_desc">Pausa imediatamente módulos experimentais, pacotes e plugins externos mantendo o núcleo funcionando.</string>
     <string name="plugins_stats_module_title">Estatísticas de uso</string>
     <string name="plugins_stats_collect_toggle">Contar expansões locais</string>
-    <string name="plugins_quick_capture_title">Captura rápida em Markdown</string>
-    <string name="plugins_quick_capture_internal_hint">Notas salvas no armazenamento interno. Vincule uma pasta do Obsidian ou Markdown abaixo.</string>
-    <string name="plugins_quick_capture_linked_hint">Pasta vinculada. O Quick Capture adiciona notas Markdown com data e hora automaticamente.</string>
-    <string name="plugins_quick_capture_pick_folder">Escolher pasta</string>
     <string name="plugins_section_builtin">Módulos integrados</string>
     <string name="plugins_section_packs">Pacotes declarativos (.zip)</string>
     <string name="plugins_install_zip">Instalar pacote .zip</string>
@@ -86,5 +82,5 @@
     <string name="settings_undo_import_title">Desfazer última importação</string>
     <string name="settings_undo_import_subtitle">Volta ao estado dos seus snippets antes da última importação.</string>
     <string name="settings_strict_espanso_title">Exportar somente Espanso padrão</string>
-    <string name="settings_strict_espanso_subtitle">Remove dados exclusivos do Expanda para que o YAML exportado funcione no Espanso de desktop.</string>
+    <string name="settings_strict_espanso_subtitle">Remove os dados que só o Expanda usa. O Espanso funciona de qualquer forma; ao importar este arquivo de volta, eles se perdem.</string>
 </resources>

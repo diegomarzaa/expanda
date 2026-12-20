@@ -48,6 +48,9 @@ class ExpandaApplication : Application() {
         pluginRegistry
         clipboardMonitor.start()
         applicationScope.launch {
+            dev.diego.expanda.plugin.NoteEntryPoints(this@ExpandaApplication, pluginRegistry).keepInSync()
+        }
+        applicationScope.launch {
             matchRepository.refresh()
             espansoSourceRepository.initialize()
             clipboardRepository.refresh()

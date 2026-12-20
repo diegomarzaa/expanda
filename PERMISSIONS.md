@@ -28,5 +28,5 @@ Instead of `QUERY_ALL_PACKAGES`, Expanda uses scoped `<intent>` query discovery 
 ## Other Capabilities
 
 - **`android.permission.VIBRATE`:** Optional haptic feedback on expansion (disabled by default).
-- **`BIND_QUICK_SETTINGS_TILE`:** Quick Settings on/off tile (`ExpansionTileService`).
+- **`BIND_QUICK_SETTINGS_TILE`:** Quick Settings on/off tile (`ExpansionTileService`) and the optional New note tile (`QuickNoteTileService`).
 - **Storage Access Framework (SAF):** User-selected folder/document URIs only for Espanso YAML sync, Quick Capture Markdown notes, and import/export.

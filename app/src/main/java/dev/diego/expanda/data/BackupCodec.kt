@@ -1,5 +1,7 @@
 package dev.diego.expanda.data
 
+import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.CaptureTargetJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,6 +24,8 @@ object BackupCodec {
     data class PluginSnapshot(
         val enabledIds: Set<String> = emptySet(),
         val disabledBuiltInIds: Set<String> = emptySet(),
+        /** Null in backups made before quick note destinations were included. */
+        val captureTargets: List<CaptureTargetConfig>? = null,
     )
 
     data class ImportResult(
@@ -65,7 +69,8 @@ object BackupCodec {
                 "plugins",
                 JSONObject()
                     .put("enabledIds", JSONArray(snapshot.enabledIds.sorted()))
-                    .put("disabledBuiltInIds", JSONArray(snapshot.disabledBuiltInIds.sorted())),
+                    .put("disabledBuiltInIds", JSONArray(snapshot.disabledBuiltInIds.sorted()))
+                    .putOpt("captureTargets", snapshot.captureTargets?.let(CaptureTargetJson::encode)),
             )
         }
         if (counters.isNotEmpty()) {
@@ -108,6 +113,7 @@ object BackupCodec {
             PluginSnapshot(
                 enabledIds = it.stringList("enabledIds").toSet(),
                 disabledBuiltInIds = it.stringList("disabledBuiltInIds").toSet(),
+                captureTargets = it.optJSONArray("captureTargets")?.let(CaptureTargetJson::decode),
             )
         }
         val countersObj = root.optJSONObject("counters")
@@ -141,6 +147,7 @@ object BackupCodec {
         put("colorSchemeMode", settings.colorSchemeMode.name)
         put("customColor", settings.customColor)
         put("textScale", settings.textScale.toDouble())
+        put("newSnippetCase", settings.newSnippetCase.name)
         put("snippetSortMode", settings.snippetSortMode.name)
         put("globallyExcludedPackages", JSONArray(settings.globallyExcludedPackages.sorted()))
         put("clipboardHistoryEnabled", settings.clipboardHistoryEnabled)
@@ -168,6 +175,7 @@ object BackupCodec {
         customColor = json.optInt("customColor", 0xFF6750A4.toInt()),
         textScale = json.optDouble("textScale", SettingsRepository.DEFAULT_TEXT_SCALE.toDouble()).toFloat()
             .coerceIn(SettingsRepository.MIN_TEXT_SCALE, SettingsRepository.MAX_TEXT_SCALE),
+        newSnippetCase = enumOrDefault(json.optString("newSnippetCase"), CaseMode.ANY),
         snippetSortMode = enumOrDefault(json.optString("snippetSortMode"), SnippetSortMode.RECENTLY_EDITED),
         globallyExcludedPackages = json.stringList("globallyExcludedPackages").toSet(),
         clipboardHistoryEnabled = json.optBoolean("clipboardHistoryEnabled", true),

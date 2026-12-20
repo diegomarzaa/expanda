@@ -8,6 +8,7 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
 import org.snakeyaml.engine.v2.common.ScalarStyle
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import java.util.Locale
 
 enum class CompatibilitySeverity { INFO, WARNING, ERROR }
@@ -132,6 +133,18 @@ object EspansoYamlCodec {
             )
         }
         return EspansoImportResult(matches, issues, globalVariables, explicitMeta)
+    }
+
+    /** Where the YAML parser stopped, with a 1-based line. */
+    data class SyntaxProblem(val line: Int, val message: String)
+
+    /** The syntax problem behind a failed [decode], or null when the failure has no position. */
+    fun syntaxProblem(error: Throwable): SyntaxProblem? {
+        val marked = generateSequence(error) { it.cause }
+            .filterIsInstance<MarkedYamlEngineException>()
+            .firstOrNull() ?: return null
+        val mark = marked.problemMark.orElse(null) ?: return null
+        return SyntaxProblem(mark.line + 1, marked.problem.orEmpty())
     }
 
     /** Paths named by an Espanso match-set's imports root field. */
@@ -371,6 +384,7 @@ object EspansoYamlCodec {
             sourceMatchIndex = index,
             imagePath = xExpanda?.get("image_path")?.let(::stringValue)?.takeIf(String::isNotBlank),
             captureTargetId = xExpanda?.get("capture_target")?.let(::stringValue)?.takeIf(String::isNotBlank),
+            captureOnly = booleanValue(xExpanda?.get("capture_only")),
             intentAction = xExpanda?.get("intent_action")?.let(::stringValue)?.takeIf(String::isNotBlank),
         )
     }
@@ -455,7 +469,9 @@ object EspansoYamlCodec {
         }
         if (options.propagateCase) {
             base["propagate_case"] = true
-            if (options.uppercaseStyle != UppercaseStyle.CAPITALIZE) {
+            // With one letter Espanso would write everything in capitals unless the style is explicit.
+            val oneLetter = literalTriggers.any { it.count(Char::isLetter) == 1 }
+            if (oneLetter || options.uppercaseStyle != UppercaseStyle.CAPITALIZE) {
                 base["uppercase_style"] = when (options.uppercaseStyle) {
                     UppercaseStyle.CAPITALIZE_WORDS -> "capitalize_words"
                     UppercaseStyle.UPPERCASE -> "uppercase"
@@ -561,6 +577,7 @@ object EspansoYamlCodec {
                 )
             } else {
                 xExpanda["capture_target"] = match.captureTargetId
+                if (match.captureOnly) xExpanda["capture_only"] = true
             }
         }
         if (!match.intentAction.isNullOrBlank()) {

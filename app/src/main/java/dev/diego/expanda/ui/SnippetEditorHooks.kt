@@ -2,18 +2,24 @@ package dev.diego.expanda.ui
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,11 +27,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.ImageSnippetStore
+import dev.diego.expanda.ui.notes.DestinationEditor
 import dev.diego.expanda.ui.variables.HelperText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,7 +73,10 @@ internal fun OnExpansionPanel(
     captureTargets: List<CaptureTargetConfig>,
     captureTargetId: String?,
     onCaptureTargetChanged: (String?) -> Unit,
-    onOpenPlugins: (() -> Unit)?,
+    captureOnly: Boolean,
+    onCaptureOnlyChanged: (Boolean) -> Unit,
+    onSaveCaptureTargets: (List<CaptureTargetConfig>) -> Unit,
+    reservedTriggers: Collection<String>,
 ) {
     if (BuiltInPlugins.IMAGE_SNIPPETS in activePluginIds) {
         ImageSection(
@@ -80,7 +91,10 @@ internal fun OnExpansionPanel(
             targets = captureTargets,
             selectedId = captureTargetId,
             onSelected = onCaptureTargetChanged,
-            onOpenPlugins = onOpenPlugins,
+            saveOnly = captureOnly,
+            onSaveOnlyChanged = onCaptureOnlyChanged,
+            onSaveTargets = onSaveCaptureTargets,
+            reservedTriggers = reservedTriggers,
         )
     }
 }
@@ -142,31 +156,48 @@ private fun CaptureSection(
     targets: List<CaptureTargetConfig>,
     selectedId: String?,
     onSelected: (String?) -> Unit,
-    onOpenPlugins: (() -> Unit)?,
+    saveOnly: Boolean,
+    onSaveOnlyChanged: (Boolean) -> Unit,
+    onSaveTargets: (List<CaptureTargetConfig>) -> Unit,
+    reservedTriggers: Collection<String>,
 ) {
+    var creating by rememberSaveable { mutableStateOf(false) }
     EditorPanelSection(stringResource(R.string.editor_hook_capture_title)) {
-        if (targets.isEmpty()) {
-            HelperText(stringResource(R.string.editor_hook_capture_empty))
-            if (onOpenPlugins != null) {
-                TextButton(onClick = onOpenPlugins) { Text(stringResource(R.string.editor_hook_open_plugins)) }
-            }
-        } else {
-            val current = selectedId?.takeIf { id -> targets.any { it.id == id } }
-            val options = buildList<Pair<String?, String>> {
-                add(null to stringResource(R.string.editor_value_none))
-                targets.forEach { add(it.id to it.name) }
-            }
-            OptionDropdown(
-                label = stringResource(R.string.editor_hook_capture_destination),
-                options = options,
-                selected = current,
-                onSelected = onSelected,
-            )
-            if (current != null) {
-                TextButton(onClick = { onSelected(null) }) {
-                    Text(stringResource(R.string.editor_hook_capture_remove))
+        val options = buildList<Pair<String?, String>> {
+            add(null to stringResource(R.string.editor_value_none))
+            targets.forEach { add(it.id to it.name) }
+        }
+        val current = selectedId?.takeIf { id -> targets.any { it.id == id } }
+        OptionDropdown(
+            label = stringResource(R.string.editor_hook_capture_destination),
+            options = options,
+            selected = current,
+            onSelected = onSelected,
+        )
+        TextButton(onClick = { creating = true }) { Text(stringResource(R.string.qn_new_destination)) }
+        if (current != null) {
+            Row(
+                Modifier.fillMaxWidth().toggleable(saveOnly, role = Role.Switch, onValueChange = onSaveOnlyChanged),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.editor_hook_save_only))
+                    HelperText(stringResource(R.string.editor_hook_save_only_body))
                 }
+                Switch(checked = saveOnly, onCheckedChange = null)
             }
         }
     }
+    if (creating) DestinationEditor(
+        initial = null,
+        targets = targets,
+        reservedTriggers = reservedTriggers,
+        onDismiss = { creating = false },
+        onSave = { updated ->
+            onSaveTargets(updated)
+            onSelected(updated.last().id)
+            creating = false
+        },
+    )
 }

@@ -30,8 +30,8 @@
     <string name="snp_pack_getting_started_title">First steps</string>
     <string name="snp_pack_personal_data_desc">Fill in your name, contact details and address with a form.</string>
     <string name="snp_pack_personal_data_title">Personal details</string>
-    <string name="snp_pack_quick_capture_notes_desc">Each snippet also saves what you write to your capture destination.</string>
-    <string name="snp_pack_quick_capture_notes_title">Quick capture to notes</string>
+    <string name="snp_pack_quick_capture_notes_desc">Write a note from any app. It is saved to your main destination and leaves no text behind.</string>
+    <string name="snp_pack_quick_capture_notes_title">Quick notes</string>
     <string name="snp_pack_remove">Remove</string>
     <string name="snp_pack_remove_failed">The pack could not be removed.</string>
     <string name="snp_pack_replies_en_desc">Thanks, acknowledgements, out-of-office and follow-ups in English.</string>

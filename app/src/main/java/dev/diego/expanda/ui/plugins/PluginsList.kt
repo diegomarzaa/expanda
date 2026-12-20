@@ -52,7 +52,8 @@ data class PluginListFacts(
     val actionsTotal: Int,
     val paletteTrigger: String,
     val clipboardCount: Int,
-    val captureLinked: Boolean,
+    /** Names of the quick note destinations, the main one first. */
+    val noteDestinations: List<String>,
     val stats: DashboardStats,
 )
 
@@ -205,9 +206,7 @@ private fun builtInSummary(id: String, facts: PluginListFacts): String? = when (
         facts.clipboardCount,
         facts.clipboardCount,
     )
-    BuiltInPlugins.QUICK_CAPTURE -> stringResource(
-        if (facts.captureLinked) R.string.plg_summary_capture_linked else R.string.plg_summary_capture_none,
-    )
+    BuiltInPlugins.QUICK_CAPTURE -> facts.noteDestinations.joinToString(" · ")
     BuiltInPlugins.USAGE_STATS -> pluralStringResource(
         R.plurals.plg_stats_expansions,
         facts.stats.totalExpansions.toInt(),

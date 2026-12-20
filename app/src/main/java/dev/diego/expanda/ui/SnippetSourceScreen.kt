@@ -4,61 +4,72 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import dev.diego.expanda.R
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -68,15 +79,14 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.diego.expanda.R
 import dev.diego.expanda.data.EspansoFolderAccess
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.EspansoSourceText
 import dev.diego.expanda.data.EspansoYamlCodec
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 private data class SourceStatus(val text: String, val error: Boolean = false)
 
@@ -87,7 +97,6 @@ internal fun SnippetSourceScreen(
     linkedFolderUri: String?,
     initialPath: String? = null,
     initialMatchIndex: Int? = null,
-    embedded: Boolean = false,
     onDismiss: () -> Unit,
     onApply: (EspansoSourceFile, (Result<Int>) -> Unit) -> Unit,
     onChooseFolder: () -> Unit,
@@ -97,30 +106,33 @@ internal fun SnippetSourceScreen(
     val resources = androidx.compose.ui.platform.LocalResources.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val sourceFocusRequester = remember { FocusRequester() }
-    var selectedPath by remember(initialPath, files) {
-        mutableStateOf(initialPath?.takeIf { path -> files.any { it.relativePath == path } } ?: files.firstOrNull()?.relativePath)
-    }
+    // Not keyed on [files]: saving or syncing replaces the list and must not change the open file.
+    var selectedPath by remember(initialPath) { mutableStateOf(initialPath) }
     val selected = files.firstOrNull { it.relativePath == selectedPath } ?: files.firstOrNull()
-    var draft by remember(selected?.relativePath, selected?.content) {
-        mutableStateOf(TextFieldValue(selected?.content.orEmpty()))
-    }
-    var savedSource by remember(selected?.relativePath, selected?.content) { mutableStateOf(selected?.content.orEmpty()) }
+    var draft by remember(selected?.relativePath) { mutableStateOf(TextFieldValue(selected?.content.orEmpty())) }
+    var savedSource by remember(selected?.relativePath) { mutableStateOf(selected?.content.orEmpty()) }
     var status by remember { mutableStateOf<SourceStatus?>(null) }
-    var pendingDocument by remember { mutableStateOf<EspansoSourceFile?>(null) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showGuide by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf(false) }
     var highlightedRange by remember(initialPath, initialMatchIndex) { mutableStateOf<TextRange?>(null) }
     var initialTargetShown by remember(initialPath, initialMatchIndex) { mutableStateOf(false) }
     val changed = draft.text != savedSource
+    val busy = saving || syncing
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val layoutDirection = LocalLayoutDirection.current
 
     LaunchedEffect(files) {
-        if (selectedPath !in files.map(EspansoSourceFile::relativePath)) {
-            selectedPath = files.firstOrNull()?.relativePath
+        if (files.isNotEmpty() && files.none { it.relativePath == selectedPath }) {
+            selectedPath = files.first().relativePath
         }
+    }
+
+    // Load new content after a sync or an outside edit, but keep the caret when it is what was just saved.
+    LaunchedEffect(selected?.relativePath, selected?.content) {
+        val content = selected?.content.orEmpty()
+        if (draft.text != content) draft = TextFieldValue(content)
+        savedSource = content
     }
 
     LaunchedEffect(selected?.relativePath, initialPath, initialMatchIndex) {
@@ -133,30 +145,67 @@ internal fun SnippetSourceScreen(
             val span = EspansoSourceText.matchSpans(draft.text).getOrNull(initialMatchIndex)
             if (span != null) {
                 initialTargetShown = true
-                highlightedRange = TextRange(span.start, span.endExclusive)
+                val target = TextRange(span.start, span.endExclusive)
+                highlightedRange = target
                 draft = draft.copy(selection = TextRange(span.start.coerceIn(0, draft.text.length)))
                 delay(80)
                 sourceFocusRequester.requestFocus()
                 delay(80)
                 keyboardController?.hide()
                 delay(4_000)
-                highlightedRange = null
+                if (highlightedRange == target) highlightedRange = null
             }
         }
     }
 
-    fun leave() {
-        if (changed) confirmDiscard = true else onDismiss()
+    fun openFile(path: String) {
+        selectedPath = path
+        highlightedRange = null
     }
 
-    fun validate(): EspansoSourceFile? {
-        val file = selected ?: return null
-        return runCatching {
-            EspansoYamlCodec.decode(draft.text.removePrefix("\uFEFF"), file.relativePath)
-            file.copy(content = draft.text)
-        }.onFailure {
-            status = SourceStatus(it.message ?: resources.getString(R.string.ui_source_invalid_yaml), error = true)
-        }.getOrNull()
+    fun showYamlError(error: Throwable) {
+        val problem = EspansoYamlCodec.syntaxProblem(error)
+        if (problem == null) {
+            status = SourceStatus(error.message ?: resources.getString(R.string.ui_source_invalid_yaml), error = true)
+            return
+        }
+        status = SourceStatus(
+            resources.getString(R.string.ui_source_invalid_yaml_line, problem.line, problem.message),
+            error = true,
+        )
+        val range = EspansoSourceText.lineRange(draft.text, problem.line)
+        highlightedRange = TextRange(range.start, range.endExclusive)
+        draft = draft.copy(selection = TextRange(range.start))
+        sourceFocusRequester.requestFocus()
+    }
+
+    fun save(onSaved: () -> Unit = {}) {
+        val file = selected?.copy(content = draft.text) ?: return
+        if (busy) return
+        val count = runCatching {
+            EspansoYamlCodec.decode(file.content.removePrefix("\uFEFF"), file.relativePath).matches.size
+        }.getOrElse { error ->
+            showYamlError(error)
+            return
+        }
+        saving = true
+        onApply(file) { result ->
+            saving = false
+            result.onSuccess {
+                savedSource = file.content
+                highlightedRange = null
+                status = SourceStatus(resources.getString(R.string.ui_source_saved, count))
+                onSaved()
+            }.onFailure {
+                status = SourceStatus(it.message ?: resources.getString(R.string.ui_source_save_failed), error = true)
+            }
+        }
+    }
+
+    /** Runs [action] now, or asks what to do with the unsaved changes first. */
+    fun afterSaving(action: () -> Unit) {
+        if (busy) return
+        if (changed) pendingAction = action else action()
     }
 
     fun copy(label: String, text: String) {
@@ -170,7 +219,7 @@ internal fun SnippetSourceScreen(
     fun openExternal() {
         val tree = linkedFolderUri?.let(Uri::parse) ?: return
         val file = selected ?: return
-        val uri = EspansoFolderAccess.findFileUri(context, tree, file.relativePath)
+        val uri = runCatching { EspansoFolderAccess.findFileUri(context, tree, file.relativePath) }.getOrNull()
         if (uri == null) {
             status = SourceStatus(resources.getString(R.string.ui_source_sync_first), error = true)
             return
@@ -185,7 +234,7 @@ internal fun SnippetSourceScreen(
     }
 
     fun syncFolder() {
-        if (linkedFolderUri == null || changed || saving || syncing) return
+        if (linkedFolderUri == null || busy) return
         syncing = true
         status = SourceStatus(resources.getString(R.string.ui_syncing))
         onSyncFolder { result ->
@@ -197,155 +246,93 @@ internal fun SnippetSourceScreen(
         }
     }
 
-    BackHandler(enabled = !embedded, onBack = ::leave)
+    // A slow sync must not trap the user here; there is nothing unsaved while it runs.
+    fun leave() {
+        if (syncing) onDismiss() else afterSaving(onDismiss)
+    }
+
+    BackHandler(onBack = ::leave)
 
     Scaffold(
-        contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (!embedded) {
-                TopAppBar(
-                    title = { Text(resources.getString(R.string.ui_source_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = ::leave) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, resources.getString(R.string.action_back))
-                        }
-                    },
-                    actions = {
-                        if (imeVisible) {
-                            IconButton(
-                                onClick = { validate()?.let { pendingDocument = it } },
-                                enabled = changed && !saving && !syncing && selected != null,
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = resources.getString(R.string.ui_source_save_desc))
-                            }
-                        }
-                    },
-                )
-            }
-        },
-        bottomBar = {
-            if (!imeVisible) {
-                Surface(tonalElevation = 3.dp) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { showGuide = true }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Info, null)
-                                Text(" Guide")
-                            }
-                            OutlinedButton(
-                                onClick = { copy(resources.getString(R.string.ui_source_title), draft.text) },
-                                modifier = Modifier.weight(1f),
-                                enabled = selected != null,
-                            ) {
-                                Icon(Icons.Default.ContentCopy, null)
-                                Text(" Copy")
-                            }
-                            if (linkedFolderUri != null) {
-                                OutlinedButton(
-                                    onClick = ::openExternal,
-                                    modifier = Modifier.weight(1f),
-                                    enabled = selected != null && !saving && !syncing,
-                                ) {
-                                    Icon(Icons.Default.Edit, null)
-                                    Text(" Open")
-                                }
-                            }
-                        }
-                        Button(
-                            onClick = { validate()?.let { pendingDocument = it } },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = changed && !saving && !syncing && selected != null,
-                        ) {
-                            Icon(Icons.Default.Check, null)
-                            Text(" Save source")
-                        }
+            TopAppBar(
+                title = {
+                    Text(stringResource(R.string.ui_source_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                navigationIcon = {
+                    IconButton(onClick = ::leave) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                     }
-                }
-            }
+                },
+                actions = {
+                    TextButton(onClick = { save() }, enabled = changed && !busy && selected != null) {
+                        Text(stringResource(R.string.ui_save), fontWeight = FontWeight.SemiBold)
+                    }
+                    SourceMenu(
+                        linked = linkedFolderUri != null,
+                        hasFile = selected != null,
+                        onCopy = { copy(selected?.relativePath.orEmpty(), draft.text) },
+                        onOpenExternal = { afterSaving(::openExternal) },
+                        onChangeFolder = { afterSaving(onChooseFolder) },
+                        onGuide = { showGuide = true },
+                    )
+                },
+            )
         },
     ) { padding ->
-        val contentPadding = if (embedded) {
-            Modifier.padding(
-                start = padding.calculateStartPadding(layoutDirection),
-                end = padding.calculateEndPadding(layoutDirection),
-                bottom = padding.calculateBottomPadding(),
-            )
-        } else {
-            Modifier.padding(padding)
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(contentPadding)
+                .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(if (embedded) 8.dp else 10.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
-            if (embedded && imeVisible) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    IconButton(
-                        onClick = { validate()?.let { pendingDocument = it } },
-                        enabled = changed && !saving && !syncing && selected != null,
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = resources.getString(R.string.ui_source_save_desc))
-                    }
-                }
-            }
-            if (!imeVisible) {
-                SourceFolderControls(
-                    linked = linkedFolderUri != null,
-                    changed = changed,
-                    busy = saving || syncing,
-                    onChooseFolder = onChooseFolder,
-                    onSyncFolder = ::syncFolder,
-                )
-                if (files.size > 1) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        files.forEach { file ->
-                            AssistChip(
-                                onClick = {
-                                    if (!changed || file.relativePath == selectedPath) {
-                                        selectedPath = file.relativePath
-                                        if (file.relativePath != initialPath) highlightedRange = null
-                                    } else {
-                                        status = SourceStatus(resources.getString(R.string.ui_source_unsaved_switch), error = true)
-                                    }
-                                },
-                                label = { Text(file.relativePath) },
-                            )
-                        }
-                    }
-                }
-            }
+            SourceFolderRow(
+                linkedFolderUri = linkedFolderUri,
+                busy = busy,
+                onChooseFolder = { afterSaving(onChooseFolder) },
+                onSyncFolder = { afterSaving(::syncFolder) },
+            )
             if (selected == null) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    if (linkedFolderUri == null) {
-                        resources.getString(R.string.ui_source_empty_none)
-                    } else {
-                        resources.getString(R.string.ui_source_empty_folder)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.weight(1f))
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(
+                            if (linkedFolderUri == null) R.string.ui_source_empty_none else R.string.ui_source_empty_folder,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
+                SourceFileTabs(
+                    files = files,
+                    openPath = selected.relativePath,
+                    changed = changed,
+                    onOpen = { path ->
+                        afterSaving {
+                            status = null
+                            openFile(path)
+                        }
+                    },
+                )
                 OutlinedTextField(
                     value = draft,
                     onValueChange = {
                         if (it.text.length <= 2_000_000) {
+                            if (it.text != draft.text) {
+                                highlightedRange = null
+                                status = null
+                            }
                             draft = it
-                            highlightedRange = null
-                            status = null
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(sourceFocusRequester),
+                    readOnly = busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .focusRequester(sourceFocusRequester)
+                        .semantics { contentDescription = selected.relativePath },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     visualTransformation = VisualTransformation { original ->
                         val transformed = buildAnnotatedString {
@@ -364,14 +351,12 @@ internal fun SnippetSourceScreen(
                         }
                         TransformedText(transformed, OffsetMapping.Identity)
                     },
-                    label = { Text(selected.relativePath) },
-                    supportingText = if (imeVisible) null else { { Text("${draft.text.length} characters") } },
                 )
             }
             if (!imeVisible || status?.error == true) {
                 status?.let { current ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 160.dp),
                         color = if (current.error) MaterialTheme.colorScheme.errorContainer
                         else MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = if (current.error) MaterialTheme.colorScheme.onErrorContainer
@@ -386,39 +371,34 @@ internal fun SnippetSourceScreen(
                     }
                 }
             }
-            if (saving || syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
 
-    pendingDocument?.let { document ->
-        val decoded = remember(document) {
-            EspansoYamlCodec.decode(document.content.removePrefix("\uFEFF"), document.relativePath)
-        }
+    pendingAction?.let { action ->
         AlertDialog(
-            onDismissRequest = { if (!saving) pendingDocument = null },
-            title = { Text(resources.getString(R.string.ui_save_file_title, document.relativePath)) },
-            text = { Text("${decoded.matches.size} matches and ${decoded.globalVariables.size} global variables are valid.") },
+            onDismissRequest = { pendingAction = null },
+            title = { Text(stringResource(R.string.ui_save_file_title, selected?.relativePath.orEmpty())) },
+            text = { Text(stringResource(R.string.ui_source_unsaved_body)) },
             confirmButton = {
                 Button(
                     onClick = {
-                        saving = true
-                        onApply(document) { result ->
-                            saving = false
-                            result.onSuccess { count ->
-                                savedSource = draft.text
-                                status = SourceStatus(resources.getString(R.string.ui_source_saved, count))
-                                pendingDocument = null
-                            }.onFailure {
-                                status = SourceStatus(it.message ?: resources.getString(R.string.ui_source_save_failed), error = true)
-                                pendingDocument = null
-                            }
-                        }
+                        pendingAction = null
+                        save(onSaved = action)
                     },
-                    enabled = !saving,
-                ) { Text(resources.getString(R.string.ui_save)) }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDocument = null }, enabled = !saving) { Text(resources.getString(R.string.action_cancel)) }
+                TextButton(onClick = { pendingAction = null }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(
+                    onClick = {
+                        pendingAction = null
+                        draft = TextFieldValue(savedSource)
+                        highlightedRange = null
+                        status = null
+                        action()
+                    },
+                ) { Text(stringResource(R.string.ui_discard)) }
             },
         )
     }
@@ -432,17 +412,150 @@ internal fun SnippetSourceScreen(
             },
         )
     }
+}
 
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(resources.getString(R.string.ui_source_discard_title)) },
-            text = { Text(resources.getString(R.string.ui_source_discard_body)) },
-            confirmButton = { Button(onClick = onDismiss) { Text(resources.getString(R.string.ui_discard)) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(resources.getString(R.string.ui_keep_editing)) } },
-        )
+@Composable
+private fun SourceMenu(
+    linked: Boolean,
+    hasFile: Boolean,
+    onCopy: () -> Unit,
+    onOpenExternal: () -> Unit,
+    onChangeFolder: () -> Unit,
+    onGuide: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Entry(label: Int, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        enabled = enabled,
+        onClick = {
+            open = false
+            onClick()
+        },
+    )
+
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Default.MoreVert, stringResource(R.string.snp_more_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Entry(R.string.ui_source_copy_all, enabled = hasFile, onClick = onCopy)
+            if (linked) {
+                Entry(R.string.ui_source_open_external, enabled = hasFile, onClick = onOpenExternal)
+                Entry(R.string.ui_change_folder_title, onClick = onChangeFolder)
+            }
+            Entry(R.string.ui_guide_title, onClick = onGuide)
+        }
     }
 }
+
+/** One chip per file. The open one is filled, and shows a dot while it has unsaved changes. */
+@Composable
+private fun SourceFileTabs(
+    files: List<EspansoSourceFile>,
+    openPath: String,
+    changed: Boolean,
+    onOpen: (String) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(openPath) {
+        val index = files.indexOfFirst { it.relativePath == openPath }
+        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            listState.scrollToItem(index)
+        }
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(files, key = EspansoSourceFile::relativePath) { file ->
+            val isOpen = file.relativePath == openPath
+            FilterChip(
+                selected = isOpen,
+                onClick = { if (!isOpen) onOpen(file.relativePath) },
+                label = { Text(if (isOpen && changed) "${file.relativePath} •" else file.relativePath) },
+                leadingIcon = if (isOpen) {
+                    { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+/** Where the files live, in one line: the linked folder (tap to change it) and its sync button, or a way to link one. */
+@Composable
+private fun SourceFolderRow(
+    linkedFolderUri: String?,
+    busy: Boolean,
+    onChooseFolder: () -> Unit,
+    onSyncFolder: () -> Unit,
+) {
+    val linked = linkedFolderUri != null
+    val folderName = remember(linkedFolderUri) { linkedFolderUri?.let(::localFolderName) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    enabled = !busy,
+                    onClickLabel = stringResource(
+                        if (linked) R.string.ui_change_folder_title else R.string.ui_link_folder_action,
+                    ),
+                    role = Role.Button,
+                    onClick = onChooseFolder,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (linked) Icons.Default.Folder else Icons.Default.PhoneAndroid,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                folderName ?: stringResource(if (linked) R.string.ui_folder_linked_title else R.string.ui_stored_in_app),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (linked) {
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (linked) {
+            IconButton(onClick = onSyncFolder, enabled = !busy) {
+                Icon(Icons.Default.Sync, stringResource(R.string.ui_sync_folder))
+            }
+        } else {
+            TextButton(onClick = onChooseFolder, enabled = !busy) {
+                Text(stringResource(R.string.ui_link_folder_action))
+            }
+        }
+    }
+}
+
+/** Only device storage has readable ids (`primary:Documents/espanso`); other providers use opaque ones. */
+internal fun localFolderName(treeUri: String): String? = runCatching {
+    val uri = Uri.parse(treeUri)
+    if (uri.authority != "com.android.externalstorage.documents") return null
+    DocumentsContract.getTreeDocumentId(uri).substringAfter(':').takeIf(String::isNotBlank)
+}.getOrNull()
 
 @Composable
 private fun SourceGuideDialog(onDismiss: () -> Unit, onCopyPrompt: () -> Unit) {
@@ -467,83 +580,11 @@ private fun SourceGuideDialog(onDismiss: () -> Unit, onCopyPrompt: () -> Unit) {
         confirmButton = {
             Button(onClick = onCopyPrompt) {
                 Icon(Icons.Default.AutoAwesome, null)
-                Text(" Copy AI prompt")
+                Text(" " + resources.getString(R.string.ui_source_copy_prompt))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(resources.getString(R.string.ui_close)) } },
     )
-}
-
-@Composable
-private fun SourceFolderControls(
-    linked: Boolean,
-    changed: Boolean,
-    busy: Boolean,
-    onChooseFolder: () -> Unit,
-    onSyncFolder: () -> Unit,
-) {
-    val context = LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(
-            Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(
-                    if (linked) Icons.Default.Folder else Icons.Default.PhoneAndroid,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (linked) resources.getString(R.string.ui_folder_linked_title) else resources.getString(R.string.ui_stored_in_app),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        if (linked) {
-                            resources.getString(R.string.ui_folder_linked_body)
-                        } else {
-                            resources.getString(R.string.ui_stored_body)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onChooseFolder,
-                    modifier = Modifier.weight(1f),
-                    enabled = !changed && !busy,
-                ) {
-                    Icon(Icons.Default.Folder, null)
-                    Text(if (linked) " Change folder" else " Link folder")
-                }
-                if (linked) {
-                    OutlinedButton(
-                        onClick = onSyncFolder,
-                        modifier = Modifier.weight(1f),
-                        enabled = !changed && !busy,
-                    ) {
-                        Icon(Icons.Default.Sync, null)
-                        Text(resources.getString(R.string.ui_sync_folder))
-                    }
-                }
-            }
-            if (changed) {
-                Text(
-                    resources.getString(R.string.ui_source_unsaved_folder),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
 }
 
 @Composable

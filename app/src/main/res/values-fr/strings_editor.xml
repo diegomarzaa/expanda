@@ -12,7 +12,7 @@
     <string name="editor_capture_preview">Déclencheur</string>
     <string name="editor_capture_title_edit">Modifier la capture regex</string>
     <string name="editor_capture_title_new">Insérer une capture regex</string>
-    <string name="editor_case_any">Toutes les majuscules</string>
+    <string name="editor_case_any">N\'importe lesquelles</string>
     <string name="editor_case_copy">Copier les miennes</string>
     <string name="editor_case_exact">Exacte</string>
     <string name="editor_choice_help">Chaque option s\'affiche avec son texte. Si vous donnez une valeur, c\'est elle qui est insérée.</string>
@@ -88,13 +88,11 @@
     <string name="editor_form_new_field">Nouveau champ</string>
     <string name="editor_form_new_field_example">destinataire</string>
     <string name="editor_global_title">Disponible dans tous les snippets</string>
-    <string name="editor_hook_capture_empty">Pas encore de destination. Créez-en une dans Plugins.</string>
     <string name="editor_hook_capture_title">Enregistrer dans une note</string>
     <string name="editor_hook_image_attach">Choisir une image PNG</string>
     <string name="editor_hook_image_preview">Aperçu de l\'image</string>
     <string name="editor_hook_image_remove">Retirer</string>
     <string name="editor_hook_image_title">Copier une image</string>
-    <string name="editor_hook_open_plugins">Ouvrir les plugins</string>
     <string name="editor_hooks_title">À l\'expansion</string>
     <string name="editor_inject_title">Développer les variables de cette valeur</string>
     <string name="editor_insert">Insérer</string>
@@ -249,7 +247,6 @@
     <string name="editor_customize_less">Afficher moins</string>
     <string name="editor_customize_more">Afficher plus</string>
     <string name="editor_hook_capture_destination">Destination</string>
-    <string name="editor_hook_capture_remove">Retirer</string>
     <string name="editor_row_other_triggers">Autres déclencheurs</string>
     <string name="editor_shortcut_counter_padded">Avec zéros devant</string>
     <string name="editor_shortcut_counter_plain">À partir de 1</string>
@@ -266,4 +263,9 @@
         <item quantity="one">%1$d déclencheur</item>
         <item quantity="other">%1$d déclencheurs</item>
     </plurals>
+    <string name="editor_hook_save_only">Enregistrer sans l\'écrire</string>
+    <string name="editor_hook_save_only_body">Le raccourci disparaît et le texte va seulement dans la note.</string>
+    <string name="editor_case_any_example">;salut, ;Salut et ;SALUT écrivent « bonne journée »</string>
+    <string name="editor_case_copy_example">;Salut écrit « Bonne journée » et ;SALUT, « BONNE JOURNÉE »</string>
+    <string name="editor_case_exact_example">Seul ;salut fonctionne, pas ;Salut</string>
 </resources>

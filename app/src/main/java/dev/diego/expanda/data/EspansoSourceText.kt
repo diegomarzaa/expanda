@@ -36,6 +36,12 @@ object EspansoSourceText {
         source.substring(span.start, span.endExclusive)
     }
 
+    /** Text of a 1-based line without its line break; lines past the end give an empty span there. */
+    fun lineRange(source: String, line: Int): Span {
+        val target = lines(source).getOrNull(line - 1) ?: return Span(source.length, source.length)
+        return Span(target.start, target.start + target.text.length)
+    }
+
     /** Complex YAML stays editable from Source instead of being regenerated. */
     fun visualEditMode(source: String, index: Int): SourceEditMode {
         val block = matchText(source, index) ?: return SourceEditMode.SOURCE_ONLY
@@ -57,6 +63,42 @@ object EspansoSourceText {
             SourceEditMode.VISUAL
         }
     }
+
+    /**
+     * The same file without the `x_expanda` block of each match. Everything else, including comments
+     * and desktop-only matches, stays exactly as written.
+     */
+    fun withoutExpandaFields(source: String): String {
+        var result = source
+        matchSpans(source).asReversed().forEach { span ->
+            val block = source.substring(span.start, span.endExclusive)
+            val blockLines = lines(block)
+            // Keys of the match line up with the first one, which may share its line with the dash.
+            val first = blockLines.first()
+            val afterDash = first.text.substring(first.indent + 1)
+            val keyIndent = if (afterDash.isNotBlank() && !afterDash.trimStart().startsWith('#')) {
+                first.indent + 1 + afterDash.indexOfFirst { !it.isWhitespace() }
+            } else {
+                blockLines.drop(1).firstOrNull { !it.blankOrComment }?.indent ?: return@forEach
+            }
+            val from = blockLines.indices.firstOrNull { index ->
+                index > 0 && blockLines[index].indent == keyIndent && EXPANDA_FIELD.containsMatchIn(blockLines[index].trimmed)
+            } ?: return@forEach
+            var until = from + 1
+            for (index in from + 1 until blockLines.size) {
+                if (blockLines[index].trimmed.isBlank()) continue
+                if (blockLines[index].indent <= keyIndent) break
+                until = index + 1
+            }
+            val end = blockLines.getOrNull(until)?.start ?: block.length
+            var cleaned = block.removeRange(blockLines[from].start, end)
+            if (end == block.length && !block.endsWith('\n')) cleaned = cleaned.removeSuffix("\n").removeSuffix("\r")
+            result = result.replaceRange(span.start, span.endExclusive, cleaned)
+        }
+        return result
+    }
+
+    private val EXPANDA_FIELD = Regex("""^["']?x_expanda["']?\s*:""")
 
     fun replaceMatch(source: String, index: Int, replacementItems: String): String {
         val span = matchSpans(source).getOrNull(index)

@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Expanda version
-      placeholder: "0.4.1-beta"
+      placeholder: "0.4.1"
     validations:
       required: true
   - type: dropdown

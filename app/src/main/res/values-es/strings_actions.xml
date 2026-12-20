@@ -165,14 +165,11 @@
     <string name="svc_clipboard_empty">El historial está vacío.</string>
     <string name="svc_search_commands_title">Buscar y comandos</string>
     <string name="svc_filter_hint">Filtra snippets o comandos</string>
-    <string name="svc_capture_option">Guardar nota: \"%1$s\"</string>
-    <string name="svc_note_hint">Nota que guardar</string>
-    <string name="svc_quick_capture_title">Captura rápida</string>
-    <string name="svc_target_note">Nota de destino</string>
+    <string name="svc_note_hint">Escribe tu nota</string>
+    <string name="svc_target_note">Guardar en</string>
     <string name="svc_content">Contenido</string>
     <string name="svc_save_note">Guardar nota</string>
     <string name="svc_saved_to">Guardado en %1$s</string>
-    <string name="svc_capture_failed">No se pudo guardar</string>
     <string name="svc_move_popup">Mover sugerencias</string>
     <string name="svc_close_popup">Cerrar sugerencias</string>
     <string name="svc_resize_popup">Cambiar tamaño de sugerencias</string>
@@ -326,4 +323,11 @@
     <string name="act_example_script_tasks_sample">Weekend\n- [ ] buy a gift !\n- [x] book flights\n- [ ] pay rent !!!\n- [ ] call mum !!\n- [ ] water plants\n- [x] renew passport</string>
     <string name="act_example_script_json">JSON → esquema legible</string>
     <string name="act_example_script_json_sample">[{\"name\":\"Ada\",\"role\":\"admin\",\"tags\":[\"math\",\"code\"],\"address\":{\"city\":\"London\",\"zip\":\"N1\"}},{\"name\":\"Alan\",\"role\":\"user\",\"active\":true}]</string>
+    <string name="svc_note_to">Nota nueva en %1$s</string>
+    <string name="svc_save_note_in">Guardar en %1$s: «%2$s»</string>
+    <string name="svc_note_failed">No se pudo guardar. La nota te espera en Plugins → Notas rápidas.</string>
+    <string name="svc_note_undone">Nota quitada</string>
+    <string name="svc_note_undo_failed">No se pudo quitar la nota. Puede que haya cambiado.</string>
+    <string name="svc_note_open">Ver</string>
+    <string name="svc_note_no_app">Ninguna app puede abrir esta nota.</string>
 </resources>
