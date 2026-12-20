@@ -4,9 +4,15 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Optional Backspace undo** in Settings → Expansion. Turn it off to keep Backspace deleting normally after an expansion. It stays on by default and is included in backups. Contributed by `@rorotheworld` ([#22](https://github.com/diegomarzaa/expanda/pull/22)).
+
 ### Fixed
 
 - Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.
+- Source editing errors remain visible while the keyboard is open, including YAML validation and save failures.
+- Snippets and Settings distinguish an enabled Accessibility service from a disconnected one and offer the recovery settings. Diagnostics include connection status.
 
 ## [0.4.1-beta] - 2026-12-19
 
