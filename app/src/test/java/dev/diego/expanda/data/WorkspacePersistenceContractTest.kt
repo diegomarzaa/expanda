@@ -167,7 +167,7 @@ class WorkspacePersistenceContractTest {
             matchRepo.refresh()
             sourceRepo.initialize()
 
-            assertTrue(settingsRepo.settings.value.legacyMigrationCompleted)
+            assertTrue(settingsRepo.currentSettings().legacyMigrationCompleted)
             val migrated = matchRepo.matches.value.firstOrNull { it.trigger == ":legacy" }
             assertNotNull(migrated)
             assertTrue(migrated!!.replace.contains("{foo}"))
