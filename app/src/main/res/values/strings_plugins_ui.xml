@@ -61,7 +61,7 @@
     <string name="plg_consent_title">Allow %1$s?</string>
     <string name="plg_consent_intro">This app wants to:</string>
     <string name="plg_consent_allow">Allow</string>
-    <string name="plg_quick_capture_name">Quick notes to Markdown</string>
+    <string name="plg_quick_capture_name">Quick notes</string>
     <string name="plg_quick_capture_desc">Saves notes with a timestamp in the Markdown folder you choose. Without a folder, they stay inside Expanda.</string>
     <string name="plg_stats_name">Usage statistics</string>
     <string name="plg_stats_desc">Keeps a local counter. Nothing leaves your phone. It is off by default to keep the app simple.</string>

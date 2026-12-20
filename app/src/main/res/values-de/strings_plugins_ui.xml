@@ -61,7 +61,7 @@
     <string name="plg_consent_title">%1$s erlauben?</string>
     <string name="plg_consent_intro">Diese App möchte:</string>
     <string name="plg_consent_allow">Erlauben</string>
-    <string name="plg_quick_capture_name">Schnelle Notizen in Markdown</string>
+    <string name="plg_quick_capture_name">Schnelle Notizen</string>
     <string name="plg_quick_capture_desc">Speichert Notizen mit Zeitstempel im gewählten Markdown-Ordner. Ohne Ordner bleiben sie in Expanda.</string>
     <string name="plg_stats_name">Nutzungsstatistik</string>
     <string name="plg_stats_desc">Führt einen lokalen Zähler. Nichts verlässt dein Telefon. Standardmäßig aus, damit die App einfach bleibt.</string>

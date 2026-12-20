@@ -11,11 +11,14 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Save a quick note in one step.** Type `,,`, write the note and tap where to save it. A short notice lets you undo it or open the file.
 - **A simpler Espanso files screen.** The open file is highlighted and marked while it has unsaved changes, and it stays open after saving or syncing. Save is always at the top, the linked folder takes one line, and the rest moved to a menu. Saving no longer asks twice, switching files offers to save or discard, and YAML errors show the line.
 - **Change folder without losing track of your files.** Tap the folder on the Espanso files screen to pick another one, then copy your files there, use only what it contains or start from scratch. The previous folder is left as it was.
 
 ### Fixed
 
+- Quick notes no longer risk replacing a file they could not read, and a note that fails to save is kept so you can try again.
+- Quick notes keep tasks as tasks, no longer write the time twice, and go to the destination you pick in the command palette.
 - Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.
 - Source editing errors remain visible while the keyboard is open, including YAML validation and save failures.
 - The visual snippet editor keeps the reason on screen when a snippet cannot be saved, instead of a brief message that the keyboard could cover.

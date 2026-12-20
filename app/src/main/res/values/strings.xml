@@ -36,10 +36,6 @@
     <string name="plugins_safe_mode_desc">Pause all experimental, pack, and third-party plugins immediately while keeping core text expansion working.</string>
     <string name="plugins_stats_module_title">Usage statistics</string>
     <string name="plugins_stats_collect_toggle">Count local expansions</string>
-    <string name="plugins_quick_capture_title">Quick Capture to Markdown</string>
-    <string name="plugins_quick_capture_internal_hint">Notes currently append into private app storage. Link an Obsidian or Markdown vault folder below to sync externally.</string>
-    <string name="plugins_quick_capture_linked_hint">Vault folder linked. Quick Capture appends timestamped Markdown notes there cleanly.</string>
-    <string name="plugins_quick_capture_pick_folder">Pick vault folder</string>
     <string name="plugins_section_builtin">Built-in modular capabilities</string>
     <string name="plugins_section_packs">Installed declarative packs (.zip)</string>
     <string name="plugins_install_zip">Install .zip pack</string>

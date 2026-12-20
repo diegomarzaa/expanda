@@ -1,6 +1,7 @@
 package dev.diego.expanda.plugin
 
 import android.content.Context
+import dev.diego.expanda.R
 import dev.diego.expanda.data.BackupCodec
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.EspansoSourceImportResult
@@ -193,8 +194,7 @@ class PluginRegistry(
                 result += PluginCommand(
                     id = "builtin.capture.${target.id}",
                     pluginId = BuiltInPlugins.QUICK_CAPTURE,
-                    title = "Quick Capture: ${target.name}",
-                    subtitle = "Append note to ${target.fileNameTemplate}",
+                    title = context.getString(R.string.svc_note_to, target.name),
                     capability = PluginCapability.QUICK_CAPTURE_TARGET,
                     payload = target.id,
                 )
@@ -233,6 +233,7 @@ class PluginRegistry(
 
     fun reset() {
         stateStore.resetAll()
+        quickCapture.clearRecent()
         installedPacks.value.forEach { declarativeLoader.uninstall(it.descriptor.id) }
         refresh()
     }

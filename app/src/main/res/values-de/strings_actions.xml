@@ -165,14 +165,11 @@
     <string name="svc_clipboard_empty">Der Verlauf ist leer.</string>
     <string name="svc_search_commands_title">Suche und Befehle</string>
     <string name="svc_filter_hint">Snippets oder Befehle filtern</string>
-    <string name="svc_capture_option">Notiz speichern: \"%1$s\"</string>
-    <string name="svc_note_hint">Zu speichernde Notiz</string>
-    <string name="svc_quick_capture_title">Schnellerfassung</string>
-    <string name="svc_target_note">Zielnotiz</string>
+    <string name="svc_note_hint">Notiz schreiben</string>
+    <string name="svc_target_note">Speichern in</string>
     <string name="svc_content">Inhalt</string>
     <string name="svc_save_note">Notiz speichern</string>
     <string name="svc_saved_to">Gespeichert in %1$s</string>
-    <string name="svc_capture_failed">Speichern fehlgeschlagen</string>
     <string name="svc_move_popup">Vorschläge verschieben</string>
     <string name="svc_close_popup">Vorschläge schließen</string>
     <string name="svc_resize_popup">Vorschlagsgröße ändern</string>
@@ -326,4 +323,11 @@
     <string name="act_example_script_tasks_sample">Weekend\n- [ ] buy a gift !\n- [x] book flights\n- [ ] pay rent !!!\n- [ ] call mum !!\n- [ ] water plants\n- [x] renew passport</string>
     <string name="act_example_script_json">JSON → lesbare Gliederung</string>
     <string name="act_example_script_json_sample">[{\"name\":\"Ada\",\"role\":\"admin\",\"tags\":[\"math\",\"code\"],\"address\":{\"city\":\"London\",\"zip\":\"N1\"}},{\"name\":\"Alan\",\"role\":\"user\",\"active\":true}]</string>
+    <string name="svc_note_to">Neue Notiz in %1$s</string>
+    <string name="svc_save_note_in">In %1$s speichern: „%2$s“</string>
+    <string name="svc_note_failed">Speichern fehlgeschlagen. Die Notiz wartet unter Plugins → Schnelle Notizen.</string>
+    <string name="svc_note_undone">Notiz entfernt</string>
+    <string name="svc_note_undo_failed">Die Notiz konnte nicht entfernt werden. Vielleicht wurde sie geändert.</string>
+    <string name="svc_note_open">Öffnen</string>
+    <string name="svc_note_no_app">Keine App kann diese Notiz öffnen.</string>
 </resources>

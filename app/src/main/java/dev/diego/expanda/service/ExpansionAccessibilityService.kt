@@ -64,6 +64,8 @@ import dev.diego.expanda.data.SettingsRepository
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.TemplateSelectionMode
 import dev.diego.expanda.plugin.BuiltInPlugins
+import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.SavedNote
 import dev.diego.expanda.service.overlay.OverlayViews
 import dev.diego.expanda.ui.theme.NativeThemeTokens
 import dev.diego.expanda.ui.theme.resolveNativeTheme
@@ -74,6 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -131,6 +134,9 @@ class ExpansionAccessibilityService : AccessibilityService() {
     private var pendingFormNode: AccessibilityNodeInfo? = null
     private var pendingFormApply: Runnable? = null
     private var activeFieldDialog: Dialog? = null
+    /** "Saved to Daily" with its undo and open buttons. */
+    private var noteBar: View? = null
+    private val noteBarTimeout = Runnable { hideNoteBar() }
     /** Re-docks the open palette when the keyboard window appears, moves or closes. */
     private var overlayKeyboardWatcher: (() -> Unit)? = null
     /** Field and token the user dismissed with the live palette's cancel button. */
@@ -363,6 +369,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         clearExpansionUndo()
         hideSuggestions()
         hideFormOverlay()
+        hideNoteBar()
         restorePaletteKeyboard()
         removeClipboardOverlay()
         accessibilityIme = null
@@ -512,16 +519,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
             }
         }
         // Optional Quick Capture hook attached to match
-        val captureTargetId = match.match.captureTargetId?.takeIf(String::isNotBlank)
-        if (captureTargetId != null && pluginRegistry.isEnabled(BuiltInPlugins.QUICK_CAPTURE)) {
-            val target = pluginRegistry.captureTargets.value.firstOrNull { it.id == captureTargetId }
-            if (target != null && replacement.isNotBlank()) {
-                scope.launch(Dispatchers.IO) {
-                    pluginRegistry.quickCapture.appendNote(replacement, target)
-                        .onFailure { showNotice(R.string.svc_capture_failed) }
-                }
-            }
-        }
+        val noteTarget = noteTargetOf(match.match)
+        if (noteTarget != null && replacement.isNotBlank()) saveNote(replacement, noteTarget, settings)
 
         // ── book-keeping ────────────────────────────────────────────────
         val restoredText = originalText.replaceRange(
@@ -1707,7 +1706,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                 }
             }
             ActionRequest.OpenQuickCapture -> {
-                showQuickCaptureOverlay("", settingsRepository.settings.value)
+                showQuickNoteOverlay(settingsRepository.settings.value)
             }
         }
     }
@@ -1877,16 +1876,16 @@ class ExpansionAccessibilityService : AccessibilityService() {
         fun populate(query: String) {
             listLayout.removeAllViews()
             val q = query.trim()
-            if (pluginRegistry.isEnabled(dev.diego.expanda.plugin.BuiltInPlugins.QUICK_CAPTURE) && q.isNotBlank()) {
-                listLayout.addView(ui.choiceOption(getString(R.string.svc_capture_option, q.take(60))) {
-                    hideFormOverlay()
-                    val clean = originalText.removeRange(replaceFrom, replaceTo)
-                    setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
-                    showQuickCaptureOverlay(q, settings)
+            // The typed text can be saved as a note: the main destination first, the others at the end.
+            fun addSaveNote(target: CaptureTargetConfig) {
+                listLayout.addView(ui.choiceOption(getString(R.string.svc_save_note_in, target.name, q.take(60))) {
+                    afterRemovingTrigger(node, originalText, replaceFrom, replaceTo, settings) { saveNote(q, target, settings) }
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(6)
                 })
             }
+            val noteTargets = if (q.isNotBlank()) noteTargets() else emptyList()
+            noteTargets.firstOrNull()?.let(::addSaveNote)
             portableMatches.filter {
                 q.isBlank() ||
                     it.trigger.contains(q, true) ||
@@ -1922,13 +1921,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
             commands.filter {
                 q.isBlank() || it.title.contains(q, true) || it.subtitle.contains(q, true)
             }.take(10).forEach { cmd ->
-                val label = "⌘ ${cmd.title}"
+                val isNote = cmd.pluginId == BuiltInPlugins.QUICK_CAPTURE
+                val label = if (isNote) cmd.title else "⌘ ${cmd.title}"
                 listLayout.addView(ui.choiceOption(label) {
-                    if (cmd.pluginId == dev.diego.expanda.plugin.BuiltInPlugins.QUICK_CAPTURE) {
-                        hideFormOverlay()
-                        val clean = originalText.removeRange(replaceFrom, replaceTo)
-                        setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)
-                        showQuickCaptureOverlay("", settings)
+                    if (isNote) {
+                        afterRemovingTrigger(node, originalText, replaceFrom, replaceTo, settings) {
+                            showQuickNoteOverlay(settings, targetId = cmd.payload)
+                        }
                     } else {
                         restorePaletteKeyboard()
                         scheduleFormApply(node, 80L) {
@@ -1942,6 +1941,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     bottomMargin = dp(6)
                 })
             }
+            noteTargets.drop(1).forEach(::addSaveNote)
         }
         populate("")
         searchBox.addTextChangedListener(object : android.text.TextWatcher {
@@ -2099,19 +2099,132 @@ class ExpansionAccessibilityService : AccessibilityService() {
         listOf(150L, 400L, 800L).forEach { delay -> root.postDelayed({ update() }, delay) }
     }
 
-    private fun showQuickCaptureOverlay(initialText: String, settings: AppSettings) {
+    // ── Quick notes ─────────────────────────────────────────────────────
+
+    private fun noteTargets(): List<CaptureTargetConfig> =
+        if (pluginRegistry.isEnabled(BuiltInPlugins.QUICK_CAPTURE)) pluginRegistry.captureTargets.value else emptyList()
+
+    /** Destination of a snippet that saves notes. If it was deleted, the main one takes its place. */
+    private fun noteTargetOf(match: TextMatch): CaptureTargetConfig? {
+        val id = match.captureTargetId?.takeIf(String::isNotBlank) ?: return null
+        val targets = noteTargets()
+        return targets.firstOrNull { it.id == id } ?: targets.firstOrNull()
+    }
+
+    /** Closes the palette, deletes the trigger from the field and then runs [action]. */
+    private fun afterRemovingTrigger(
+        node: AccessibilityNodeInfo,
+        originalText: String,
+        replaceFrom: Int,
+        replaceTo: Int,
+        settings: AppSettings,
+        action: () -> Unit,
+    ) {
+        restorePaletteKeyboard()
+        scheduleFormApply(node, 80L) {
+            val clean = originalText.removeRange(replaceFrom, replaceTo)
+            if (setFieldText(node, originalText, clean, replaceFrom, replaceFrom, settings)) {
+                lastAppliedText = clean
+                lastAppliedAt = SystemClock.elapsedRealtime()
+            }
+            action()
+        }
+    }
+
+    private fun saveNote(text: String, target: CaptureTargetConfig, settings: AppSettings) {
+        // The app's scope: the note must be written even if the service stops right now.
+        app.applicationScope.launch(Dispatchers.IO) {
+            val result = pluginRegistry.quickCapture.appendNote(text, target)
+            mainHandler.post {
+                result.onSuccess { showNoteBar(it.note, settings) }
+                    .onFailure { showNotice(R.string.svc_note_failed) }
+            }
+        }
+    }
+
+    private fun hideNoteBar() {
+        mainHandler.removeCallbacks(noteBarTimeout)
+        noteBar?.let { view -> runCatching { overlayWindowManager.removeView(view) } }
+        noteBar = null
+    }
+
+    /** Short confirmation at the top of the screen. It never takes the focus from the app being used. */
+    private fun showNoteBar(note: SavedNote, settings: AppSettings) {
+        hideNoteBar()
+        if (activeService?.get() !== this) return
+        val ui = OverlayViews(this, resolveNativeTheme(this, settings))
+        fun action(label: Int, onClick: () -> Unit) = ui.body(getString(label)).apply {
+            setTextColor(ui.theme.primary)
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            setPadding(dp(12), 0, dp(12), 0)
+            isClickable = true
+            setOnClickListener {
+                hideNoteBar()
+                onClick()
+            }
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(4), 0)
+            background = ui.panel(16)
+            elevation = dp(6).toFloat()
+            addView(
+                ui.body(getString(R.string.svc_saved_to, note.targetName)).apply {
+                    maxLines = 2
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(action(R.string.ui_undo) {
+                app.applicationScope.launch(Dispatchers.IO) {
+                    pluginRegistry.quickCapture.undo(note)
+                        .onSuccess { showNotice(R.string.svc_note_undone) }
+                        .onFailure { showNotice(R.string.svc_note_undo_failed) }
+                }
+            })
+            if (note.treeUri != null) addView(action(R.string.svc_note_open) { openNote(note) })
+        }
+        val params = WindowManager.LayoutParams(
+            (displayBounds(overlayWindowManager).width() * 0.92f).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = safeTop()
+        }
+        runCatching {
+            overlayWindowManager.addView(bar, params)
+            noteBar = bar
+            mainHandler.postDelayed(noteBarTimeout, NOTE_BAR_MS)
+        }
+    }
+
+    private fun openNote(note: SavedNote) {
+        scope.launch {
+            val intent = withContext(Dispatchers.IO) { pluginRegistry.quickCapture.openIntent(note) }
+            runCatching { startActivity(requireNotNull(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { showNotice(R.string.svc_note_no_app) }
+        }
+    }
+
+    private fun showQuickNoteOverlay(settings: AppSettings, targetId: String? = null) {
+        val targets = noteTargets().ifEmpty { return }
         hideFormOverlay()
         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val ui = OverlayViews(this, resolveNativeTheme(this, settings))
-        val targets = pluginRegistry.captureTargets.value
         val spinner = ui.spinner(targets.map { it.name })
-        val noteInput = ui.input(getString(R.string.svc_note_hint), initialText)
+        spinner.setSelection(targets.indexOfFirst { it.id == targetId }.coerceAtLeast(0))
+        val noteInput = ui.input(getString(R.string.svc_note_hint), "")
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(10))
-            addView(ui.title(getString(R.string.svc_quick_capture_title)).apply { setPadding(0, 0, 0, dp(8)) })
-            addView(ui.fieldGroup(getString(R.string.svc_target_note), spinner))
+            addView(ui.title(getString(R.string.plg_quick_capture_name)).apply { setPadding(0, 0, 0, dp(8)) })
             addView(ui.fieldGroup(getString(R.string.svc_content), noteInput))
+            if (targets.size > 1) addView(ui.fieldGroup(getString(R.string.svc_target_note), spinner))
         }
         val footer = overlayActionFooter(
             ui = ui,
@@ -2119,17 +2232,10 @@ class ExpansionAccessibilityService : AccessibilityService() {
             onCancel = { hideFormOverlay() },
             onPrimary = {
                 val text = noteInput.text.toString()
-                val target = targets.getOrElse(spinner.selectedItemPosition) { targets.first() }
-                hideFormOverlay()
-                scope.launch(Dispatchers.IO) {
-                    val res = pluginRegistry.quickCapture.appendNote(text, target)
-                    mainHandler.post {
-                        val msg = res.fold(
-                            onSuccess = { getString(R.string.svc_saved_to, it.resolvedFileName) },
-                            onFailure = { it.message ?: getString(R.string.svc_capture_failed) },
-                        )
-                        android.widget.Toast.makeText(this@ExpansionAccessibilityService, msg, android.widget.Toast.LENGTH_SHORT).show()
-                    }
+                if (text.isNotBlank()) {
+                    val target = targets.getOrElse(spinner.selectedItemPosition) { targets.first() }
+                    hideFormOverlay()
+                    saveNote(text, target, settings)
                 }
             },
         )
@@ -2139,6 +2245,12 @@ class ExpansionAccessibilityService : AccessibilityService() {
             windowManager.addView(root, overlayDialogParams(windowManager, softInput = true))
             formOverlay = root
             noteInput.requestFocus()
+            noteInput.postDelayed({
+                runCatching {
+                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .showSoftInput(noteInput, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }, 120L)
         }
     }
 
@@ -3050,6 +3162,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
         private const val CLIPBOARD_OVERLAY_TIMEOUT_MS = 800L
         private const val CLIPBOARD_OVERLAY_SETTLE_MS = 100L
         private const val SUGGESTION_VALIDATION_DELAY_MS = 140L
+        private const val NOTE_BAR_MS = 6_000L
         private const val CLIPBOARD_RESTORE_DELAY_MS = 250L
         /** Two frames at 60 Hz — enough for Blink to finish applying ACTION_SET_TEXT. */
         private const val WEBVIEW_SELECTION_RETRY_DELAY_MS = 32L

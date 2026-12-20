@@ -32,10 +32,6 @@
     <string name="plugins_safe_mode_desc">Met immédiatement en pause tous les modules expérimentaux, packs et plugins externes sans interrompre le cœur.</string>
     <string name="plugins_stats_module_title">Statistiques d\'utilisation</string>
     <string name="plugins_stats_collect_toggle">Compter les expansions locales</string>
-    <string name="plugins_quick_capture_title">Capture rapide vers Markdown</string>
-    <string name="plugins_quick_capture_internal_hint">Les notes s\'ajoutent au stockage interne. Liez un dossier Obsidian ou Markdown ci-dessous.</string>
-    <string name="plugins_quick_capture_linked_hint">Dossier lié. Quick Capture ajoute des notes Markdown horodatées directement dedans.</string>
-    <string name="plugins_quick_capture_pick_folder">Choisir un dossier coffre</string>
     <string name="plugins_section_builtin">Modules officiels intégrés</string>
     <string name="plugins_section_packs">Packs déclaratifs installés (.zip)</string>
     <string name="plugins_install_zip">Installer un pack .zip</string>

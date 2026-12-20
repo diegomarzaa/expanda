@@ -61,7 +61,7 @@
     <string name="plg_consent_title">Permitir %1$s?</string>
     <string name="plg_consent_intro">Este app quer:</string>
     <string name="plg_consent_allow">Permitir</string>
-    <string name="plg_quick_capture_name">Notas rápidas em Markdown</string>
+    <string name="plg_quick_capture_name">Notas rápidas</string>
     <string name="plg_quick_capture_desc">Salva notas com data e hora na pasta Markdown que você escolher. Sem pasta, ficam dentro do Expanda.</string>
     <string name="plg_stats_name">Estatísticas de uso</string>
     <string name="plg_stats_desc">Mantém um contador local. Nada sai do seu celular. Desligado por padrão para manter o app simples.</string>

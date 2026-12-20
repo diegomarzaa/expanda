@@ -61,7 +61,7 @@
     <string name="plg_consent_title">Autoriser %1$s ?</string>
     <string name="plg_consent_intro">Cette app veut :</string>
     <string name="plg_consent_allow">Autoriser</string>
-    <string name="plg_quick_capture_name">Notes rapides en Markdown</string>
+    <string name="plg_quick_capture_name">Notes rapides</string>
     <string name="plg_quick_capture_desc">Enregistre les notes avec horodatage dans le dossier Markdown choisi. Sans dossier, elles restent dans Expanda.</string>
     <string name="plg_stats_name">Statistiques d\'utilisation</string>
     <string name="plg_stats_desc">Tient un compteur local. Rien ne quitte votre téléphone. Désactivé par défaut pour garder l\'app simple.</string>

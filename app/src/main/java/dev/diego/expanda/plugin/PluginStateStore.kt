@@ -181,39 +181,12 @@ class PluginStateStore(context: Context) {
     fun getCaptureTargets(): List<CaptureTargetConfig> {
         val raw = prefs.getString(KEY_CAPTURE_TARGETS, null) ?: return defaultCaptureTargets()
         return runCatching {
-            val arr = JSONArray(raw)
-            buildList(arr.length()) {
-                for (i in 0 until arr.length()) {
-                    val item = arr.getJSONObject(i)
-                    add(
-                        CaptureTargetConfig(
-                            id = item.getString("id"),
-                            name = item.getString("name"),
-                            treeUri = item.optString("treeUri").takeIf(String::isNotBlank),
-                            fileNameTemplate = item.optString("fileNameTemplate", "{date}.md"),
-                            appendTimestamp = item.optBoolean("appendTimestamp", true),
-                        ),
-                    )
-                }
-            }.ifEmpty { defaultCaptureTargets() }
+            CaptureTargetJson.decode(JSONArray(raw)).ifEmpty { defaultCaptureTargets() }
         }.getOrElse { defaultCaptureTargets() }
     }
 
     fun saveCaptureTargets(targets: List<CaptureTargetConfig>) {
-        val arr = JSONArray().apply {
-            targets.forEach { target ->
-                put(
-                    JSONObject().apply {
-                        put("id", target.id)
-                        put("name", target.name)
-                        put("treeUri", target.treeUri.orEmpty())
-                        put("fileNameTemplate", target.fileNameTemplate)
-                        put("appendTimestamp", target.appendTimestamp)
-                    },
-                )
-            }
-        }
-        prefs.edit().putString(KEY_CAPTURE_TARGETS, arr.toString()).commit()
+        prefs.edit().putString(KEY_CAPTURE_TARGETS, CaptureTargetJson.encode(targets).toString()).commit()
     }
 
     fun exportSnapshot(): BackupCodec.PluginSnapshot {
@@ -249,15 +222,13 @@ class PluginStateStore(context: Context) {
     private fun defaultCaptureTargets(): List<CaptureTargetConfig> = listOf(
         CaptureTargetConfig(
             id = "daily_note",
-            name = "Daily Note (Markdown)",
+            name = "Daily",
             fileNameTemplate = "{date}.md",
-            appendTimestamp = true,
         ),
         CaptureTargetConfig(
             id = "inbox",
-            name = "Inbox Notes",
+            name = "Inbox",
             fileNameTemplate = "Inbox.md",
-            appendTimestamp = true,
         ),
     )
 

@@ -32,10 +32,6 @@
     <string name="plugins_safe_mode_desc">Pausiert sofort alle experimentellen Module, Pakete und externen Plugins bei voll funktionsfähigem Kern.</string>
     <string name="plugins_stats_module_title">Nutzungsstatistik</string>
     <string name="plugins_stats_collect_toggle">Lokale Ersetzungen zählen</string>
-    <string name="plugins_quick_capture_title">Schnellerfassung als Markdown</string>
-    <string name="plugins_quick_capture_internal_hint">Notizen landen im internen App-Speicher. Unten einen Obsidian- oder Markdown-Ordner verknüpfen.</string>
-    <string name="plugins_quick_capture_linked_hint">Ordner verknüpft. Quick Capture hängt Notizen mit Zeitstempel sauber an.</string>
-    <string name="plugins_quick_capture_pick_folder">Ordner wählen</string>
     <string name="plugins_section_builtin">Integrierte Module</string>
     <string name="plugins_section_packs">Deklarative Pakete (.zip)</string>
     <string name="plugins_install_zip">.zip-Paket laden</string>

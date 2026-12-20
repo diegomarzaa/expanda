@@ -61,7 +61,7 @@
     <string name="plg_consent_title">¿Permitir a %1$s?</string>
     <string name="plg_consent_intro">Esta app quiere:</string>
     <string name="plg_consent_allow">Permitir</string>
-    <string name="plg_quick_capture_name">Notas rápidas en Markdown</string>
+    <string name="plg_quick_capture_name">Notas rápidas</string>
     <string name="plg_quick_capture_desc">Guarda notas con fecha y hora en la carpeta Markdown que elijas. Sin carpeta, se quedan dentro de Expanda.</string>
     <string name="plg_stats_name">Estadísticas de uso</string>
     <string name="plg_stats_desc">Lleva un contador local. Nada sale de tu móvil. Está apagado por defecto para mantener la app sencilla.</string>

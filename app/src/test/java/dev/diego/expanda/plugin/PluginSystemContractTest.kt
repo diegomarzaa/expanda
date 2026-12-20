@@ -152,7 +152,7 @@ class PluginSystemContractTest {
         val capture = QuickCaptureExecutor(context)
         val res = capture.appendNote(
             "Follow up with QA",
-            CaptureTargetConfig(id = "inbox", name = "Inbox", fileNameTemplate = "Inbox.md", appendTimestamp = true),
+            CaptureTargetConfig(id = "inbox", name = "Inbox", fileNameTemplate = "Inbox.md"),
         ).getOrThrow()
         assertEquals("Inbox.md", res.resolvedFileName)
         assertFalse(res.writtenToSaf)
