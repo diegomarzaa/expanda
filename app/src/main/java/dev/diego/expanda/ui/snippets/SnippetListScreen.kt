@@ -73,6 +73,7 @@ import dev.diego.expanda.data.SnippetSortMode
 import dev.diego.expanda.data.TextMatch
 import dev.diego.expanda.data.packs.SnippetConflictChoice
 import dev.diego.expanda.data.packs.SnippetPack
+import dev.diego.expanda.service.ExpansionAccessibilityService
 import dev.diego.expanda.ui.MainUiState
 import dev.diego.expanda.ui.MainViewModel
 import kotlinx.coroutines.launch
@@ -102,6 +103,7 @@ fun SnippetListScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val packCatalog by viewModel.snippetPackCatalog.collectAsState()
+    val serviceConnected by ExpansionAccessibilityService.isConnected.collectAsState()
     var showPacks by rememberSaveable { mutableStateOf(false) }
     // The selection hint is shown at most once per session, until the user long-presses a snippet.
     var hintDismissed by rememberSaveable { mutableStateOf(false) }
@@ -138,7 +140,9 @@ fun SnippetListScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!serviceEnabled) ServiceOffBanner(needsRestrictedSettings, onOpenAccessibility)
+        if (!serviceEnabled || !serviceConnected) {
+            ServiceOffBanner(needsRestrictedSettings, serviceEnabled, onOpenAccessibility)
+        }
 
         SnippetSearchRow(
             search = state.search,
@@ -263,7 +267,11 @@ private fun SnippetSearchRow(
 }
 
 @Composable
-private fun ServiceOffBanner(needsRestrictedSettings: Boolean, onOpenAccessibility: () -> Unit) {
+private fun ServiceOffBanner(
+    needsRestrictedSettings: Boolean,
+    disconnected: Boolean,
+    onOpenAccessibility: () -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -274,14 +282,20 @@ private fun ServiceOffBanner(needsRestrictedSettings: Boolean, onOpenAccessibili
         ) {
             Text(
                 stringResource(
-                    if (needsRestrictedSettings) R.string.snp_service_off_restricted else R.string.ui_service_off_title,
+                    when {
+                        disconnected -> R.string.ui_service_disconnected_body
+                        needsRestrictedSettings -> R.string.snp_service_off_restricted
+                        else -> R.string.ui_service_off_title
+                    },
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
+                maxLines = if (disconnected) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenAccessibility) { Text(stringResource(R.string.ui_enable)) }
+            TextButton(onClick = onOpenAccessibility) {
+                Text(stringResource(if (disconnected) R.string.nav_settings else R.string.ui_enable))
+            }
         }
     }
 }

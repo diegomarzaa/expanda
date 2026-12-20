@@ -198,6 +198,8 @@
     <string name="ui_selection_hint">Tipp: Halte ein Snippet gedrückt, um mehrere auszuwählen.</string>
     <string name="ui_service_off_body">Aktiviere Expanda in den Bedienungshilfen, um Text in anderen Apps zu erweitern.</string>
     <string name="ui_service_off_title">Erweiterung ist aus</string>
+    <string name="ui_service_disconnected_body">Dienst getrennt. Expanda in den Bedienungshilfen aus- und wieder einschalten.</string>
+    <string name="ui_service_disconnected_title">Dienst getrennt</string>
     <string name="ui_service_on_body">Expanda kann Text in anderen Apps erweitern.</string>
     <string name="ui_service_status_title">Erweiterung in anderen Apps</string>
     <string name="ui_snack_examples_failed">Beispiel-Snippets konnten nicht hinzugefügt werden</string>
