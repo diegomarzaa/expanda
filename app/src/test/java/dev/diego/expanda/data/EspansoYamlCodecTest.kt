@@ -271,4 +271,22 @@ class EspansoYamlCodecTest {
                 .runtimeCompatibility,
         )
     }
+
+    @Test
+    fun `syntax errors point at the line to fix`() {
+        val yaml = "matches:\r\n  - trigger: \":a\"\r\n    replace: one: two\r\n"
+        val error = runCatching { EspansoYamlCodec.decode(yaml) }.exceptionOrNull()!!
+        val problem = EspansoYamlCodec.syntaxProblem(error)!!
+
+        assertEquals(3, problem.line)
+        val range = EspansoSourceText.lineRange(yaml, problem.line)
+        assertEquals("    replace: one: two", yaml.substring(range.start, range.endExclusive))
+        assertEquals(yaml.length, EspansoSourceText.lineRange(yaml, 99).start)
+    }
+
+    @Test
+    fun `failures without a position report no syntax problem`() {
+        val error = runCatching { EspansoYamlCodec.decode("just text") }.exceptionOrNull()!!
+        assertEquals(null, EspansoYamlCodec.syntaxProblem(error))
+    }
 }

@@ -36,6 +36,12 @@ object EspansoSourceText {
         source.substring(span.start, span.endExclusive)
     }
 
+    /** Text of a 1-based line without its line break; lines past the end give an empty span there. */
+    fun lineRange(source: String, line: Int): Span {
+        val target = lines(source).getOrNull(line - 1) ?: return Span(source.length, source.length)
+        return Span(target.start, target.start + target.text.length)
+    }
+
     /** Complex YAML stays editable from Source instead of being regenerated. */
     fun visualEditMode(source: String, index: Int): SourceEditMode {
         val block = matchText(source, index) ?: return SourceEditMode.SOURCE_ONLY

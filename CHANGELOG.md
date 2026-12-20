@@ -7,6 +7,11 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Optional Backspace undo** in Settings → Expansion. Turn it off to keep Backspace deleting normally after an expansion. It stays on by default and is included in backups. Contributed by `@rorotheworld` ([#22](https://github.com/diegomarzaa/expanda/pull/22)).
+- **Espanso files from the Snippets tab.** A button next to + opens your YAML files directly.
+
+### Changed
+
+- **A simpler Espanso files screen.** The open file is highlighted and marked while it has unsaved changes, and it stays open after saving or syncing. Save is always at the top, the linked folder takes one line, and the rest moved to a menu. Saving no longer asks twice, switching files offers to save or discard, and YAML errors show the line.
 
 ### Fixed
 

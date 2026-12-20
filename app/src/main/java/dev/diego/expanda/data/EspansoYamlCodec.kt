@@ -8,6 +8,7 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
 import org.snakeyaml.engine.v2.common.ScalarStyle
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import java.util.Locale
 
 enum class CompatibilitySeverity { INFO, WARNING, ERROR }
@@ -132,6 +133,18 @@ object EspansoYamlCodec {
             )
         }
         return EspansoImportResult(matches, issues, globalVariables, explicitMeta)
+    }
+
+    /** Where the YAML parser stopped, with a 1-based line. */
+    data class SyntaxProblem(val line: Int, val message: String)
+
+    /** The syntax problem behind a failed [decode], or null when the failure has no position. */
+    fun syntaxProblem(error: Throwable): SyntaxProblem? {
+        val marked = generateSequence(error) { it.cause }
+            .filterIsInstance<MarkedYamlEngineException>()
+            .firstOrNull() ?: return null
+        val mark = marked.problemMark.orElse(null) ?: return null
+        return SyntaxProblem(mark.line + 1, marked.problem.orEmpty())
     }
 
     /** Paths named by an Espanso match-set's imports root field. */

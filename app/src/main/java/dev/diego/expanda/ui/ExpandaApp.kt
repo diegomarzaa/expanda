@@ -1,8 +1,10 @@
 package dev.diego.expanda.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -11,16 +13,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.ui.actions.shareActionsFile
 import dev.diego.expanda.data.OnboardingStatus
@@ -274,7 +281,6 @@ fun ExpandaApp(
             linkedFolderUri = state.settings.espansoFolderUri,
             initialPath = sourceInitialPath,
             initialMatchIndex = sourceInitialMatchIndex,
-            embedded = false,
             onDismiss = ::leaveSource,
             onApply = viewModel::applySnippetSource,
             onChooseFolder = onChooseEspansoFolder,
@@ -395,8 +401,20 @@ fun ExpandaApp(
         },
         floatingActionButton = {
             if (destination == Destination.SNIPPETS && selectedSnippetIds == null) {
-                FloatingActionButton(onClick = { creating = true }) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.ui_new_snippet))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallFloatingActionButton(
+                        onClick = { openSource() },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Icon(Icons.Default.Code, contentDescription = stringResource(R.string.source_open_action))
+                    }
+                    FloatingActionButton(onClick = { creating = true }) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.ui_new_snippet))
+                    }
                 }
             }
         },
