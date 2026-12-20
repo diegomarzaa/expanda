@@ -96,6 +96,7 @@ fun SnippetListScreen(
     onEdit: (TextMatch) -> Unit,
     onCreate: () -> Unit,
     onImport: () -> Unit,
+    onOpenNotes: () -> Unit,
 ) {
     val visibleIds = state.visibleMatches.map(TextMatch::id).toSet()
     val selectionMode = selectedIds != null
@@ -150,6 +151,7 @@ fun SnippetListScreen(
             sortMode = state.settings.snippetSortMode,
             onSortChange = viewModel::setSnippetSort,
             onOpenPacks = { showPacks = true },
+            onOpenNotes = onOpenNotes,
         )
 
         if (state.tags.size >= 2) {
@@ -235,6 +237,7 @@ private fun SnippetSearchRow(
     sortMode: SnippetSortMode,
     onSortChange: (SnippetSortMode) -> Unit,
     onOpenPacks: () -> Unit,
+    onOpenNotes: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -259,6 +262,13 @@ private fun SnippetSearchRow(
                     onClick = {
                         menuOpen = false
                         onOpenPacks()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.plg_quick_capture_name)) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenNotes()
                     },
                 )
             }

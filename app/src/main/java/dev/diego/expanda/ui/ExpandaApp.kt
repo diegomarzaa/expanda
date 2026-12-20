@@ -55,6 +55,7 @@ import dev.diego.expanda.engine.ActionEngine
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.ui.plugins.PluginListFacts
 import dev.diego.expanda.ui.components.ConfirmationDialog
+import dev.diego.expanda.ui.notes.QuickNotesPanel
 import dev.diego.expanda.ui.onboarding.AccessibilityDisclosure
 import dev.diego.expanda.ui.onboarding.BatteryDialog
 import dev.diego.expanda.ui.onboarding.BatteryPrompt
@@ -435,6 +436,7 @@ fun ExpandaApp(
                     selectedIds = selectedSnippetIds,
                     onSelectedIdsChange = { selectedSnippetIds = it },
                     snackbarHostState = snackbarHostState,
+                    onOpenNotes = { openPlugin(BuiltInPlugins.QUICK_CAPTURE) },
                     onEdit = { match ->
                         if (match.canEditVisually && match.runsOnAndroid) {
                             editing = match
@@ -476,10 +478,9 @@ fun ExpandaApp(
                         actionsTotal = actionIds.size,
                         paletteTrigger = state.settings.commandPaletteTrigger,
                         clipboardCount = state.clipboardEntries.size,
-                        captureLinked = captureTargets.firstOrNull()?.treeUri != null,
+                        noteDestinations = captureTargets.map { it.name },
                         stats = viewModel.stats(),
                     ),
-                    captureTargets = captureTargets,
                     detailId = pluginDetailId,
                     onDetailIdChange = { if (it == BuiltInPlugins.TEXT_ACTIONS) openPlugin(it) else pluginDetailId = it },
                     embeds = PluginEmbeds(
@@ -513,6 +514,15 @@ fun ExpandaApp(
                                 onShowActionsChanged = viewModel::setSuggestionShowActions,
                                 onMatchFromBeginningChanged = viewModel::setMatchFromBeginning,
                                 showMasterSwitch = false,
+                            )
+                        },
+                        quickNotes = {
+                            QuickNotesPanel(
+                                viewModel = viewModel,
+                                snackbarHostState = snackbarHostState,
+                                paletteTrigger = state.settings.commandPaletteTrigger.trim()
+                                    .takeIf { it.isNotEmpty() && BuiltInPlugins.COMMAND_PALETTE in activePluginIds },
+                                onOpenPalette = { openPlugin(BuiltInPlugins.COMMAND_PALETTE) },
                             )
                         },
                     ),
@@ -551,11 +561,6 @@ fun ExpandaApp(
                     onUninstallPack = viewModel::uninstallDeclarativePluginPack,
                     onRefreshPlugins = viewModel::refreshPlugins,
                     onResetStatistics = viewModel::resetStatistics,
-                    onSaveCaptureTargetUri = { targetId, treeUri ->
-                        viewModel.saveCaptureTargets(
-                            captureTargets.map { if (it.id == targetId) it.copy(treeUri = treeUri) else it },
-                        )
-                    },
                 )
                 Destination.SETTINGS -> SettingsScreen(
                     state = state,

@@ -199,6 +199,8 @@ class PluginStateStore(context: Context) {
         return BackupCodec.PluginSnapshot(
             enabledIds = enabledIds + prefs.getStringSet(KEY_ENABLED_EXTERNAL, emptySet()).orEmpty(),
             disabledBuiltInIds = disabledIds + prefs.getStringSet(KEY_DISABLED_PACKS, emptySet()).orEmpty(),
+            // Android does not let another install reuse a folder permission, so folders stay out.
+            captureTargets = getCaptureTargets().map { it.copy(treeUri = null) },
         )
     }
 
@@ -213,6 +215,10 @@ class PluginStateStore(context: Context) {
             .putStringSet(KEY_DISABLED_PACKS, disabledPacks)
             .putStringSet(KEY_ENABLED_EXTERNAL, externalEnabled)
             .commit()
+        snapshot.captureTargets?.takeIf { it.isNotEmpty() }?.let { restored ->
+            val folders = getCaptureTargets().associate { it.id to it.treeUri }
+            saveCaptureTargets(restored.map { it.copy(treeUri = folders[it.id]) })
+        }
     }
 
     fun resetAll() {

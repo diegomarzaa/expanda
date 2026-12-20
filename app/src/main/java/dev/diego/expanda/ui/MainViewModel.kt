@@ -16,6 +16,9 @@ import dev.diego.expanda.data.CsvCodec
 import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.data.EspansoYamlCodec
 import dev.diego.expanda.data.EspansoFolderAccess
+import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.QuickCaptureResult
+import dev.diego.expanda.plugin.SavedNote
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.data.ImportConflictReport
 import dev.diego.expanda.data.ImportConflictStrategy
@@ -841,16 +844,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCaptureTargets(targets: List<dev.diego.expanda.plugin.CaptureTargetConfig>) =
         pluginRegistry.saveCaptureTargets(targets)
 
-    fun captureQuickNote(
-        noteText: String,
-        target: dev.diego.expanda.plugin.CaptureTargetConfig,
-        onResult: (Result<dev.diego.expanda.plugin.QuickCaptureResult>) -> Unit,
-    ) = viewModelScope.launch {
-        val res = withContext(Dispatchers.IO) {
-            pluginRegistry.quickCapture.appendNote(noteText, target)
-        }
-        onResult(res)
+    // ── Quick notes ─────────────────────────────────────────────────────
+
+    val recentNotes: StateFlow<List<SavedNote>> = pluginRegistry.quickCapture.recentNotes
+
+    fun saveNote(text: String, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
+        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.appendNote(text, target) }) }
+
+    fun retryNote(note: SavedNote, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
+        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.retry(note, target) }) }
+
+    fun undoNote(note: SavedNote, onResult: (Result<Unit>) -> Unit) =
+        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.undo(note) }) }
+
+    fun forgetNote(note: SavedNote) =
+        viewModelScope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.forget(note) }
+
+    fun clearRecentNotes() {
+        viewModelScope.launch(Dispatchers.IO) { pluginRegistry.quickCapture.clearSavedFromRecent() }
     }
+
+    /** Opens the file in another app; [onResult] gets false when it is gone or no app can show it. */
+    fun openNote(note: SavedNote, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        val intent = withContext(Dispatchers.IO) { pluginRegistry.quickCapture.openIntent(note) }
+        onResult(
+            intent != null && runCatching {
+                getApplication<Application>().startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess,
+        )
+    }
+
+    suspend fun internalNoteFiles(): List<java.io.File> =
+        withContext(Dispatchers.IO) { pluginRegistry.quickCapture.listInternalNotes() }
+
+    fun internalNotePath(file: java.io.File): String = pluginRegistry.quickCapture.internalPath(file)
+
+    fun internalNoteFile(note: SavedNote): java.io.File? = pluginRegistry.quickCapture.internalFile(note)
 
     fun saveImageSnippetPng(fileNameHint: String, bytes: ByteArray): Result<String> =
         pluginRegistry.imageStore.savePng(fileNameHint, bytes)

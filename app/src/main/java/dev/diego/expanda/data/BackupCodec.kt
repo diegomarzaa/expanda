@@ -1,5 +1,7 @@
 package dev.diego.expanda.data
 
+import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.plugin.CaptureTargetJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,6 +24,8 @@ object BackupCodec {
     data class PluginSnapshot(
         val enabledIds: Set<String> = emptySet(),
         val disabledBuiltInIds: Set<String> = emptySet(),
+        /** Null in backups made before quick note destinations were included. */
+        val captureTargets: List<CaptureTargetConfig>? = null,
     )
 
     data class ImportResult(
@@ -65,7 +69,8 @@ object BackupCodec {
                 "plugins",
                 JSONObject()
                     .put("enabledIds", JSONArray(snapshot.enabledIds.sorted()))
-                    .put("disabledBuiltInIds", JSONArray(snapshot.disabledBuiltInIds.sorted())),
+                    .put("disabledBuiltInIds", JSONArray(snapshot.disabledBuiltInIds.sorted()))
+                    .putOpt("captureTargets", snapshot.captureTargets?.let(CaptureTargetJson::encode)),
             )
         }
         if (counters.isNotEmpty()) {
@@ -108,6 +113,7 @@ object BackupCodec {
             PluginSnapshot(
                 enabledIds = it.stringList("enabledIds").toSet(),
                 disabledBuiltInIds = it.stringList("disabledBuiltInIds").toSet(),
+                captureTargets = it.optJSONArray("captureTargets")?.let(CaptureTargetJson::decode),
             )
         }
         val countersObj = root.optJSONObject("counters")

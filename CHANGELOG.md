@@ -11,6 +11,8 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Quick notes have their own screen.** Write a note, see every way to use them, check the latest ones and read the files kept inside Expanda. It is in Plugins and in the Snippets menu.
+- **Your notes, your way.** Create as many destinations as you want, each with its folder, file name, format and position in the file. Destinations are now part of full backups; folders have to be chosen again on another phone.
 - **Save a quick note in one step.** Type `,,`, write the note and tap where to save it. A short notice lets you undo it or open the file.
 - **A simpler Espanso files screen.** The open file is highlighted and marked while it has unsaved changes, and it stays open after saving or syncing. Save is always at the top, the linked folder takes one line, and the rest moved to a menu. Saving no longer asks twice, switching files offers to save or discard, and YAML errors show the line.
 - **Change folder without losing track of your files.** Tap the folder on the Espanso files screen to pick another one, then copy your files there, use only what it contains or start from scratch. The previous folder is left as it was.

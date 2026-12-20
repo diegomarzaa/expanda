@@ -551,7 +551,7 @@ private fun SourceFolderRow(
 }
 
 /** Only device storage has readable ids (`primary:Documents/espanso`); other providers use opaque ones. */
-private fun localFolderName(treeUri: String): String? = runCatching {
+internal fun localFolderName(treeUri: String): String? = runCatching {
     val uri = Uri.parse(treeUri)
     if (uri.authority != "com.android.externalstorage.documents") return null
     DocumentsContract.getTreeDocumentId(uri).substringAfter(':').takeIf(String::isNotBlank)
