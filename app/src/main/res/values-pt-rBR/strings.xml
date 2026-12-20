@@ -82,5 +82,5 @@
     <string name="settings_undo_import_title">Desfazer última importação</string>
     <string name="settings_undo_import_subtitle">Volta ao estado dos seus snippets antes da última importação.</string>
     <string name="settings_strict_espanso_title">Exportar somente Espanso padrão</string>
-    <string name="settings_strict_espanso_subtitle">Remove dados exclusivos do Expanda para que o YAML exportado funcione no Espanso de desktop.</string>
+    <string name="settings_strict_espanso_subtitle">Remove os dados que só o Expanda usa. O Espanso funciona de qualquer forma; ao importar este arquivo de volta, eles se perdem.</string>
 </resources>

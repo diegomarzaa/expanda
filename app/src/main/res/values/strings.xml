@@ -89,5 +89,5 @@
     <string name="settings_undo_import_title">Undo last import</string>
     <string name="settings_undo_import_subtitle">Go back to how your snippets were before the last import.</string>
     <string name="settings_strict_espanso_title">Export only standard Espanso</string>
-    <string name="settings_strict_espanso_subtitle">Removes Expanda-only data so the exported YAML works in desktop Espanso.</string>
+    <string name="settings_strict_espanso_subtitle">Removes the data that only Expanda uses. Espanso works either way; importing this file back loses that data.</string>
 </resources>

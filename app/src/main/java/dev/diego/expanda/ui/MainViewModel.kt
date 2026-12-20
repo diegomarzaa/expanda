@@ -15,7 +15,9 @@ import dev.diego.expanda.data.CompatibilityIssue
 import dev.diego.expanda.data.CsvCodec
 import dev.diego.expanda.data.DashboardStats
 import dev.diego.expanda.data.EspansoYamlCodec
+import dev.diego.expanda.data.EspansoCompatibility
 import dev.diego.expanda.data.EspansoFolderAccess
+import dev.diego.expanda.data.EspansoLevel
 import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.QuickCaptureResult
 import dev.diego.expanda.plugin.SavedNote
@@ -49,6 +51,8 @@ private data class ActionUiSettings(
     val options: Map<String, String>,
 )
 
+private data class SnippetFilters(val search: String = "", val tag: String? = null, val espanso: EspansoLevel? = null)
+
 data class MainUiState(
     val matches: List<TextMatch> = emptyList(),
     val settings: AppSettings = AppSettings(),
@@ -61,14 +65,18 @@ data class MainUiState(
     val onboarding: OnboardingState = OnboardingState(),
     val search: String = "",
     val selectedTag: String? = null,
+    val espansoFilter: EspansoLevel? = null,
 ) {
     val tags: List<String> get() = matches
         .flatMap { it.tags }
         .distinctBy(String::lowercase)
         .sortedWith(String.CASE_INSENSITIVE_ORDER)
 
+    fun espansoLevel(match: TextMatch): EspansoLevel = EspansoCompatibility.check(match, settings.globalVariables).level
+
     val visibleMatches: List<TextMatch> get() = matches.filter { match ->
         (selectedTag == null || match.tags.any { it.equals(selectedTag, ignoreCase = true) }) &&
+            (espansoFilter == null || espansoLevel(match) == espansoFilter) &&
             (search.isBlank() || (
                 match.triggers.map(MatchTrigger::pattern) + match.label + match.replacements +
                     match.tags + match.searchTerms
@@ -162,7 +170,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             captureTargetName = targets.firstOrNull()?.name,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, dev.diego.expanda.data.packs.SnippetPackCatalogState())
-    private val filters = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String?>>("" to null)
+    private val filters = kotlinx.coroutines.flow.MutableStateFlow(SnippetFilters())
 
     private val actionSettings = combine(
         actionSettingsStore.enabledIds,
@@ -183,7 +191,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         clipboardRepository.entries,
         actionSettings,
         filters,
-    ) { content, settings, clipboard, actions, (search, tag) ->
+    ) { content, settings, clipboard, actions, (search, tag, espanso) ->
         MainUiState(
             matches = content.first,
             settings = settings,
@@ -196,6 +204,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             onboarding = content.third,
             search = search,
             selectedTag = tag,
+            espansoFilter = espanso,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
 
@@ -220,8 +229,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSearch(value: String) { filters.value = value to filters.value.second }
-    fun selectTag(value: String?) { filters.value = filters.value.first to value }
+    fun setSearch(value: String) { filters.value = filters.value.copy(search = value) }
+    fun selectTag(value: String?) { filters.value = filters.value.copy(tag = value) }
+    fun setEspansoFilter(value: EspansoLevel?) { filters.value = filters.value.copy(espanso = value) }
 
     fun save(
         match: TextMatch,
@@ -445,6 +455,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportCsv(): String = CsvCodec.encode(repository.matches.value)
     fun exportEspanso(strictEspanso: Boolean = settingsRepository.settings.value.strictEspansoExport) =
         sourceRepository.exportAll(strictEspanso)
+    fun exportEspansoFile(file: EspansoSourceFile): String = sourceRepository.exportFile(file)
 
     fun applySnippetSource(
         document: EspansoSourceFile,

@@ -79,7 +79,6 @@
     <string name="ui_expansion_master_title">Expand text</string>
     <string name="ui_export_backup_summary">Snippets, variables, settings, exclusions and actions. Clipboard history is not included.</string>
     <string name="ui_export_backup_title">Full copy (.json)</string>
-    <string name="ui_export_choose_body">Choose one source file. The combined file is portable, but it cannot keep comments from several files.</string>
     <string name="ui_export_combined">Combined file</string>
     <string name="ui_export_csv_summary">For spreadsheets and other apps.</string>
     <string name="ui_export_csv_title">Snippets as CSV</string>
@@ -88,7 +87,6 @@
     <string name="ui_export_failed">Export failed: %1$s</string>
     <string name="ui_export_ok">Exported successfully</string>
     <string name="ui_export_source_title">Export Espanso file</string>
-    <string name="ui_export_warnings">Exported with %1$d compatibility notes</string>
     <string name="ui_feature_actions_body">Transform selected text (case, numbers, dates) without leaving the app.</string>
     <string name="ui_feature_actions_title">Text actions</string>
     <string name="ui_feature_clipboard_body">Paste again what you copied in any app and turn it into a snippet.</string>
@@ -337,4 +335,26 @@
     <string name="ui_case_changed">Changed: %1$d</string>
     <string name="ui_case_changed_some">Changed: %1$d. Edit from Source: %2$d</string>
     <string name="ui_case_failed">Could not change the snippets.</string>
+    <string name="esp_title">Espanso compatibility</string>
+    <string name="esp_intro">Espanso on your computer reads the same files. It ignores what only Expanda can do, so some snippets change there.</string>
+    <string name="esp_all">All (%1$d)</string>
+    <string name="esp_clear_filter">Remove filter</string>
+    <string name="esp_editor_row">In Espanso</string>
+    <string name="esp_same">Same in Espanso</string>
+    <string name="esp_different">Changes in Espanso</string>
+    <string name="esp_expanda_only">Only Expanda</string>
+    <string name="esp_desktop_only">Only Espanso</string>
+    <string name="esp_same_body">It works the same on your computer.</string>
+    <string name="esp_diff_variables">Uses a counter, UUID, contact or plugin variable, which Espanso does not have.</string>
+    <string name="esp_diff_disabled">Off here, but it will work in Espanso.</string>
+    <string name="esp_diff_note">Writes its text instead of saving a note.</string>
+    <string name="esp_diff_image">The image is not included.</string>
+    <string name="esp_diff_automation">Its automation does not run.</string>
+    <string name="esp_diff_case">The capitals must match exactly.</string>
+    <string name="esp_diff_delimiter">Expands right away, without waiting for a space.</string>
+    <string name="esp_diff_apps">Works in every app.</string>
+    <string name="esp_diff_sequential">Does not take turns between its texts.</string>
+    <string name="esp_diff_triggers">Only the regular expression works, not its other shortcuts.</string>
+    <string name="esp_export">Export</string>
+    <string name="esp_combined_leaves_desktop">The combined file leaves out the ones that only work in Espanso. Export their file to keep them.</string>
 </resources>

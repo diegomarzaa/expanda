@@ -82,5 +82,5 @@
     <string name="settings_undo_import_title">Letzten Import rückgängig machen</string>
     <string name="settings_undo_import_subtitle">Zurück zum Stand deiner Snippets vor dem letzten Import.</string>
     <string name="settings_strict_espanso_title">Nur Standard-Espanso exportieren</string>
-    <string name="settings_strict_espanso_subtitle">Entfernt Expanda-eigene Daten, damit das exportierte YAML in Espanso am Desktop funktioniert.</string>
+    <string name="settings_strict_espanso_subtitle">Entfernt Daten, die nur Expanda nutzt. Espanso funktioniert so oder so; beim erneuten Import fehlen sie.</string>
 </resources>

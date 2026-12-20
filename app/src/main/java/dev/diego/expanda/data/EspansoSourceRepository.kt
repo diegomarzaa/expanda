@@ -797,10 +797,16 @@ class EspansoSourceRepository(
         }
     }
 
+    /** One source file as it is, or without the fields that only Expanda understands. */
+    fun exportFile(
+        file: EspansoSourceFile,
+        strictEspanso: Boolean = settings.settings.value.strictEspansoExport,
+    ): String = if (strictEspanso) EspansoSourceText.withoutExpandaFields(file.content) else file.content
+
     fun exportAll(strictEspanso: Boolean = settings.settings.value.strictEspansoExport): EspansoExportResult {
         val current = files.value
-        if (!strictEspanso && current.size == 1) {
-            return EspansoExportResult(current.single().content, emptyList())
+        if (current.size == 1) {
+            return EspansoExportResult(exportFile(current.single(), strictEspanso), emptyList())
         }
         val portable = matches.matches.value.filter(TextMatch::runsOnAndroid)
         val result = EspansoYamlCodec.encode(

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.diego.expanda.data.EspansoSourceFile
 import dev.diego.expanda.service.AccessibilityStatus
+import dev.diego.expanda.ui.EspansoExportDialog
 import dev.diego.expanda.ui.ExpandaApp
 import androidx.compose.ui.res.stringResource
 import dev.diego.expanda.ui.onboarding.AccessibilitySetupHelpDialog
@@ -131,15 +132,13 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.CreateDocument("text/plain"),
         ) { uri ->
             if (uri != null) scope.launch {
-                var exportIssues = 0
                 runCatching {
                     val output = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val content = when (exportKind) {
                             ExportKind.BACKUP -> viewModel.exportBackup()
                             ExportKind.CSV -> viewModel.exportCsv()
-                            ExportKind.ESPANSO -> exactEspansoExport?.content ?: viewModel.exportEspanso().also {
-                                exportIssues = it.issues.size
-                            }.yaml
+                            ExportKind.ESPANSO -> exactEspansoExport?.let(viewModel::exportEspansoFile)
+                                ?: viewModel.exportEspanso().yaml
                         }
                         contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use {
                             it.write(content)
@@ -147,10 +146,7 @@ class MainActivity : ComponentActivity() {
                     }
                     output
                 }.onSuccess {
-                    snackbar.showSnackbar(
-                        if (exportIssues == 0) getString(R.string.ui_export_ok)
-                        else getString(R.string.ui_export_warnings, exportIssues),
-                    )
+                    snackbar.showSnackbar(getString(R.string.ui_export_ok))
                 }
                     .onFailure { snackbar.showSnackbar(getString(R.string.ui_export_failed, it.message.orEmpty())) }
             }
@@ -224,17 +220,7 @@ class MainActivity : ComponentActivity() {
                 onExportCsv = { exportKind = ExportKind.CSV; exportLauncher.launch("expanda-matches.csv") },
                 onExportEspanso = {
                     exportKind = ExportKind.ESPANSO
-                    when (espansoSourceFiles.size) {
-                        0 -> {
-                            exactEspansoExport = null
-                            exportLauncher.launch("expanda.yml")
-                        }
-                        1 -> {
-                            exactEspansoExport = espansoSourceFiles.single()
-                            exportLauncher.launch(espansoSourceFiles.single().relativePath.substringAfterLast('/'))
-                        }
-                        else -> chooseEspansoExport = true
-                    }
+                    chooseEspansoExport = true
                 },
                 // Storage providers disagree on YAML MIME types (and some expose .yml as
                 // application/octet-stream). Let the user select the file, then rely on
@@ -260,37 +246,19 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { showAccessibilitySetupHelp = false },
                     )
                 }
-                if (chooseEspansoExport) {
-                    AlertDialog(
-                        onDismissRequest = { chooseEspansoExport = false },
-                        title = { Text(stringResource(R.string.ui_export_source_title)) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.ui_export_choose_body))
-                                espansoSourceFiles.forEach { file ->
-                                    TextButton(
-                                        onClick = {
-                                            chooseEspansoExport = false
-                                            exactEspansoExport = file
-                                            exportLauncher.launch(file.relativePath.substringAfterLast('/'))
-                                        },
-                                    ) { Text(file.relativePath) }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        chooseEspansoExport = false
-                                        exactEspansoExport = null
-                                        exportLauncher.launch("expanda-combined.yml")
-                                    },
-                                ) { Text(stringResource(R.string.ui_export_combined)) }
-                            }
-                        },
-                        confirmButton = {},
-                        dismissButton = {
-                            TextButton(onClick = { chooseEspansoExport = false }) { Text(stringResource(R.string.action_cancel)) }
-                        },
-                    )
-                }
+                if (chooseEspansoExport) EspansoExportDialog(
+                    files = espansoSourceFiles,
+                    matches = state.matches,
+                    globalVariables = state.settings.globalVariables,
+                    standardOnly = state.settings.strictEspansoExport,
+                    onStandardOnlyChange = viewModel::setStrictEspansoExport,
+                    onDismiss = { chooseEspansoExport = false },
+                    onExport = { file ->
+                        chooseEspansoExport = false
+                        exactEspansoExport = file
+                        exportLauncher.launch(file?.relativePath?.substringAfterLast('/') ?: "expanda.yml")
+                    },
+                )
                 pendingImport?.let { prepared ->
                     val conflictReport = remember(prepared) { viewModel.analyzeConflicts(prepared) }
                     var conflictStrategy by remember(prepared) {

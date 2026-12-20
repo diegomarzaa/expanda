@@ -6,6 +6,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Know what works in Espanso.** Each snippet says whether it is the same in desktop Espanso, changes there or only works in Expanda, and why. Filter the list from the Snippets menu and see a summary before exporting.
 - **Save notes from anywhere.** Use “Save to notes” on selected text or in Share, add a New note button to quick settings, or give each destination its own shortcut.
 - **Snippets that only save.** A snippet can now send its text to a note without writing it in the app. The Quick notes snippet pack works this way.
 - **Optional Backspace undo** in Settings → Expansion. Turn it off to keep Backspace deleting normally after an expansion. It stays on by default and is included in backups. Contributed by `@rorotheworld` ([#22](https://github.com/diegomarzaa/expanda/pull/22)).
@@ -22,6 +23,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- “Export only standard Espanso” now also applies when exporting a single file, and keeps comments and desktop-only snippets.
 - Tapping a suggestion always removes what you typed, whatever its capitals, also when suggestions search inside shortcuts. (#16)
 - Copied capitals now follow Espanso: `;Ols` capitalizes the first letter and `;OLS` writes everything in capitals.
 - Two snippets whose shortcuts only differ in capitals, such as `;a` and `;A`, no longer ask which one to use.

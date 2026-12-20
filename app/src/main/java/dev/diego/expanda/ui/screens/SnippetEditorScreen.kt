@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Label
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.diego.expanda.R
 import dev.diego.expanda.data.CaseMode
+import dev.diego.expanda.data.EspansoCompatibility
 import dev.diego.expanda.data.MatchOptions
 import dev.diego.expanda.data.MatchTrigger
 import dev.diego.expanda.data.TemplateSelectionMode
@@ -81,6 +83,8 @@ import dev.diego.expanda.engine.TemplateTokenSpan
 import dev.diego.expanda.engine.VariableDraft
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.plugin.CaptureTargetConfig
+import dev.diego.expanda.ui.EspansoCheckPanel
+import dev.diego.expanda.ui.labelRes
 import dev.diego.expanda.ui.variables.HelperText
 import dev.diego.expanda.ui.variables.TemplateVariableSheet
 import dev.diego.expanda.ui.variables.TransformVariableSheet
@@ -106,7 +110,7 @@ private data class RegexCaptureEditTarget(
 private data class SaveError(val form: TextMatch, val message: String)
 
 /** Bottom sheets opened from the setting rows of the editor. */
-private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION }
+private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION, ESPANSO }
 
 /** The editable type behind an insert chip, or null for chips that insert text directly. */
 private fun QuickInsert.editableKind(): EditableVariableType? = when (this) {
@@ -465,6 +469,7 @@ internal fun SnippetEditorScreen(
     val baseline = remember(initial) { buildMatch().copy(createdAt = 0L, updatedAt = 0L) }
     val currentForm = buildMatch().copy(createdAt = 0L, updatedAt = 0L)
     val isDirty = currentForm != baseline
+    val espansoCheck = EspansoCompatibility.check(currentForm, globalVariables)
     var saveError by remember(initial) { mutableStateOf<SaveError?>(null) }
     val visibleSaveError = saveError?.takeIf { it.form == currentForm }?.message
 
@@ -606,6 +611,8 @@ internal fun SnippetEditorScreen(
                             onCheckedChange = { enabledRegex ->
                                 triggerKind = if (enabledRegex) TriggerKind.REGEX else TriggerKind.TEXT
                                 if (enabledRegex) instant = true
+                                // In a regex, capitals are part of the pattern: [A-Z] must keep its meaning.
+                                if (enabledRegex && initial == null && caseMode == newSnippetCase) caseMode = CaseMode.EXACT
                             },
                             colors = IconButtonDefaults.iconToggleButtonColors(
                                 checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -720,10 +727,21 @@ internal fun SnippetEditorScreen(
                     )
                 }
             }
+            item {
+                SettingRow(
+                    icon = Icons.Default.Computer,
+                    title = stringResource(R.string.esp_editor_row),
+                    value = stringResource(espansoCheck.level.labelRes()),
+                    onClick = { activePanel = EditorPanel.ESPANSO },
+                )
+            }
         }
     }
 
     when (activePanel) {
+        EditorPanel.ESPANSO -> EditorBottomSheet(stringResource(R.string.esp_editor_row), { activePanel = null }) {
+            EspansoCheckPanel(espansoCheck)
+        }
         EditorPanel.TAGS -> EditorBottomSheet(stringResource(R.string.editor_tags_title), { activePanel = null }) {
             TagEditor(
                 resetKey = initial?.id,

@@ -79,7 +79,6 @@
     <string name="ui_expansion_master_title">Expandir texto</string>
     <string name="ui_export_backup_summary">Snippets, variáveis, configurações, exclusões e ações. O histórico da área de transferência não está incluído.</string>
     <string name="ui_export_backup_title">Cópia completa (.json)</string>
-    <string name="ui_export_choose_body">Escolha um arquivo de origem. O arquivo combinado é portátil, mas não mantém comentários de vários arquivos.</string>
     <string name="ui_export_combined">Arquivo combinado</string>
     <string name="ui_export_csv_summary">Para planilhas e outros apps.</string>
     <string name="ui_export_csv_title">Snippets em CSV</string>
@@ -88,7 +87,6 @@
     <string name="ui_export_failed">Falha na exportação: %1$s</string>
     <string name="ui_export_ok">Exportado com sucesso</string>
     <string name="ui_export_source_title">Exportar arquivo do Espanso</string>
-    <string name="ui_export_warnings">Exportado com %1$d avisos de compatibilidade</string>
     <string name="ui_feature_actions_body">Transforme o texto selecionado (maiúsculas, números, datas) sem sair do app.</string>
     <string name="ui_feature_actions_title">Ações de texto</string>
     <string name="ui_feature_clipboard_body">Cole de novo o que copiou em qualquer app e transforme em snippet.</string>
@@ -337,4 +335,26 @@
     <string name="ui_case_changed">Alterados: %1$d</string>
     <string name="ui_case_changed_some">Alterados: %1$d. Para editar no código: %2$d</string>
     <string name="ui_case_failed">Não foi possível alterar os snippets.</string>
+    <string name="esp_title">Compatibilidade com Espanso</string>
+    <string name="esp_intro">O Espanso lê os mesmos arquivos no computador. Ele ignora o que só o Expanda faz, então alguns snippets mudam lá.</string>
+    <string name="esp_all">Todos (%1$d)</string>
+    <string name="esp_clear_filter">Remover filtro</string>
+    <string name="esp_editor_row">No Espanso</string>
+    <string name="esp_same">Igual no Espanso</string>
+    <string name="esp_different">Muda no Espanso</string>
+    <string name="esp_expanda_only">Só Expanda</string>
+    <string name="esp_desktop_only">Só Espanso</string>
+    <string name="esp_same_body">Funciona igual no computador.</string>
+    <string name="esp_diff_variables">Usa uma variável de contador, UUID, contato ou plugin, que o Espanso não tem.</string>
+    <string name="esp_diff_disabled">Desativado aqui, mas funcionará no Espanso.</string>
+    <string name="esp_diff_note">Escreve o texto em vez de salvar uma nota.</string>
+    <string name="esp_diff_image">A imagem não é incluída.</string>
+    <string name="esp_diff_automation">A automação não é executada.</string>
+    <string name="esp_diff_case">As maiúsculas devem coincidir exatamente.</string>
+    <string name="esp_diff_delimiter">Expande na hora, sem esperar um espaço.</string>
+    <string name="esp_diff_apps">Funciona em todos os apps.</string>
+    <string name="esp_diff_sequential">Não alterna os textos em ordem.</string>
+    <string name="esp_diff_triggers">Só a expressão regular funciona, não os outros atalhos.</string>
+    <string name="esp_export">Exportar</string>
+    <string name="esp_combined_leaves_desktop">O arquivo combinado deixa de fora os que só funcionam no Espanso. Exporte o arquivo deles para mantê-los.</string>
 </resources>
