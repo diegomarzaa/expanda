@@ -10,7 +10,7 @@
   <li>Formularios, fechas con locales POSIX y desplazamientos relativos, contadores, UUID, listas aleatorias y snippets anidados</li>
   <li>Panel flotante de sugerencias, paleta de comandos (,,) y prueba de snippets paso a paso</li>
   <li>Historial local de portapapeles (ignora contenido sensible) y acciones de texto sin conexión</li>
-  <li>Plugins: sugerencias, paleta de comandos, captura rápida a Markdown, imágenes experimentales y Modo Seguro, además de paquetes de snippets por categorías</li>
+  <li>Plugins: sugerencias, paleta de comandos, notas rápidas en Markdown (beta), imágenes experimentales y Modo Seguro, además de paquetes de snippets por categorías</li>
   <li>Disponible en español, inglés, francés, alemán y portugués brasileño</li>
 </ul>
 

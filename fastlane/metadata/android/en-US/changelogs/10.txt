@@ -1,0 +1,7 @@
+0.4.1 · New since the beta
+• Quick notes (beta): snippets, Share or selected text can save to your Markdown files.
+• Choose how capitals work, for new snippets or many at once.
+• See which snippets change in desktop Espanso.
+• A simpler screen for your Espanso files.
+• Sending a message right after an expansion no longer brings the old text back.
+• Tapping a suggestion always removes what you typed.

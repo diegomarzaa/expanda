@@ -17,16 +17,16 @@ for lang in en es; do
   title='Type a shortcut'
   result='Get the full reply'
   undo='Backspace to undo'
-  end='Try the Android beta'
+  end='Try it on Android'
   if [[ $lang == es ]]; then
     title='Escribe un atajo'
     result='Aparece tu respuesta'
     undo='Retroceso para deshacer'
-    end='Prueba la beta en Android'
+    end='Pruébala en Android'
   fi
   font=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
   vf="fps=24,crop=720:398:0:48,pad=720:720:0:160:color=0x201932"
-  vf+=",drawtext=fontfile=$font:text='Expanda   /   0.4.1 beta':fontsize=22:x=32:y=24:fontcolor=0xcabafa"
+  vf+=",drawtext=fontfile=$font:text='Expanda   /   0.4.1':fontsize=22:x=32:y=24:fontcolor=0xcabafa"
   for row in "0 2.95 $title" "2.95 4.95 $result" "4.95 6.95 $undo" "6.95 10 $end"; do
     read -r start stop caption <<< "$row"
     vf+=",drawtext=fontfile=$font:text='$caption':fontsize=41:x=30:y=79:fontcolor=white:enable='gte(t,$start)*lt(t,$stop)'"

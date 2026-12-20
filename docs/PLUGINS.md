@@ -10,7 +10,7 @@ Shipped offline inside Expanda and listed under **Included** in the Plugins tab.
 - **Default ON:**
   - `core.command_palette` — Quick search & command launcher (`,,` by default; the search trigger is set on the same screen).
   - `core.suggestions` — Floating suggestion list while typing. Its switch is the `suggestionEnabled` setting.
-  - `core.quick_capture` — Quick notes: save text to Markdown files in folders you link (Obsidian, Logseq) or inside Expanda, with your own file names and formats.
+  - `core.quick_capture` (beta) — Quick notes: save text to Markdown files in folders you link (Obsidian, Logseq) or inside Expanda, with your own file names and formats.
   - `core.usage_stats` — Local expansion counts (snippet ID, app package and time). Its switch is the `statisticsEnabled` setting.
 - **Default OFF:**
   - `core.clipboard_history` — Keeps copied text for re-pasting. Its switch is the `clipboardHistoryEnabled` setting; passwords and sensitive content are never stored.

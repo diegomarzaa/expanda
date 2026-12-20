@@ -1,0 +1,7 @@
+0.4.1 · Novedades desde la beta
+• Notas rápidas (beta): guarda en tus archivos Markdown con un snippet, Compartir o texto seleccionado.
+• Elige cómo funcionan las mayúsculas, en snippets nuevos o en muchos a la vez.
+• Mira qué snippets cambian en Espanso de escritorio.
+• Pantalla de archivos de Espanso más sencilla.
+• Enviar un mensaje tras expandir ya no recupera el texto anterior.
+• Tocar una sugerencia siempre borra lo escrito.

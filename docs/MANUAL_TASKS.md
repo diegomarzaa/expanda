@@ -17,7 +17,7 @@ Este documento enumera únicamente las tareas que no pueden automatizarse ni ver
 ## 2. Publicación y distribución
 
 - [ ] Generar y validar el AAB firmado con `:app:bundlePlayRelease` antes de distribuir por Google Play.
-- [ ] Publicar la estable después de validar la beta, con un código de versión superior a 9.
+- [x] Publicar la estable después de validar la beta, con un código de versión superior a 9.
 - [ ] **Google Play Console (flavor `play`):**
   - Grabar el vídeo demostrativo de uso legítimo de `AccessibilityService` (onboarding + expansión en tiempo real + rechazo de contraseñas).
   - Completar el formulario de declaración de Accesibilidad y Seguridad de datos (`0` permisos de red).
