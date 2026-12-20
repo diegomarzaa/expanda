@@ -256,11 +256,11 @@ fun ExpandaApp(
             },
             initialReplacement = pendingReplacement,
             onDismiss = { creating = false; editing = null; pendingReplacement = null },
-            onSave = { match ->
+            onSave = { match, onError ->
                 viewModel.save(
                     match,
                     onSuccess = { creating = false; editing = null; pendingReplacement = null },
-                    onError = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+                    onError = onError,
                 )
             },
         )

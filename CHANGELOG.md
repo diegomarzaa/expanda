@@ -12,6 +12,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 - Read saved Espanso folder settings directly when loading or editing the workspace, avoiding stale folder state and a timing failure in the persistence checks.
 - Source editing errors remain visible while the keyboard is open, including YAML validation and save failures.
+- The visual snippet editor keeps the reason on screen when a snippet cannot be saved, instead of a brief message that the keyboard could cover.
 - Snippets and Settings distinguish an enabled Accessibility service from a disconnected one and offer the recovery settings. Diagnostics include connection status.
 - Expanda no longer asks you to turn on Accessibility when it is already on. Android can store the service under a short name that Expanda did not recognize; this also affected the Quick Settings tile and the test screen.
 

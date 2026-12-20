@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
@@ -37,6 +40,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,7 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -95,6 +101,9 @@ private data class RegexCaptureEditTarget(
     val span: TemplateTokenSpan?,
 )
 
+/** A failed save and the form it was attempted with; editing the form makes it stale. */
+private data class SaveError(val form: TextMatch, val message: String)
+
 /** Bottom sheets opened from the setting rows of the editor. */
 private enum class EditorPanel { TAGS, NAME, ACTIVATION, OTHER_TRIGGERS, CASE, APPS, VARIANTS, ON_EXPANSION }
 
@@ -129,7 +138,7 @@ internal fun SnippetEditorScreen(
     onOpenPlugins: (() -> Unit)? = null,
     initialReplacement: String? = null,
     onDismiss: () -> Unit,
-    onSave: (TextMatch) -> Unit,
+    onSave: (match: TextMatch, onError: (String) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -455,7 +464,17 @@ internal fun SnippetEditorScreen(
     // Snapshot of the form as it opened; any difference counts as an unsaved change.
     // Timestamps default to "now" in TextMatch, so they are ignored when comparing.
     val baseline = remember(initial) { buildMatch().copy(createdAt = 0L, updatedAt = 0L) }
-    val isDirty = buildMatch().copy(createdAt = 0L, updatedAt = 0L) != baseline
+    val currentForm = buildMatch().copy(createdAt = 0L, updatedAt = 0L)
+    val isDirty = currentForm != baseline
+    var saveError by remember(initial) { mutableStateOf<SaveError?>(null) }
+    val visibleSaveError = saveError?.takeIf { it.form == currentForm }?.message
+
+    fun save() {
+        saveError = null
+        val match = buildMatch()
+        val form = match.copy(createdAt = 0L, updatedAt = 0L)
+        onSave(match) { message -> saveError = SaveError(form, message) }
+    }
 
     fun requestClose() {
         if (isDirty) showDiscardDialog = true else onDismiss()
@@ -524,24 +543,28 @@ internal fun SnippetEditorScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(if (initial == null) R.string.editor_title_new else R.string.editor_title_edit))
-                },
-                navigationIcon = {
-                    IconButton(onClick = ::requestClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.editor_back))
-                    }
-                },
-                actions = {
-                    TextButton(
-                        enabled = canSave,
-                        onClick = { onSave(buildMatch()) },
-                    ) {
-                        Text(stringResource(R.string.editor_save), fontWeight = FontWeight.SemiBold)
-                    }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(stringResource(if (initial == null) R.string.editor_title_new else R.string.editor_title_edit))
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = ::requestClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.editor_back))
+                        }
+                    },
+                    actions = {
+                        TextButton(
+                            enabled = canSave,
+                            onClick = ::save,
+                        ) {
+                            Text(stringResource(R.string.editor_save), fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                )
+                // Kept under the top bar: a snackbar can end up behind the keyboard, and it disappears.
+                visibleSaveError?.let { message -> SaveErrorBanner(message) }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -990,6 +1013,26 @@ internal fun SnippetEditorScreen(
                 includedPackages = emptySet()
                 showExcludedApps = false
             },
+        )
+    }
+}
+
+@Composable
+private fun SaveErrorBanner(message: String) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .heightIn(max = 160.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Text(
+            message,
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }
