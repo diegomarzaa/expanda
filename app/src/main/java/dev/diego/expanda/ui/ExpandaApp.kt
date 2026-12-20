@@ -112,6 +112,8 @@ fun ExpandaApp(
     val destination = Destination.entries.getOrElse(pagerState.currentPage) { Destination.SNIPPETS }
     var editing by remember { mutableStateOf<TextMatch?>(null) }
     var creating by remember { mutableStateOf(false) }
+    // Set when the new snippet should save its text in this note destination.
+    var creatingNoteFor by remember { mutableStateOf<String?>(null) }
     var pendingReplacement by remember { mutableStateOf<String?>(null) }
     var showPlayground by remember { mutableStateOf(false) }
     var showSource by remember { mutableStateOf(false) }
@@ -261,14 +263,15 @@ fun ExpandaApp(
             activePluginIds = activePluginIds,
             captureTargets = captureTargets,
             onSaveCaptureTargets = viewModel::saveCaptureTargets,
+            initialCaptureTargetId = creatingNoteFor,
             reservedTriggers = reservedTriggers,
             onSaveImageBytes = viewModel::saveImageSnippetPng,
             initialReplacement = pendingReplacement,
-            onDismiss = { creating = false; editing = null; pendingReplacement = null },
+            onDismiss = { creating = false; creatingNoteFor = null; editing = null; pendingReplacement = null },
             onSave = { match, onError ->
                 viewModel.save(
                     match,
-                    onSuccess = { creating = false; editing = null; pendingReplacement = null },
+                    onSuccess = { creating = false; creatingNoteFor = null; editing = null; pendingReplacement = null },
                     onError = onError,
                 )
             },
@@ -525,6 +528,10 @@ fun ExpandaApp(
                                     .takeIf { it.isNotEmpty() && BuiltInPlugins.COMMAND_PALETTE in activePluginIds },
                                 reservedTriggers = reservedTriggers,
                                 onOpenPalette = { openPlugin(BuiltInPlugins.COMMAND_PALETTE) },
+                                onCreateNoteSnippet = {
+                                    creatingNoteFor = captureTargets.firstOrNull()?.id
+                                    creating = true
+                                },
                             )
                         },
                     ),

@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -22,22 +25,25 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,13 +57,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.diego.expanda.R
+import dev.diego.expanda.data.ImportConflictStrategy
 import dev.diego.expanda.data.packs.SnippetConflictChoice
 import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.NoteFormat
-import dev.diego.expanda.plugin.QuickCaptureResult
 import dev.diego.expanda.plugin.SavedNote
 import dev.diego.expanda.ui.MainViewModel
 import dev.diego.expanda.ui.localFolderName
@@ -72,10 +81,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val NOTES_PACK = "quick_capture_notes"
-private const val VISIBLE_RECENT = 8
 private const val MAX_SHARED_TEXT = 100_000
 
-/** Quick notes in one place: write one, see where they can be written, choose destinations and review the last ones. */
+/** Quick notes settings: snippets that save notes first, then the optional ways, the destinations and what was saved. */
 @Composable
 internal fun QuickNotesPanel(
     viewModel: MainViewModel,
@@ -84,64 +92,41 @@ internal fun QuickNotesPanel(
     paletteTrigger: String?,
     reservedTriggers: Collection<String>,
     onOpenPalette: () -> Unit,
+    onCreateNoteSnippet: () -> Unit,
 ) {
     val resources = LocalResources.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val targets by viewModel.captureTargets.collectAsState()
     val recent by viewModel.recentNotes.collectAsState()
     val packs by viewModel.snippetPackCatalog.collectAsState()
     val menus by viewModel.noteMenus.collectAsState()
-    val context = LocalContext.current
     // Holds the id being edited, or NEW_DESTINATION.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    var openNoteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var openFile by remember { mutableStateOf<File?>(null) }
+    var showSaved by rememberSaveable { mutableStateOf(false) }
     val internalFiles by produceState(emptyList<File>(), recent) { value = viewModel.internalNoteFiles() }
-
-    fun message(text: String) {
-        scope.launch { snackbarHostState.showSnackbar(text) }
-    }
-
-    fun showSaved(result: Result<QuickCaptureResult>) {
-        scope.launch {
-            val note = result.getOrNull()?.note
-            if (note == null) {
-                snackbarHostState.showSnackbar(resources.getString(R.string.qn_failed_here))
-                return@launch
-            }
-            val action = snackbarHostState.showSnackbar(
-                message = resources.getString(R.string.svc_saved_to, note.targetName),
-                actionLabel = resources.getString(R.string.ui_undo),
-                duration = SnackbarDuration.Short,
-            )
-            if (action == SnackbarResult.ActionPerformed) {
-                viewModel.undoNote(note) { undone ->
-                    message(resources.getString(if (undone.isSuccess) R.string.svc_note_undone else R.string.svc_note_undo_failed))
-                }
-            }
-        }
-    }
+    val failed = recent.count { it.error != null }
 
     Column(Modifier.fillMaxWidth()) {
-        NoteComposer(targets = targets, onSave = { text, target, done ->
-            viewModel.saveNote(text, target) { result ->
-                done()
-                showSaved(result)
-            }
-        })
+        // The only copy of these notes is in the app, so they cannot stay hidden in the list.
+        if (failed > 0) SettingsRow(
+            icon = Icons.Default.Warning,
+            title = pluralStringResource(R.plurals.qn_failed_count, failed, failed),
+            destructive = true,
+            onClick = { showSaved = true },
+        )
 
-        SettingsSectionTitle(stringResource(R.string.qn_section_use))
+        SettingsSectionTitle(stringResource(R.string.qn_use_snippets))
         SettingsRow(
-            icon = Icons.Default.Keyboard,
-            title = stringResource(R.string.qn_use_typing),
-            summary = paletteTrigger?.let { stringResource(R.string.qn_use_typing_body, it) }
-                ?: stringResource(R.string.qn_use_typing_off),
-            onClick = if (paletteTrigger == null) onOpenPalette else null,
+            icon = Icons.Default.Add,
+            title = stringResource(R.string.qn_create_snippet),
+            summary = stringResource(R.string.qn_create_snippet_body, stringResource(R.string.editor_hooks_title)),
+            onClick = onCreateNoteSnippet,
         )
         packs.entries.firstOrNull { it.pack.id == NOTES_PACK }?.let { entry ->
             SettingsRow(
                 icon = Icons.AutoMirrored.Filled.List,
-                title = stringResource(R.string.qn_use_snippets),
+                title = stringResource(R.string.qn_ready_snippets),
                 summary = entry.triggers.joinToString("   "),
                 trailing = {
                     if (entry.installed) {
@@ -152,8 +137,10 @@ internal fun QuickNotesPanel(
                         )
                     } else {
                         TextButton(onClick = {
-                            viewModel.installSnippetPacks(listOf(entry.pack), SnippetConflictChoice.entries.first { it.strategy == dev.diego.expanda.data.ImportConflictStrategy.SKIP_EXISTING }) { result ->
-                                message(resources.getString(if (result.isSuccess) R.string.qn_snippets_added else R.string.snp_pack_failed))
+                            val keepMine = SnippetConflictChoice.entries.first { it.strategy == ImportConflictStrategy.SKIP_EXISTING }
+                            viewModel.installSnippetPacks(listOf(entry.pack), keepMine) { result ->
+                                val text = resources.getString(if (result.isSuccess) R.string.qn_snippets_added else R.string.snp_pack_failed)
+                                scope.launch { snackbarHostState.showSnackbar(text) }
                             }
                         }) { Text(stringResource(R.string.qn_add)) }
                     }
@@ -161,6 +148,7 @@ internal fun QuickNotesPanel(
             )
         }
 
+        SettingsSectionTitle(stringResource(R.string.qn_section_other))
         SettingsSwitchRow(
             icon = Icons.Default.TextFields,
             title = stringResource(R.string.qn_use_selection),
@@ -185,6 +173,18 @@ internal fun QuickNotesPanel(
                 null
             },
         )
+        if (paletteTrigger != null) {
+            SettingsSwitchRow(
+                icon = Icons.Default.Keyboard,
+                title = stringResource(R.string.qn_use_palette, paletteTrigger),
+                summary = stringResource(R.string.qn_use_palette_body),
+                checked = menus.palette,
+                onCheckedChange = { viewModel.setNoteMenus(menus.copy(palette = it)) },
+            )
+            if (menus.palette) TextButton(onClick = onOpenPalette, modifier = Modifier.padding(start = 48.dp)) {
+                Text(stringResource(R.string.qn_change_palette_trigger))
+            }
+        }
 
         SettingsSectionTitle(stringResource(R.string.qn_section_destinations))
         targets.forEachIndexed { index, target ->
@@ -200,36 +200,12 @@ internal fun QuickNotesPanel(
             title = stringResource(R.string.qn_new_destination),
             onClick = { editing = NEW_DESTINATION },
         )
-
-        if (recent.isNotEmpty()) {
-            SettingsSectionTitle(stringResource(R.string.qn_section_recent))
-            (recent.filter { it.error != null } + recent.filter { it.error == null }).take(VISIBLE_RECENT).forEach { note ->
-                SettingsRow(
-                    icon = if (note.error != null) Icons.Default.Warning else Icons.Default.Edit,
-                    title = note.text.lineSequence().first().take(80),
-                    summary = if (note.error != null) stringResource(R.string.qn_not_saved) else noteDetail(note),
-                    destructive = note.error != null,
-                    onClick = { openNoteId = note.id },
-                )
-            }
-            if (recent.any { it.error == null }) {
-                TextButton(onClick = viewModel::clearRecentNotes, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(stringResource(R.string.qn_clear_recent))
-                }
-            }
-        }
-
-        if (internalFiles.isNotEmpty()) {
-            SettingsSectionTitle(stringResource(R.string.qn_section_files))
-            internalFiles.forEach { file ->
-                SettingsRow(
-                    icon = Icons.Default.PhoneAndroid,
-                    title = viewModel.internalNotePath(file),
-                    summary = relativeTime(file.lastModified()),
-                    onClick = { openFile = file },
-                )
-            }
-        }
+        if (recent.isNotEmpty() || internalFiles.isNotEmpty()) SettingsRow(
+            icon = Icons.Default.History,
+            title = stringResource(R.string.qn_saved_notes),
+            summary = stringResource(R.string.qn_saved_notes_body),
+            onClick = { showSaved = true },
+        )
     }
 
     editing?.let { id ->
@@ -244,6 +220,73 @@ internal fun QuickNotesPanel(
             },
         )
     }
+    if (showSaved) SavedNotesDialog(viewModel, targets, recent, internalFiles, onDismiss = { showSaved = false })
+}
+
+/** The latest notes and the files kept inside Expanda, away from the settings. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SavedNotesDialog(
+    viewModel: MainViewModel,
+    targets: List<CaptureTargetConfig>,
+    recent: List<SavedNote>,
+    internalFiles: List<File>,
+    onDismiss: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    // Its own host: the app's snackbar would be behind this window.
+    val messages = remember { SnackbarHostState() }
+    var openNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openFile by remember { mutableStateOf<File?>(null) }
+
+    fun message(text: Int, vararg args: Any) {
+        scope.launch { messages.showSnackbar(resources.getString(text, *args)) }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.qn_saved_notes)) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.ui_close)) }
+                    },
+                    actions = {
+                        if (recent.any { it.error == null }) TextButton(onClick = viewModel::clearRecentNotes) {
+                            Text(stringResource(R.string.qn_clear_recent))
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(messages) },
+        ) { padding ->
+            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                if (recent.isNotEmpty()) item { SettingsSectionTitle(stringResource(R.string.qn_section_recent)) }
+                items(recent.sortedBy { it.error == null }, key = SavedNote::id) { note ->
+                    SettingsRow(
+                        icon = if (note.error != null) Icons.Default.Warning else Icons.Default.Edit,
+                        title = note.text.lineSequence().first().take(80),
+                        summary = if (note.error != null) stringResource(R.string.qn_not_saved) else noteDetail(note),
+                        destructive = note.error != null,
+                        onClick = { openNoteId = note.id },
+                    )
+                }
+                if (internalFiles.isNotEmpty()) item { SettingsSectionTitle(stringResource(R.string.qn_section_files)) }
+                items(internalFiles, key = File::getPath) { file ->
+                    SettingsRow(
+                        icon = Icons.Default.PhoneAndroid,
+                        title = viewModel.internalNotePath(file),
+                        summary = relativeTime(file.lastModified()),
+                        onClick = { openFile = file },
+                    )
+                }
+            }
+        }
+    }
 
     recent.firstOrNull { it.id == openNoteId }?.let { note ->
         NoteDialog(
@@ -253,18 +296,21 @@ internal fun QuickNotesPanel(
                 val file = viewModel.internalNoteFile(note)
                 openNoteId = null
                 if (file != null) openFile = file
-                else viewModel.openNote(note) { opened -> if (!opened) message(resources.getString(R.string.svc_note_no_app)) }
+                else viewModel.openNote(note) { opened -> if (!opened) message(R.string.svc_note_no_app) }
             },
             onUndo = {
                 openNoteId = null
                 viewModel.undoNote(note) { undone ->
-                    message(resources.getString(if (undone.isSuccess) R.string.svc_note_undone else R.string.svc_note_undo_failed))
+                    message(if (undone.isSuccess) R.string.svc_note_undone else R.string.svc_note_undo_failed)
                 }
             },
             onRetry = {
                 openNoteId = null
                 val target = targets.firstOrNull { it.id == note.targetId } ?: targets.first()
-                viewModel.retryNote(note, target, ::showSaved)
+                viewModel.retryNote(note, target) { result ->
+                    result.onSuccess { message(R.string.svc_saved_to, it.targetName) }
+                        .onFailure { message(R.string.qn_failed_here) }
+                }
             },
             onDiscard = {
                 openNoteId = null
@@ -272,44 +318,7 @@ internal fun QuickNotesPanel(
             },
         )
     }
-
     openFile?.let { file -> InternalNoteDialog(file, viewModel.internalNotePath(file)) { openFile = null } }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NoteComposer(
-    targets: List<CaptureTargetConfig>,
-    onSave: (String, CaptureTargetConfig, done: () -> Unit) -> Unit,
-) {
-    var text by rememberSaveable { mutableStateOf("") }
-    var targetId by rememberSaveable { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    val target = targets.firstOrNull { it.id == targetId } ?: targets.firstOrNull() ?: return
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text(stringResource(R.string.svc_note_hint)) },
-            minLines = 2,
-            maxLines = 8,
-            readOnly = saving,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (targets.size > 1) DestinationChips(targets, target.id) { targetId = it }
-        Button(
-            onClick = {
-                saving = true
-                // A failed note stays in the recent list, so the box can be emptied either way.
-                onSave(text, target) {
-                    saving = false
-                    text = ""
-                }
-            },
-            enabled = text.isNotBlank() && !saving,
-            modifier = Modifier.padding(top = 4.dp),
-        ) { Text(stringResource(R.string.svc_save_note)) }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

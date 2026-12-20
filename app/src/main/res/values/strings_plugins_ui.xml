@@ -116,10 +116,6 @@
         <item quantity="one">%d plugin in catalog</item>
         <item quantity="other">%d plugins in catalog</item>
     </plurals>
-    <string name="qn_section_use">How to use it</string>
-    <string name="qn_use_typing">While typing in any app</string>
-    <string name="qn_use_typing_body">Type %1$s, write your note and tap where to save it.</string>
-    <string name="qn_use_typing_off">Turn on the command palette to use this.</string>
     <string name="qn_use_snippets">With a snippet</string>
     <string name="qn_add">Add</string>
     <string name="qn_added">Added</string>
@@ -131,8 +127,8 @@
     <string name="qn_linked_folder">Linked folder</string>
     <string name="qn_section_recent">Latest notes</string>
     <string name="qn_not_saved">Not saved</string>
-    <string name="qn_failed_here">Could not save. The note is in the list below so you can try again.</string>
-    <string name="qn_clear_recent">Clear this list</string>
+    <string name="qn_failed_here">Could not save. The note is still in this list.</string>
+    <string name="qn_clear_recent">Clear list</string>
     <string name="qn_section_files">Files inside Expanda</string>
     <string name="qn_open_file">Open file</string>
     <string name="qn_remove_from_file">Remove from file</string>
@@ -188,4 +184,17 @@
     <string name="qn_trigger_label">Shortcut (optional)</string>
     <string name="qn_trigger_help">Type it in any app to write a note for this destination.</string>
     <string name="qn_trigger_taken">It clashes with another shortcut or snippet.</string>
+    <string name="qn_create_snippet">Create a snippet that saves notes</string>
+    <string name="qn_create_snippet_body">Type its shortcut and the text goes to your note. To do it with one you already have, open it and tap “%1$s”.</string>
+    <string name="qn_ready_snippets">Ready-made snippets</string>
+    <string name="qn_section_other">Other ways</string>
+    <string name="qn_use_palette">With %1$s in any app</string>
+    <string name="qn_use_palette_body">The command palette also offers to save what you type, or any snippet, to a note.</string>
+    <string name="qn_change_palette_trigger">Change the shortcut</string>
+    <string name="qn_saved_notes">Saved notes</string>
+    <string name="qn_saved_notes_body">The latest ones and the files inside Expanda</string>
+    <plurals name="qn_failed_count">
+        <item quantity="one">%1$d note was not saved</item>
+        <item quantity="other">%1$d notes were not saved</item>
+    </plurals>
 </resources>

@@ -328,6 +328,6 @@
     <string name="svc_note_failed">Could not save. The note is waiting in Plugins → Quick notes.</string>
     <string name="svc_note_undone">Note removed</string>
     <string name="svc_note_undo_failed">The note could not be removed. It may have changed.</string>
-    <string name="svc_note_open">Open</string>
+    <string name="svc_note_open">View</string>
     <string name="svc_note_no_app">No app can open this note.</string>
 </resources>

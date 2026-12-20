@@ -198,7 +198,7 @@ class PluginRegistry(
     fun allCommands(): List<PluginCommand> {
         if (safeMode.value) return emptyList()
         val result = mutableListOf<PluginCommand>()
-        if (isEnabled(BuiltInPlugins.QUICK_CAPTURE)) {
+        if (isEnabled(BuiltInPlugins.QUICK_CAPTURE) && noteMenus.value.palette) {
             captureTargets.value.forEach { target ->
                 result += PluginCommand(
                     id = "builtin.capture.${target.id}",

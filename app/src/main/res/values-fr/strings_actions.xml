@@ -328,6 +328,6 @@
     <string name="svc_note_failed">Enregistrement impossible. La note vous attend dans Plugins → Notes rapides.</string>
     <string name="svc_note_undone">Note retirée</string>
     <string name="svc_note_undo_failed">Impossible de retirer la note. Elle a peut-être changé.</string>
-    <string name="svc_note_open">Ouvrir</string>
+    <string name="svc_note_open">Voir</string>
     <string name="svc_note_no_app">Aucune app ne peut ouvrir cette note.</string>
 </resources>

@@ -38,6 +38,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Spinner
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -1903,7 +1904,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     bottomMargin = dp(6)
                 })
             }
-            val noteTargets = if (q.isNotBlank()) noteTargets() else emptyList()
+            val notesInPalette = if (pluginRegistry.noteMenus.value.palette) noteTargets() else emptyList()
+            val noteTargets = if (q.isNotBlank()) notesInPalette else emptyList()
             noteTargets.firstOrNull()?.let(::addSaveNote)
             portableMatches.filter {
                 q.isBlank() ||
@@ -1912,7 +1914,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                     it.replace.contains(q, true)
             }.take(20).forEach { match ->
                 val title = "${match.trigger} — ${match.label.ifBlank { match.replace.replace('\n', ' ').take(80) }}"
-                listLayout.addView(ui.choiceOption(title) {
+                fun use(match: TextMatch) {
                     val expMatch = ExpansionMatch(
                         match = match,
                         replaceFrom = replaceFrom,
@@ -1933,7 +1935,25 @@ class ExpansionAccessibilityService : AccessibilityService() {
                             node.safeRecycle()
                         }
                     }
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                }
+                val option = ui.choiceOption(title) { use(match) }
+                val mainNote = notesInPalette.firstOrNull()
+                val row = if (mainNote == null) option else LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(option, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    // Any snippet can go to a note from here, even if it normally writes its text.
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_qs_note)
+                        setColorFilter(ui.theme.primary)
+                        contentDescription = getString(R.string.svc_save_note_in, mainNote.name, match.trigger)
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { use(match.copy(captureTargetId = mainNote.id, captureOnly = true)) }
+                    }, LinearLayout.LayoutParams(dp(48), dp(48)))
+                }
+                listLayout.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(6)
                 })
             }
@@ -2203,7 +2223,7 @@ class ExpansionAccessibilityService : AccessibilityService() {
                         .onFailure { showNotice(R.string.svc_note_undo_failed) }
                 }
             })
-            if (note.treeUri != null) addView(action(R.string.svc_note_open) { openNote(note) })
+            addView(action(R.string.svc_note_open) { openNote(note) })
         }
         val params = WindowManager.LayoutParams(
             (displayBounds(overlayWindowManager).width() * 0.92f).toInt(),
@@ -2224,9 +2244,8 @@ class ExpansionAccessibilityService : AccessibilityService() {
 
     private fun openNote(note: SavedNote) {
         scope.launch {
-            val intent = withContext(Dispatchers.IO) { pluginRegistry.quickCapture.openIntent(note) }
-            runCatching { startActivity(requireNotNull(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { showNotice(R.string.svc_note_no_app) }
+            val opened = withContext(Dispatchers.IO) { pluginRegistry.quickCapture.open(note) }
+            if (!opened) showNotice(R.string.svc_note_no_app)
         }
     }
 
@@ -3159,6 +3178,13 @@ class ExpansionAccessibilityService : AccessibilityService() {
         fun requestSuggestionOverlay(): Boolean {
             val service = activeService?.get() ?: return false
             service.mainHandler.post(service::showAllSuggestionsForFocusedInput)
+            return true
+        }
+
+        /** Same notice as snippets, with Undo and View, for notes saved from other screens. False if the service is off. */
+        internal fun showSavedNote(note: SavedNote): Boolean {
+            val service = activeService?.get() ?: return false
+            service.mainHandler.post { service.showNoteBar(note, service.settingsRepository.settings.value) }
             return true
         }
 

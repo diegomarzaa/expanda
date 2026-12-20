@@ -3,6 +3,9 @@
     <files-path
         name="plugin_images"
         path="plugin-images/" />
+    <files-path
+        name="quick_notes"
+        path="quick-capture/" />
     <cache-path
         name="shared_actions"
         path="shared-actions/" />

@@ -116,10 +116,6 @@
         <item quantity="one">%d Plugin im Katalog</item>
         <item quantity="other">%d Plugins im Katalog</item>
     </plurals>
-    <string name="qn_section_use">So geht\'s</string>
-    <string name="qn_use_typing">Beim Schreiben in jeder App</string>
-    <string name="qn_use_typing_body">Tippe %1$s, schreibe deine Notiz und tippe auf das Ziel.</string>
-    <string name="qn_use_typing_off">Schalte dafür die Befehlspalette ein.</string>
     <string name="qn_use_snippets">Mit einem Snippet</string>
     <string name="qn_add">Hinzufügen</string>
     <string name="qn_added">Hinzugefügt</string>
@@ -131,7 +127,7 @@
     <string name="qn_linked_folder">Verknüpfter Ordner</string>
     <string name="qn_section_recent">Letzte Notizen</string>
     <string name="qn_not_saved">Nicht gespeichert</string>
-    <string name="qn_failed_here">Speichern fehlgeschlagen. Die Notiz steht unten in der Liste, um es erneut zu versuchen.</string>
+    <string name="qn_failed_here">Speichern fehlgeschlagen. Die Notiz bleibt in dieser Liste.</string>
     <string name="qn_clear_recent">Liste leeren</string>
     <string name="qn_section_files">Dateien in Expanda</string>
     <string name="qn_open_file">Datei öffnen</string>
@@ -188,4 +184,17 @@
     <string name="qn_trigger_label">Kürzel (optional)</string>
     <string name="qn_trigger_help">Tippe es in einer App, um eine Notiz für dieses Ziel zu schreiben.</string>
     <string name="qn_trigger_taken">Es kollidiert mit einem anderen Kürzel oder Snippet.</string>
+    <string name="qn_create_snippet">Snippet erstellen, das Notizen speichert</string>
+    <string name="qn_create_snippet_body">Tippe das Kürzel und der Text landet in deiner Notiz. Bei einem vorhandenen Snippet öffne es und tippe auf „%1$s“.</string>
+    <string name="qn_ready_snippets">Fertige Snippets</string>
+    <string name="qn_section_other">Andere Wege</string>
+    <string name="qn_use_palette">Mit %1$s in jeder App</string>
+    <string name="qn_use_palette_body">Die Befehlspalette bietet auch an, Getipptes oder jedes Snippet als Notiz zu speichern.</string>
+    <string name="qn_change_palette_trigger">Kürzel ändern</string>
+    <string name="qn_saved_notes">Gespeicherte Notizen</string>
+    <string name="qn_saved_notes_body">Die letzten und die Dateien in Expanda</string>
+    <plurals name="qn_failed_count">
+        <item quantity="one">%1$d Notiz nicht gespeichert</item>
+        <item quantity="other">%1$d Notizen nicht gespeichert</item>
+    </plurals>
 </resources>

@@ -135,6 +135,8 @@ internal fun SnippetEditorScreen(
     activePluginIds: Set<String> = emptySet(),
     captureTargets: List<CaptureTargetConfig> = emptyList(),
     onSaveCaptureTargets: (List<CaptureTargetConfig>) -> Unit = {},
+    /** Starts a new snippet that only saves its text in this destination. */
+    initialCaptureTargetId: String? = null,
     /** Triggers already in use, so a new note destination cannot take one of them. */
     reservedTriggers: Collection<String> = emptyList(),
     onSaveImageBytes: ((String, ByteArray) -> Result<String>)? = null,
@@ -199,8 +201,8 @@ internal fun SnippetEditorScreen(
     var activeTemplateIndex by remember(initial) { mutableStateOf(0) }
 
     var imagePath by remember(initial) { mutableStateOf(initial?.imagePath) }
-    var captureTargetId by remember(initial) { mutableStateOf(initial?.captureTargetId) }
-    var captureOnly by remember(initial) { mutableStateOf(initial?.captureOnly == true) }
+    var captureTargetId by remember(initial) { mutableStateOf(if (initial != null) initial.captureTargetId else initialCaptureTargetId) }
+    var captureOnly by remember(initial) { mutableStateOf(initial?.captureOnly ?: (initialCaptureTargetId != null)) }
 
     val imagePluginActive = BuiltInPlugins.IMAGE_SNIPPETS in activePluginIds
     val quickCaptureActive = BuiltInPlugins.QUICK_CAPTURE in activePluginIds
@@ -489,7 +491,6 @@ internal fun SnippetEditorScreen(
     val canSave = triggerText.isNotBlank() && (
         replacementFields.firstOrNull()?.text?.isNotEmpty() == true ||
             !imagePath.isNullOrBlank() ||
-            !captureTargetId.isNullOrBlank() ||
             !initial?.intentAction.isNullOrBlank()
         )
 

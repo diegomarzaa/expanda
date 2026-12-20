@@ -192,12 +192,14 @@ class PluginStateStore(context: Context) {
     fun getNoteMenus(): NoteMenus = NoteMenus(
         selectedText = prefs.getBoolean(KEY_NOTES_SELECTED_TEXT, true),
         share = prefs.getBoolean(KEY_NOTES_SHARE, true),
+        palette = prefs.getBoolean(KEY_NOTES_PALETTE, false),
     )
 
     fun saveNoteMenus(menus: NoteMenus) {
         prefs.edit()
             .putBoolean(KEY_NOTES_SELECTED_TEXT, menus.selectedText)
             .putBoolean(KEY_NOTES_SHARE, menus.share)
+            .putBoolean(KEY_NOTES_PALETTE, menus.palette)
             .commit()
     }
 
@@ -261,6 +263,7 @@ class PluginStateStore(context: Context) {
         private const val KEY_FAULTS_JSON = "faults_json"
         private const val KEY_NOTES_SELECTED_TEXT = "notes_selected_text"
         private const val KEY_NOTES_SHARE = "notes_share"
+        private const val KEY_NOTES_PALETTE = "notes_palette"
         private const val KEY_CAPTURE_TARGETS = "capture_targets_json"
     }
 }

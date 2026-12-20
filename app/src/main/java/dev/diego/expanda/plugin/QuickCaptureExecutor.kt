@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.AtomicFile
+import androidx.core.content.FileProvider
 import java.io.File
 import java.time.Clock
 import java.time.LocalDateTime
@@ -117,13 +118,23 @@ class QuickCaptureExecutor(
     fun internalFile(note: SavedNote): File? =
         if (note.treeUri != null) null else File(internalVaultDir, note.path).takeIf(File::isFile)
 
-    /** Opens the file of a note from a linked folder in another app, or null when there is nothing to open. */
-    fun openIntent(note: SavedNote): Intent? {
-        val tree = note.treeUri?.let(Uri::parse) ?: return null
-        val uri = runCatching { findDocument(tree, note.path) }.getOrNull() ?: return null
-        return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "text/markdown")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    /** Shows the file of a note in the user's editor. False when it is gone or no app can open it. */
+    fun open(note: SavedNote): Boolean {
+        val uri = runCatching {
+            if (note.treeUri != null) findDocument(Uri.parse(note.treeUri), note.path)
+            else internalFile(note)?.let { FileProvider.getUriForFile(context, "${context.packageName}.pluginimages", it) }
+        }.getOrNull() ?: return false
+        // Plain text editors often do not declare Markdown.
+        return listOf("text/markdown", "text/plain").any { type ->
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_ACTIVITY_NEW_TASK,
+                    ),
+                )
+            }.isSuccess
+        }
     }
 
     // ── Files ───────────────────────────────────────────────────────────

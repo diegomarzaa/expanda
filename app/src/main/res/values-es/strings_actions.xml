@@ -328,6 +328,6 @@
     <string name="svc_note_failed">No se pudo guardar. La nota te espera en Plugins → Notas rápidas.</string>
     <string name="svc_note_undone">Nota quitada</string>
     <string name="svc_note_undo_failed">No se pudo quitar la nota. Puede que haya cambiado.</string>
-    <string name="svc_note_open">Abrir</string>
+    <string name="svc_note_open">Ver</string>
     <string name="svc_note_no_app">Ninguna app puede abrir esta nota.</string>
 </resources>

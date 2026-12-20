@@ -31,6 +31,7 @@ import dev.diego.expanda.R
 import dev.diego.expanda.plugin.BuiltInPlugins
 import dev.diego.expanda.plugin.CaptureTargetConfig
 import dev.diego.expanda.plugin.NoteFormat
+import dev.diego.expanda.service.ExpansionAccessibilityService
 import dev.diego.expanda.ui.settings.AppLocale
 import dev.diego.expanda.ui.theme.ExpandaTheme
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +89,10 @@ class QuickNoteActivity : ComponentActivity() {
         app.applicationScope.launch {
             val result = withContext(Dispatchers.IO) { app.pluginRegistry.quickCapture.appendNote(text, target) }
             withContext(Dispatchers.Main) {
-                Toast.makeText(context, if (result.isSuccess) saved else failed, Toast.LENGTH_LONG).show()
+                val note = result.getOrNull()?.note
+                if (note == null || !ExpansionAccessibilityService.showSavedNote(note)) {
+                    Toast.makeText(context, if (note != null) saved else failed, Toast.LENGTH_LONG).show()
+                }
             }
         }
         finish()

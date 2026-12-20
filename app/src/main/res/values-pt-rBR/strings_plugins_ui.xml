@@ -116,10 +116,6 @@
         <item quantity="one">%d plugin no catálogo</item>
         <item quantity="other">%d plugins no catálogo</item>
     </plurals>
-    <string name="qn_section_use">Como usar</string>
-    <string name="qn_use_typing">Enquanto escreve em qualquer app</string>
-    <string name="qn_use_typing_body">Digite %1$s, escreva sua nota e toque onde salvar.</string>
-    <string name="qn_use_typing_off">Ative a paleta de comandos para usar.</string>
     <string name="qn_use_snippets">Com um snippet</string>
     <string name="qn_add">Adicionar</string>
     <string name="qn_added">Adicionado</string>
@@ -131,8 +127,8 @@
     <string name="qn_linked_folder">Pasta vinculada</string>
     <string name="qn_section_recent">Últimas notas</string>
     <string name="qn_not_saved">Não salva</string>
-    <string name="qn_failed_here">Não foi possível salvar. A nota está na lista abaixo para tentar de novo.</string>
-    <string name="qn_clear_recent">Limpar esta lista</string>
+    <string name="qn_failed_here">Não foi possível salvar. A nota continua nesta lista.</string>
+    <string name="qn_clear_recent">Limpar lista</string>
     <string name="qn_section_files">Arquivos dentro do Expanda</string>
     <string name="qn_open_file">Abrir arquivo</string>
     <string name="qn_remove_from_file">Remover do arquivo</string>
@@ -188,4 +184,18 @@
     <string name="qn_trigger_label">Atalho (opcional)</string>
     <string name="qn_trigger_help">Digite em qualquer app para escrever uma nota neste destino.</string>
     <string name="qn_trigger_taken">Ele entra em conflito com outro atalho ou snippet.</string>
+    <string name="qn_create_snippet">Criar um snippet que salva notas</string>
+    <string name="qn_create_snippet_body">Digite o atalho e o texto vai para a sua nota. Para usar em um que você já tem, abra-o e toque em “%1$s”.</string>
+    <string name="qn_ready_snippets">Snippets prontos</string>
+    <string name="qn_section_other">Outras formas</string>
+    <string name="qn_use_palette">Com %1$s em qualquer app</string>
+    <string name="qn_use_palette_body">A paleta de comandos também oferece salvar em uma nota o que você digitar ou qualquer snippet.</string>
+    <string name="qn_change_palette_trigger">Alterar o atalho</string>
+    <string name="qn_saved_notes">Notas salvas</string>
+    <string name="qn_saved_notes_body">As últimas e os arquivos dentro do Expanda</string>
+    <plurals name="qn_failed_count">
+        <item quantity="one">%1$d nota não salva</item>
+        <item quantity="many">%1$d notas não salvas</item>
+        <item quantity="other">%1$d notas não salvas</item>
+    </plurals>
 </resources>

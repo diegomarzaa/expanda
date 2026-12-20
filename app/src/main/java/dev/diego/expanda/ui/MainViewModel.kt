@@ -852,9 +852,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNoteMenus(menus: dev.diego.expanda.plugin.NoteMenus) = pluginRegistry.setNoteMenus(menus)
 
-    fun saveNote(text: String, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
-        viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.appendNote(text, target) }) }
-
     fun retryNote(note: SavedNote, target: CaptureTargetConfig, onResult: (Result<QuickCaptureResult>) -> Unit) =
         viewModelScope.launch { onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.retry(note, target) }) }
 
@@ -870,12 +867,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Opens the file in another app; [onResult] gets false when it is gone or no app can show it. */
     fun openNote(note: SavedNote, onResult: (Boolean) -> Unit) = viewModelScope.launch {
-        val intent = withContext(Dispatchers.IO) { pluginRegistry.quickCapture.openIntent(note) }
-        onResult(
-            intent != null && runCatching {
-                getApplication<Application>().startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess,
-        )
+        onResult(withContext(Dispatchers.IO) { pluginRegistry.quickCapture.open(note) })
     }
 
     suspend fun internalNoteFiles(): List<java.io.File> =

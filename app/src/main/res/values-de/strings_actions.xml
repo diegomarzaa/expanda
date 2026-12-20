@@ -328,6 +328,6 @@
     <string name="svc_note_failed">Speichern fehlgeschlagen. Die Notiz wartet unter Plugins → Schnelle Notizen.</string>
     <string name="svc_note_undone">Notiz entfernt</string>
     <string name="svc_note_undo_failed">Die Notiz konnte nicht entfernt werden. Vielleicht wurde sie geändert.</string>
-    <string name="svc_note_open">Öffnen</string>
+    <string name="svc_note_open">Ansehen</string>
     <string name="svc_note_no_app">Keine App kann diese Notiz öffnen.</string>
 </resources>

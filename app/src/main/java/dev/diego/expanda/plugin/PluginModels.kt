@@ -84,5 +84,9 @@ data class CaptureTargetConfig(
     val trigger: String = "",
 )
 
-/** System menus where "Save to notes" is offered. */
-data class NoteMenus(val selectedText: Boolean = true, val share: Boolean = true)
+/** Optional places where saving a note is offered, besides snippets. */
+data class NoteMenus(
+    val selectedText: Boolean = true,
+    val share: Boolean = true,
+    val palette: Boolean = false,
+)

@@ -116,10 +116,6 @@
         <item quantity="one">%d plugin en el catálogo</item>
         <item quantity="other">%d plugins en el catálogo</item>
     </plurals>
-    <string name="qn_section_use">Cómo usarlo</string>
-    <string name="qn_use_typing">Mientras escribes en cualquier app</string>
-    <string name="qn_use_typing_body">Escribe %1$s, luego tu nota y toca dónde guardarla.</string>
-    <string name="qn_use_typing_off">Activa la paleta de comandos para usarlo.</string>
     <string name="qn_use_snippets">Con un snippet</string>
     <string name="qn_add">Añadir</string>
     <string name="qn_added">Añadido</string>
@@ -131,8 +127,8 @@
     <string name="qn_linked_folder">Carpeta vinculada</string>
     <string name="qn_section_recent">Últimas notas</string>
     <string name="qn_not_saved">No guardada</string>
-    <string name="qn_failed_here">No se pudo guardar. La nota está en la lista de abajo para volver a intentarlo.</string>
-    <string name="qn_clear_recent">Vaciar esta lista</string>
+    <string name="qn_failed_here">No se pudo guardar. La nota sigue en esta lista.</string>
+    <string name="qn_clear_recent">Vaciar lista</string>
     <string name="qn_section_files">Archivos dentro de Expanda</string>
     <string name="qn_open_file">Abrir archivo</string>
     <string name="qn_remove_from_file">Quitar del archivo</string>
@@ -188,4 +184,18 @@
     <string name="qn_trigger_label">Atajo (opcional)</string>
     <string name="qn_trigger_help">Escríbelo en cualquier app para crear una nota en este destino.</string>
     <string name="qn_trigger_taken">Choca con otro atajo o snippet.</string>
+    <string name="qn_create_snippet">Crear un snippet que guarda notas</string>
+    <string name="qn_create_snippet_body">Escribes su atajo y el texto va a tu nota. Para hacerlo con uno que ya tienes, ábrelo y toca «%1$s».</string>
+    <string name="qn_ready_snippets">Snippets ya preparados</string>
+    <string name="qn_section_other">Otras formas</string>
+    <string name="qn_use_palette">Con %1$s en cualquier app</string>
+    <string name="qn_use_palette_body">La paleta de comandos también ofrece guardar en una nota lo que escribas o cualquier snippet.</string>
+    <string name="qn_change_palette_trigger">Cambiar el atajo</string>
+    <string name="qn_saved_notes">Notas guardadas</string>
+    <string name="qn_saved_notes_body">Las últimas y los archivos dentro de Expanda</string>
+    <plurals name="qn_failed_count">
+        <item quantity="one">%1$d nota sin guardar</item>
+        <item quantity="many">%1$d notas sin guardar</item>
+        <item quantity="other">%1$d notas sin guardar</item>
+    </plurals>
 </resources>
