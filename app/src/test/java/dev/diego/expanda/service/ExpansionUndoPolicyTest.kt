@@ -34,6 +34,18 @@ class ExpansionUndoPolicyTest {
         )
     }
 
+    @Test fun `issue 21 sending the message does not bring the trigger back`() {
+        // The app empties the field.
+        assertEquals(ExpansionUndoDecision.Clear, ExpansionUndoPolicy.backspaceDecision(anchor = anchor, text = "", cursor = 0))
+        // The next message starts with the same letter as the one just sent.
+        assertEquals(ExpansionUndoDecision.Clear, ExpansionUndoPolicy.backspaceDecision(anchor = anchor, text = "B", cursor = 1))
+    }
+
+    @Test fun `backspace over an emoji restores the trigger`() {
+        val emoji = state.copy(appliedText = "Hi \uD83D\uDE00", appliedCursor = 5)
+        assertEquals(ExpansionUndoDecision.Restore, ExpansionUndoPolicy.backspaceDecision(emoji, anchor, "Hi ", 3))
+    }
+
     @Test fun `own accessibility update keeps undo available`() {
         assertEquals(
             ExpansionUndoDecision.Keep,

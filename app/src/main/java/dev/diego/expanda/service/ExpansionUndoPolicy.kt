@@ -71,8 +71,18 @@ object ExpansionUndoPolicy {
         if (state.appliedCursor !in 1..state.appliedText.length || cursor !in 0 until state.appliedCursor) {
             return ExpansionUndoDecision.Clear
         }
-        val deletedImmediatelyBeforeCursor = text == state.appliedText.removeRange(cursor, state.appliedCursor)
+        // Sending a message empties the field, and the next message may start with the same letter.
+        // Only one deleted character is Backspace; anything longer must not bring the trigger back (#21).
+        val deletedImmediatelyBeforeCursor = text == state.appliedText.removeRange(cursor, state.appliedCursor) &&
+            isOneCharacter(state.appliedText.substring(cursor, state.appliedCursor))
         return if (deletedImmediatelyBeforeCursor) ExpansionUndoDecision.Restore else ExpansionUndoDecision.Clear
+    }
+
+    /** One character as the user sees it, so an emoji made of several code units still counts as one. */
+    private fun isOneCharacter(text: String): Boolean {
+        val characters = java.text.BreakIterator.getCharacterInstance()
+        characters.setText(text)
+        return characters.next() == text.length
     }
 
     fun isRestoredText(

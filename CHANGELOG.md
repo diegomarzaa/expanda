@@ -23,6 +23,7 @@ Expanda follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Sending a message right after an expansion no longer brings the previous text back in the next message. Expanda mistook the emptied field for Backspace. (#21)
 - “Export only standard Espanso” now also applies when exporting a single file, and keeps comments and desktop-only snippets.
 - Tapping a suggestion always removes what you typed, whatever its capitals, also when suggestions search inside shortcuts. (#16)
 - Copied capitals now follow Espanso: `;Ols` capitalizes the first letter and `;OLS` writes everything in capitals.
